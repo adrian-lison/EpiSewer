@@ -375,19 +375,3 @@ summarize_samples_dt <- function(dt, index_cols, variable, intervals, cols_end) 
   setcolorder(result, c(1, (max(cols_end)+1):ncol(result), cols_end))
   return(result)
 }
-
-# Remove one level of list nesting, keeping the names of the inner elements.
-# Only bare lists are spliced; other elements (including data.frames and
-# atomic vectors) are kept as they are. Replacement for the deprecated
-# rlang::flatten().
-flatten_one_level <- function(x) {
-  is_bare <- vapply(x, function(e) is.list(e) && !is.object(e), logical(1))
-  pieces <- Map(function(e, spliced) if (spliced) e else list(e), x, is_bare)
-  inner_names <- Map(function(e, nm, spliced) {
-    if (spliced) names(e) else nm
-  }, x, names(x), is_bare)
-  out <- unlist(unname(pieces), recursive = FALSE)
-  if (is.null(out)) out <- list()
-  names(out) <- unlist(inner_names)
-  out
-}
