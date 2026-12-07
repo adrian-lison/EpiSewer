@@ -26,7 +26,8 @@ md_set_prior(
 )
 }
 \arguments{
-\item{path}{A \code{$}-separated variable path, e.g. \code{"T"} or \code{".staging$flows"}.}
+\item{path}{A \code{$}-separated variable path, e.g. \code{"T"} or
+\code{".metainfo$length_I"}.}
 
 \item{value}{The value to set.}
 
@@ -50,8 +51,7 @@ The modeldata, invisibly.
 \description{
 The counterparts of \code{\link[=md_get]{md_get()}} for writing to modeldata:
 \itemize{
-\item \code{md_set("outliers", TRUE)} sets a top-level (Stan data) variable, or,
-with a \code{$}-path, a variable in a sublist (e.g. \code{".checks$my_check"}).
+\item \code{md_set("outliers", TRUE)} sets a top-level (Stan data) variable.
 \item \code{md_set_metainfo("length_I", 20)} sets \code{.metainfo$length_I}.
 \item \code{md_set_init("epsilon", 0)} sets the init value \code{.init$epsilon}.
 \item \code{md_set_prior("epsilon", dist = "gev", mu = 0, sigma = 1, xi = 4)}
@@ -59,6 +59,9 @@ sets \code{epsilon_prior} to the prior specification built by \code{\link[=set_p
 (see there for supported alternative parameterizations, e.g. via
 quantiles).
 }
+
+For the staging area and checks, see \code{\link[=md_set_staging]{md_set_staging()}} and
+\code{\link[=md_set_check]{md_set_check()}}.
 }
 \details{
 During compilation, modeldata is an environment and is modified in

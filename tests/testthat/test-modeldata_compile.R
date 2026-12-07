@@ -314,7 +314,7 @@ test_that("md_set and friends write to the calling component's modeldata", {
     md_set_metainfo("length_I", 20)
     md_set_init("epsilon", rep(1e-4, 3))
     md_set_prior("epsilon", dist = "gev", mu = 0, sigma = 2e-8, xi = 4)
-    md_set(".staging$flows", "staged")
+    md_set_staging("flows", "staged")
     invisible(modeldata)
   }
   body_like(md)
@@ -333,6 +333,37 @@ test_that("md_set and friends write to the calling component's modeldata", {
   # dummy priors are returned as they are
   md_set("eta_prior", numeric(0), modeldata = md)
   expect_equal(md_get_prior("eta", modeldata = md), numeric(0))
+})
+
+test_that("staging and checks have dedicated accessors", {
+  md <- md_new()
+  body_like <- function(modeldata) {
+    md_set_staging("flows", data.frame(a = 1))
+    md_set_check("my_check", function(md, data, assumptions) "checked")
+    invisible(modeldata)
+  }
+  body_like(md)
+  expect_equal(md$.staging$flows, data.frame(a = 1))
+  expect_equal(md_get_staging("flows", modeldata = md), data.frame(a = 1))
+  expect_null(md_get_staging("absent", default = NULL, modeldata = md))
+  check <- md_get_check("my_check", modeldata = md)
+  expect_equal(check(md, list(), list()), "checked")
+  expect_null(md_get_check("absent", default = NULL, modeldata = md))
+  expect_error(md_set_check("bad", "not a function", modeldata = md), "function")
+  expect_error(md_set_staging("a$b", 1, modeldata = md), "without")
+})
+
+test_that("registered checks run at the end of compilation", {
+  comp <- local({
+    model_component("checker", "concentrations", {
+      md_set("x", 1)
+      md_set_check("x_is_one", function(md, data, assumptions) {
+        if (!identical(md$x, 2)) cli::cli_abort("check fired")
+      })
+      return(modeldata)
+    })
+  })
+  expect_error(modeldata_compile(list(comp)), "check fired")
 })
 
 test_that("md_set requires modeldata by name and plain names for shortcuts", {

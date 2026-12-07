@@ -9,7 +9,8 @@ md_resolve(md, path)
 \arguments{
 \item{md}{Modeldata environment.}
 
-\item{path}{A \code{$}-separated variable path, e.g. \code{"T"} or \code{".staging$flows"}.}
+\item{path}{A \code{$}-separated variable path, e.g. \code{"T"} or
+\code{".metainfo$length_I"}.}
 }
 \description{
 Internal workhorse of \code{\link[=md_get]{md_get()}}: assumes the variable is not

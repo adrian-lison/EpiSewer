@@ -180,7 +180,8 @@ md_caller_modeldata <- function(env) {
 #'   `md_get_metainfo("length_I")` is equivalent to
 #'   `md_get(".metainfo$length_I")`.
 #'
-#' @param path A `$`-separated variable path, e.g. `"T"` or `".staging$flows"`.
+#' @param path A `$`-separated variable path, e.g. `"T"` or
+#'   `".metainfo$length_I"`.
 #' @param name Name of the metainfo variable, e.g. `"length_I"`.
 #' @param ... Not used. Forces `default` and `modeldata` to be named, so that
 #'   a positionally passed modeldata is never mistaken for a default.
@@ -253,8 +254,7 @@ md_get_init <- function(param, ..., default,
 #' Set a modeldata variable
 #'
 #' @description The counterparts of [md_get()] for writing to modeldata:
-#'   - `md_set("outliers", TRUE)` sets a top-level (Stan data) variable, or,
-#'     with a `$`-path, a variable in a sublist (e.g. `".checks$my_check"`).
+#'   - `md_set("outliers", TRUE)` sets a top-level (Stan data) variable.
 #'   - `md_set_metainfo("length_I", 20)` sets `.metainfo$length_I`.
 #'   - `md_set_init("epsilon", 0)` sets the init value `.init$epsilon`.
 #'   - `md_set_prior("epsilon", dist = "gev", mu = 0, sigma = 1, xi = 4)`
@@ -262,12 +262,16 @@ md_get_init <- function(param, ..., default,
 #'     (see there for supported alternative parameterizations, e.g. via
 #'     quantiles).
 #'
+#'   For the staging area and checks, see [md_set_staging()] and
+#'   [md_set_check()].
+#'
 #' @details During compilation, modeldata is an environment and is modified in
 #'   place, so the result does not need to be reassigned. The functions also
 #'   work on a plain modeldata list passed explicitly via `modeldata`, but then
 #'   (as usual in R) only the returned copy is modified.
 #'
-#' @param path A `$`-separated variable path, e.g. `"T"` or `".staging$flows"`.
+#' @param path A `$`-separated variable path, e.g. `"T"` or
+#'   `".metainfo$length_I"`.
 #' @param name Name of the metainfo variable, e.g. `"length_I"`.
 #' @param param Name of the parameter (without `_prior` suffix or `.init$`
 #'   prefix).
@@ -311,6 +315,86 @@ md_set_prior <- function(param, dist = "normal", ...,
   force(modeldata)
   md_check_name(param)
   md_set_path(modeldata, paste0(param, "_prior"), set_prior(param, dist, ...))
+}
+
+#' Stage or retrieve intermediate inputs between components
+#'
+#' @description The staging area (`.staging`) holds intermediate objects that
+#'   one component passes on to another, but that are not part of the final
+#'   modeldata (it is dropped after compilation). For example, the
+#'   concentrations component stages the raw measurements, which
+#'   [load_per_case_calibrate()] later uses.
+#'
+#'   - `md_set_staging("measurements", x)` stages `x` as `measurements`.
+#'   - `md_get_staging("measurements")` retrieves it. Use `default = NULL` if
+#'     the staging component is optional.
+#'
+#' @param name Name of the staged object.
+#' @param value The object to stage.
+#' @inheritParams md_get
+#' @return `md_set_staging()`: the modeldata, invisibly. `md_get_staging()`:
+#'   the staged object.
+#' @keywords internal
+md_set_staging <- function(name, value, ...,
+                           modeldata = md_caller_modeldata(parent.frame())) {
+  rlang::check_dots_empty()
+  force(modeldata)
+  md_check_name(name)
+  md_set_path(modeldata, paste0(".staging$", name), value)
+}
+
+#' @rdname md_set_staging
+md_get_staging <- function(name, ..., default,
+                           modeldata = md_caller_modeldata(parent.frame())) {
+  rlang::check_dots_empty()
+  force(modeldata)
+  md_check_name(name)
+  md_get(paste0(".staging$", name), default = default, modeldata = modeldata)
+}
+
+#' Register or retrieve a modeldata check
+#'
+#' @description Checks are functions that are run at the end of
+#'   [modeldata_compile()], after all components and derivations, as
+#'   `check(md, data, assumptions)`: `md` is the compiled modeldata
+#'   environment, `data` and `assumptions` are the central inputs from
+#'   [sewer_data()] and [sewer_assumptions()]. Checks should throw an error
+#'   or inform the user, their return value is ignored.
+#'
+#'   - `md_set_check("check_replicate_ids", function(md, ...) {...})`
+#'     registers a check (replacing any check of the same name).
+#'   - `md_get_check("check_replicate_ids")` retrieves it.
+#'
+#' @details Checks receive the modeldata as `md`, not as `modeldata`, so
+#'   inside a check function, modeldata accessors such as [md_get()] must be
+#'   given `modeldata = md` explicitly. Do not use setters in checks: after
+#'   compilation, changes are not carried over to the modeldata.
+#'
+#' @param name Name of the check.
+#' @param check The check function, with signature
+#'   `function(md, data, assumptions)` (or `function(md, ...)`).
+#' @inheritParams md_get
+#' @return `md_set_check()`: the modeldata, invisibly. `md_get_check()`: the
+#'   check function.
+#' @keywords internal
+md_set_check <- function(name, check, ...,
+                         modeldata = md_caller_modeldata(parent.frame())) {
+  rlang::check_dots_empty()
+  force(modeldata)
+  md_check_name(name)
+  if (!is.function(check)) {
+    cli::cli_abort("`check` must be a function.", .internal = TRUE)
+  }
+  md_set_path(modeldata, paste0(".checks$", name), check)
+}
+
+#' @rdname md_set_check
+md_get_check <- function(name, ..., default,
+                         modeldata = md_caller_modeldata(parent.frame())) {
+  rlang::check_dots_empty()
+  force(modeldata)
+  md_check_name(name)
+  md_get(paste0(".checks$", name), default = default, modeldata = modeldata)
 }
 
 #' Check that a name is a single variable name (not a `$`-path)

@@ -110,7 +110,7 @@ measurements_observe_ <- function(
     model_component(helper_name, "concentrations",
       {
         measurements <- md_get_data("concentrations", "measurements")
-        md_set(".staging$measurements", measurements)
+        md_set_staging("measurements", measurements)
         md_set_metainfo("observation_type", observation_type)
 
         if (observation_type == "concentrations") {
@@ -252,7 +252,7 @@ measurements_observe_ <- function(
         # they are emitted as dPCR_total_partitions is decided by the noise
         # component (which owns the total_partitions_observe decision)
         if (!is.null(total_partitions_col)) {
-          md_set(".staging$total_partitions", as.integer(
+          md_set_staging("total_partitions", as.integer(
             measurements[["total_partitions"]]
           ))
         }
@@ -598,17 +598,6 @@ noise_estimate_ <-
         md_set_init("partition_loss_mu", numeric(0))
         md_set_init("partition_loss_sigma", numeric(0))
         md_set_init("partition_loss_raw", numeric(0))
-        md_set(".checks$check_total_partitions_col", function(md, ...) {
-          if (length(md$dPCR_total_partitions)==0) {
-            cli::cli_abort(paste0(
-              "You specified `total_partitions_observe = TRUE`, which requires ",
-              "a column with the number of total partitions in the PCR for ",
-              "each sample in your data. Please specify such a column via the ",
-              "`total_partitions_col` argument in ",
-              cli_help("concentrations_observe"), "."
-            ))
-          }
-        })
       } else {
         # maximum number of partitions
         md_set_prior(
@@ -752,7 +741,7 @@ noise_estimate_ <-
 
       md_set_init("psi", rep(1e-4, md_get("n_samples")))
 
-      md_set(".checks$check_replicate_ids", function(md, ...) {
+      md_set_check("check_replicate_ids", function(md, ...) {
         if (!"replicate_ids" %in% names(md)) {
           cli::cli_abort(paste(
             "Variation before the replication stage can only be estimated with",
@@ -769,12 +758,26 @@ noise_estimate_ <-
 
     # total valid partitions in PCR run (column values stashed by the
     # concentrations component; whether they are used is decided here)
-    staged_total_partitions <- md_get(
-      ".staging$total_partitions", default = NULL
-    )
+    staged_total_partitions <- md_get_staging("total_partitions", default = NULL)
     if (modeldata$total_partitions_observe) {
       if (!is.null(staged_total_partitions)) {
         md_set("dPCR_total_partitions", staged_total_partitions)
+      } else if (observation_type == "partitions" &&
+                 !isTRUE(total_partitions_observe)) {
+        # partition observations force total_partitions_observe = TRUE (see
+        # the derivation), so the user's FALSE is only an error if the total
+        # partition counts are missing
+        cli::cli_abort(paste0(
+          "You specified `total_partitions_observe = FALSE`, but ",
+          "total partition counts are required for the ",
+          "`concentrations_observe_partitions` model component. ",
+          "Please specify `total_partitions_observe = TRUE` ",
+          "in ", cli_help("noise_estimate_dPCR"),
+          " and provide ",
+          "a column with the total number of partitions via the ",
+          "`total_partitions_col` argument in ",
+          cli_help("concentrations_observe_partitions"), "."
+        ))
       } else {
         cli::cli_abort(paste0(
           "You specified `total_partitions_observe = TRUE`, but this ",
@@ -1172,7 +1175,7 @@ LOD_none <- function() {
       cli::cli_abort(paste0(
         "You specified positive partitions from a dPCR assay as measurements, ",
         "which means that non-detects (zero positive partitions) must be ",
-        "modeled. Please use `LOD = LOD_dPCR()`."
+        "modeled. Please use LOD = ", cli_help("LOD_estimate_dPCR"), "."
       ))
     }
 

@@ -92,7 +92,7 @@ flows_observe <-
     model_component("flows_observe", "flows",
       {
         flows <- md_get_data("flows", "flows")
-        md_set(".staging$flows", flows)
+        md_set_staging("flows", flows)
 
         T_start_date <- md_get_metainfo("T_start_date")
         T_end_date <- md_get_metainfo("T_end_date")

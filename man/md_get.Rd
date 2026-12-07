@@ -15,7 +15,8 @@ md_get_metainfo(
 )
 }
 \arguments{
-\item{path}{A \code{$}-separated variable path, e.g. \code{"T"} or \code{".staging$flows"}.}
+\item{path}{A \code{$}-separated variable path, e.g. \code{"T"} or
+\code{".metainfo$length_I"}.}
 
 \item{...}{Not used. Forces \code{default} and \code{modeldata} to be named, so that
 a positionally passed modeldata is never mistaken for a default.}

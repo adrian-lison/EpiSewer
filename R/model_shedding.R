@@ -478,11 +478,11 @@ load_per_case_calibrate <- function(cases = NULL, min_cases = NULL,
      cases <- md_get_data("load_per_case", "cases")
      min_cases <- md_get_assumptions("load_per_case", "min_cases")
      if (!is.null(cases)) {
-         staged_measurements <- md_get(".staging$measurements", default = NULL)
+         staged_measurements <- md_get_staging("measurements", default = NULL)
          measurements_cols <- md_get_metainfo(
            "measurements_cols", default = NULL
          )
-         staged_flows <- md_get(".staging$flows", default = NULL)
+         staged_flows <- md_get_staging("flows", default = NULL)
          flows_cols <- md_get_metainfo("flows_cols", default = NULL)
          if (is.null(staged_measurements) || is.null(measurements_cols)) {
            cli::cli_abort(paste(
@@ -558,7 +558,7 @@ load_per_case_calibrate <- function(cases = NULL, min_cases = NULL,
          md_set_metainfo("load_per_case", load_per_case)
      }
 
-     md_set(".checks$check_load_per_case_function", function(md, d, a) {
+     md_set_check("check_load_per_case_function", function(md, d, a) {
     if ("load_per_case" %in% names(a) && !is.null(a$load_per_case)) {
       cli::cli_inform(c("i"=paste0(
         "You supplied a `load_per_case` assumption via ",
