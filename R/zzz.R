@@ -1,5 +1,7 @@
 .onAttach <- function(...) {
-  inform_update_available()
+  if (interactive()) {
+    inform_update_available()
+  }
 }
 
 is_attached <- function(x) {
