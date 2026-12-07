@@ -13,6 +13,7 @@ capabilities:
       runtime:
         allow:
           - cloud.r-project.org
+          - cran.rstudio.com
           - "*.r-project.org"
           - "*.r-universe.dev"
           - github.com

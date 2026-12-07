@@ -56,6 +56,8 @@ FROM scratch
 COPY --from=build /opt/episewer-env /opt/episewer-env
 ENV PATH=/opt/episewer-env/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     CMDSTAN=/opt/episewer-env/bin/cmdstan \
+    CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt \
+    _R_CHECK_SYSTEM_CLOCK_=FALSE \
     TZ=Europe/Zurich \
     TZDIR=/opt/episewer-env/share/zoneinfo
 # No ENTRYPOINT/CMD/USER: the claude workload's launch command stays.

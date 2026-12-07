@@ -34,6 +34,8 @@ This runs `sbx run claude --clone --name episewer --kit ~/.cache/sbx-kits/episew
 
 The sandbox uses the named `Europe/Zurich` timezone, including daylight saving time. The launcher passes it explicitly because sbx can otherwise override the image's timezone for the agent session. For tests that require timezone-independent output, set `TZ=UTC` for that test command.
 
+The image points `CURL_CA_BUNDLE` at the system certificate bundle, which includes the sandbox proxy's CA, and disables the external clock check in `R CMD check` because the sandbox blocks its time service. Pandoc is kept below 3.8 until rmarkdown and pkgdown stop using deprecated Pandoc options.
+
 - The first run builds the kit image. The conda solve, the R packages and `emo` take about 10 minutes. Later runs use the cache.
 - `--clone` runs Claude on an in-container clone of the repo. Your macOS build artifacts (`.conda/`, `inst/stan/EpiSewer_main`) never enter the sandbox, and the sandbox's Linux binaries never overwrite yours.
   - **Commit or stash local changes first.** Only committed state is cloned.

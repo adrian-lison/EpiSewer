@@ -4,5 +4,7 @@ channels:
   - conda-forge
 dependencies:
   - tzdata
+  # rmarkdown and pkgdown still use flags deprecated since Pandoc 3.8.
+  - pandoc<3.8
   - r-lintr
   - r-styler

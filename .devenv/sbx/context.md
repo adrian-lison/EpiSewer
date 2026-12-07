@@ -8,6 +8,7 @@ R, CmdStan and all package dependencies live in the conda env `/opt/episewer-env
 - `tests/testthat/setup_fit.R` runs `sewer_compile(model = "main")`. The first run compiles the Stan model, which takes about 1–2 minutes, and caches the executable at `inst/stan/EpiSewer_main`.
 - `test-docker-backend.R` skips itself, because there is no `episewer` docker image here.
 - Package check: `Rscript -e 'devtools::check(document = FALSE, vignettes = FALSE)'`.
+- When asked for a final full check, run `R CMD build .` followed by `R CMD check` on the generated source tarball (including tests and vignettes), and run `Rscript -e 'pkgdown::build_site_github_pages(install = TRUE)'` to check the full site. Report any failures or warnings.
 - Documentation: `Rscript -e 'devtools::document()'`, after editing roxygen comments.
 
 **Stan models (`inst/stan/`)**
