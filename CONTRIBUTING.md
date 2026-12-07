@@ -113,10 +113,14 @@ available regardless of which components the user chooses.
 
 ### Testing
 
-The tests in `test-modeldata_characterization.R` compare the modeldata of a
-battery of model configurations (see `helper-modeldata_configs.R`) against
-fixtures recorded on a known-good commit. Before you refactor the
-construction of the modeldata, we recommend recording these fixtures by
-running `Rscript data-raw/record_modeldata_fixtures.R` on the current commit.
-The tests then check that your changes do not alter the modeldata. Since the
-fixtures are gitignored, these tests are skipped if no fixtures are present.
+The tests in `test-model_configs.R` build the job for each configuration of
+a battery (see `helper-model_configs.R`) and check that the job provides all
+data and inits declared in the Stan model, and that the dimensions of the
+modeled time series are consistent. If you add a new model component, please
+add a configuration that uses it to the battery.
+
+The tests in `test-model_<module>.R` check the modeldata set by the
+individual components, for example the model switches and the values that
+follow directly from the arguments of a helper. The helpers
+`build_example_job()` and `build_config_job()` build a job for the example
+data without fitting, which makes these tests fast.

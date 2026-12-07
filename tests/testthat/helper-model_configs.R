@@ -1,13 +1,12 @@
-# Battery of model configurations for the modeldata characterization tests.
+# Battery of model configurations for the contract tests in
+# test-model_configs.R.
 #
 # Each entry is a function without arguments that returns a list of arguments
-# for EpiSewer(). The same definitions are used by the fixture recording
-# script (data-raw/record_modeldata_fixtures.R) and by the comparison tests
-# (test-modeldata_characterization.R), which ensures that recorded and
-# rebuilt jobs are based on identical specifications. Together, the
-# configurations cover every model component helper at least once.
+# for EpiSewer(). Together, the configurations use every model component
+# helper at least once, either explicitly or as the default of a module
+# (except for the deprecated R_estimate_approx()).
 
-modeldata_config_battery <- function() {
+model_config_battery <- function() {
   list(
 
     # 1: all defaults (concentrations_observe, noise_estimate, LOD_none,
@@ -170,7 +169,7 @@ modeldata_config_battery <- function() {
     },
 
     # 14: alternative components (assumed flows, weekday sample effects, no
-    # outliers, constant seeding, no infection noise, load variation model,
+    # outliers, constant seeding, no infection noise, no load variation,
     # residence distribution, shedding referenced by infection)
     alt_components = function() {
       assumptions <- ww_assumptions_SARS_CoV_2_Zurich
@@ -193,7 +192,7 @@ modeldata_config_battery <- function() {
             shedding_dist = ww_assumptions_SARS_CoV_2_Zurich$shedding_dist,
             shedding_reference = "infection"
           ),
-          load_variation = load_variation_estimate()
+          load_variation = load_variation_none()
         ),
         infections = model_infections(
           seeding = seeding_estimate_constant(),
@@ -284,35 +283,66 @@ modeldata_config_battery <- function() {
   )
 }
 
-# Fields of job$metainfo that are compared against the fixtures. These are the
-# fields used by downstream code, which excludes the crude curve tables and
-# internals of the Rt model.
-modeldata_fixture_meta_fields <- function() {
-  c(
-    "T_start_date", "T_end_date", "forecast_horizon", "measured_dates",
-    "total_delay_dist", "measurements_cols", "composite_window",
-    "load_per_case", "length_seeding", "length_R", "length_R_modeled",
-    "length_I", "date_triple_detect"
-  )
+# Build the EpiSewer job (without fitting) for a list of arguments to
+# EpiSewer(), such as a configuration of the battery. Messages and warnings
+# are suppressed.
+build_config_job <- function(config_args) {
+  suppressWarnings(suppressMessages(
+    do.call(EpiSewer, c(config_args, list(run_fit = FALSE)))$job
+  ))
 }
 
-# Build the EpiSewer job (without fitting) for one configuration of the
-# battery. Names are sorted with a locale-independent radix sort because
-# testthat runs with LC_COLLATE=C, whereas the recording script runs with the
-# locale of the user.
-modeldata_fixture_job <- function(config_args) {
-  sort_c <- function(x) sort(x, method = "radix")
-  job <- do.call(EpiSewer, c(config_args, list(run_fit = FALSE)))$job
-  meta <- job$metainfo[
-    intersect(modeldata_fixture_meta_fields(), names(job$metainfo))
-  ]
-  list(
-    data = job$data[sort_c(names(job$data))],
-    init = job$init[sort_c(names(job$init))],
-    metainfo = meta[sort_c(names(meta))]
-  )
+# Build the EpiSewer job (without fitting) for the example data of
+# SARS-CoV-2 or influenza in Zurich. Modules passed via `...` replace the
+# default modules. Messages and warnings are suppressed.
+build_example_job <- function(..., pathogen = "SARS-CoV-2") {
+  if (pathogen == "SARS-CoV-2") {
+    data <- ww_data_SARS_CoV_2_Zurich
+    assumptions <- ww_assumptions_SARS_CoV_2_Zurich
+  } else if (pathogen == "influenza") {
+    data <- ww_data_influenza_Zurich
+    assumptions <- ww_assumptions_influenza_Zurich
+  } else {
+    stop("Unknown pathogen: ", pathogen)
+  }
+  build_config_job(c(list(data = data, assumptions = assumptions), list(...)))
 }
 
-modeldata_fixture_path <- function(name) {
-  testthat::test_path("fixtures", "modeldata", paste0(name, ".rds"))
+# Build the job (without fitting) for a list of arguments to EpiSewer() and
+# collect the messages shown to the user. Returns a list with the job and
+# the messages, pasted together with normalized whitespace (cli may wrap long
+# lines).
+build_job_with_messages <- function(config_args) {
+  messages <- character(0)
+  job <- withCallingHandlers(
+    suppressWarnings(
+      do.call(EpiSewer, c(config_args, list(run_fit = FALSE)))$job
+    ),
+    message = function(m) {
+      messages <<- c(messages, conditionMessage(m))
+      invokeRestart("muffleMessage")
+    }
+  )
+  messages <- gsub("\\s+", " ", paste(messages, collapse = " "))
+  list(job = job, messages = messages)
+}
+
+# Measurements module for the influenza example data, which has replicates.
+# The components passed via `...` replace the default components.
+influenza_measurements <- function(...) {
+  args <- list(...)
+  if (is.null(args$concentrations)) {
+    args$concentrations <- concentrations_observe(replicate_col = "replicate_id")
+  }
+  do.call(model_measurements, args)
+}
+
+# Data and parameter variables declared in the Stan model. The model is only
+# parsed by stanc, not compiled.
+stan_model_variables <- function() {
+  stan_file <- system.file("stan", "EpiSewer_main.stan", package = "EpiSewer")
+  model <- cmdstanr::cmdstan_model(
+    stan_file, include_paths = dirname(stan_file), compile = FALSE
+  )
+  model$variables()
 }
