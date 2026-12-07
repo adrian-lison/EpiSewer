@@ -76,7 +76,7 @@ test_that("md_spec errors without default and falls back with default", {
   expect_error(md_spec(md, "noise", "absent"), "does not provide")
 })
 
-test_that("take_input prefers direct args and detects conflicts", {
+test_that("get_data prefers direct args and detects conflicts", {
   md <- md_new()
   md$.spec <- list(
     data = list(measurements = data.frame(a = 1)),
@@ -87,24 +87,24 @@ test_that("take_input prefers direct args and detects conflicts", {
     )
   )
   expect_error(
-    take_input(md, "concentrations", "measurements", type = "data"),
+    get_data(md, "concentrations", "measurements"),
     "different data for `measurements` in sewer_data\\(\\) and concentrations_observe\\(\\)"
   )
   # equal values: no conflict, direct wins
   md$.spec$data$measurements <- data.frame(a = 2)
   expect_equal(
-    take_input(md, "concentrations", "measurements", type = "data"),
+    get_data(md, "concentrations", "measurements"),
     data.frame(a = 2)
   )
   # only central
   md$.spec$concentrations$measurements <- NULL
   expect_equal(
-    take_input(md, "concentrations", "measurements", type = "data"),
+    get_data(md, "concentrations", "measurements"),
     data.frame(a = 2)
   )
 })
 
-test_that("take_input exempts defaulted assumptions from conflict checks", {
+test_that("get_assumptions exempts defaulted assumptions from conflict checks", {
   md <- md_new()
   # plain list without explicitness info (like the packaged assumption sets):
   # min_cases has a non-NULL default in sewer_assumptions() -> exempt
@@ -117,19 +117,17 @@ test_that("take_input exempts defaulted assumptions from conflict checks", {
     )
   )
   expect_equal(
-    take_input(md, "load_per_case", "min_cases", type = "assumptions"),
+    get_assumptions(md, "load_per_case", "min_cases"),
     20
   )
   expect_error(
-    take_input(
-      md, "generation_dist", "generation_dist", type = "assumptions"
-    ),
+    get_assumptions(md, "generation_dist", "generation_dist"),
     "different assumptions for `generation_dist`"
   )
   # with explicitness info, an explicitly supplied min_cases is checked
   attr(md$.spec$assumptions, "explicit") <- c("min_cases", "generation_dist")
   expect_error(
-    take_input(md, "load_per_case", "min_cases", type = "assumptions"),
+    get_assumptions(md, "load_per_case", "min_cases"),
     "different assumptions for `min_cases`"
   )
 })

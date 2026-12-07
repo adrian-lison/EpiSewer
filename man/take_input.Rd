@@ -2,7 +2,7 @@
 % Please edit documentation in R/utils_mdaccess.R
 \name{take_input}
 \alias{take_input}
-\title{Retrieve a user input for a component}
+\title{Shared implementation of \code{\link[=get_data]{get_data()}} and \code{\link[=get_assumptions]{get_assumptions()}}}
 \usage{
 take_input(md, slot, arg, central = arg, type = c("data", "assumptions"))
 }
@@ -22,9 +22,6 @@ take_input(md, slot, arg, central = arg, type = c("data", "assumptions"))
 The input value (may be \code{NULL} if not supplied anywhere).
 }
 \description{
-Implements the input precedence rule: an input passed directly
-to the component helper beats the same input supplied centrally via
-\code{\link[=sewer_data]{sewer_data()}} / \code{\link[=sewer_assumptions]{sewer_assumptions()}}. If both are supplied with
-different values, an error is thrown.
+Shared implementation of \code{\link[=get_data]{get_data()}} and \code{\link[=get_assumptions]{get_assumptions()}}
 }
 \keyword{internal}

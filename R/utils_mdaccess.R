@@ -111,18 +111,39 @@ md_spec <- function(md, slot, name, default) {
   value
 }
 
-#' Retrieve a user input for a component
+#' Retrieve user data / assumptions for a component
 #'
-#' @description Implements the input precedence rule: an input passed directly
+#' @description Implement the input precedence rule: an input passed directly
 #'   to the component helper beats the same input supplied centrally via
-#'   [sewer_data()] / [sewer_assumptions()]. If both are supplied with
-#'   different values, an error is thrown.
+#'   [sewer_data()] (for `get_data()`) or [sewer_assumptions()] (for
+#'   `get_assumptions()`). If both are supplied with different values, an
+#'   error is thrown. For assumptions, inputs that have a default in
+#'   [sewer_assumptions()] are only conflict-checked when they were explicitly
+#'   supplied by the user.
 #'
 #' @param md Modeldata environment.
 #' @param slot The component slot requesting the input.
 #' @param arg Name of the helper argument holding the direct input.
 #' @param central Name of the input in the central data/assumptions list
 #'   (defaults to `arg`).
+#' @return The input value (may be `NULL` if not supplied anywhere).
+#' @keywords internal
+#' @name get_input
+NULL
+
+#' @rdname get_input
+get_data <- function(md, slot, arg, central = arg) {
+  take_input(md, slot, arg, central = central, type = "data")
+}
+
+#' @rdname get_input
+get_assumptions <- function(md, slot, arg, central = arg) {
+  take_input(md, slot, arg, central = central, type = "assumptions")
+}
+
+#' Shared implementation of [get_data()] and [get_assumptions()]
+#'
+#' @inheritParams get_input
 #' @param type One of `"data"` or `"assumptions"`.
 #' @return The input value (may be `NULL` if not supplied anywhere).
 #' @keywords internal

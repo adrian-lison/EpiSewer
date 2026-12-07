@@ -91,7 +91,7 @@ flows_observe <-
            flow_col = "flow") {
     model_component("flows_observe", "flows",
       {
-        flows <- take_input(modeldata, "flows", "flows", type = "data")
+        flows <- get_data(modeldata, "flows", "flows")
         modeldata$.staging$flows <- flows
 
         required_data_cols <- c(date_col, flow_col)
@@ -226,8 +226,8 @@ residence_dist_assume <-
   function(residence_dist = NULL) {
     model_component("residence_dist_assume", "residence_dist",
       {
-        residence_dist <- take_input(
-          modeldata, "residence_dist", "residence_dist", type = "assumptions"
+        residence_dist <- get_assumptions(
+          modeldata, "residence_dist", "residence_dist"
         )
         residence_dist <- check_dist(
           residence_dist, "residence time distribution", min_length = 1

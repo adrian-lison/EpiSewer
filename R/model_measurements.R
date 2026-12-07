@@ -109,9 +109,7 @@ measurements_observe_ <- function(
 
     model_component(helper_name, "concentrations",
       {
-        measurements <- take_input(
-          modeldata, "concentrations", "measurements", type = "data"
-        )
+        measurements <- get_data(modeldata, "concentrations", "measurements")
         modeldata$.staging$measurements <- measurements
         modeldata$.metainfo$observation_type <- observation_type
 
@@ -1245,8 +1243,8 @@ LOD_assume <- function(limit = NULL, prob = 0.95, LOD_type = "exponential",
   limit_of_detection <- limit
   model_component("LOD_assume", "LOD",
     {
-      limit_of_detection <- take_input(
-        modeldata, "LOD", "limit_of_detection", type = "assumptions"
+      limit_of_detection <- get_assumptions(
+        modeldata, "LOD", "limit_of_detection"
       )
       modeldata$LOD_model <- 1
       modeldata$LOD_scale <- -log(1 - prob) / limit_of_detection

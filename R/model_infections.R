@@ -72,9 +72,8 @@ generation_dist_assume <-
   function(generation_dist = NULL) {
     model_component("generation_dist_assume", "generation_dist",
       {
-        generation_dist <- take_input(
-          modeldata, "generation_dist", "generation_dist",
-          type = "assumptions"
+        generation_dist <- get_assumptions(
+          modeldata, "generation_dist", "generation_dist"
         )
         generation_dist <- check_dist(
           generation_dist, "generation time distribution", min_length = 2

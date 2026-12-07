@@ -74,9 +74,8 @@ incubation_dist_assume <-
     model_component("incubation_dist_assume", "incubation_dist",
       {
         if (modeldata$.metainfo$shedding_reference == "symptom_onset") {
-          incubation_dist <- take_input(
-            modeldata, "incubation_dist", "incubation_dist",
-            type = "assumptions"
+          incubation_dist <- get_assumptions(
+            modeldata, "incubation_dist", "incubation_dist"
           )
           incubation_dist <- check_dist(
             incubation_dist, "incubation period distribution", min_length = 2
@@ -132,12 +131,11 @@ shedding_dist_assume <-
   function(shedding_dist = NULL, shedding_reference = NULL) {
     model_component("shedding_dist_assume", "shedding_dist",
       {
-        shedding_dist <- take_input(
-          modeldata, "shedding_dist", "shedding_dist", type = "assumptions"
+        shedding_dist <- get_assumptions(
+          modeldata, "shedding_dist", "shedding_dist"
         )
-        shedding_reference <- take_input(
-          modeldata, "shedding_dist", "shedding_reference",
-          type = "assumptions"
+        shedding_reference <- get_assumptions(
+          modeldata, "shedding_dist", "shedding_reference"
         )
         shedding_dist <- check_dist(
           shedding_dist, "shedding load distribution", min_length = 2
@@ -226,29 +224,23 @@ shedding_dist_estimate <-
            weight_alpha = 1) {
     model_component("shedding_dist_estimate", "shedding_dist",
      {
-       shedding_dist_mean_prior_mean <- take_input(
-         modeldata, "shedding_dist", "shedding_dist_mean_prior_mean",
-         type = "assumptions"
+       shedding_dist_mean_prior_mean <- get_assumptions(
+         modeldata, "shedding_dist", "shedding_dist_mean_prior_mean"
        )
-       shedding_dist_mean_prior_sd <- take_input(
-         modeldata, "shedding_dist", "shedding_dist_mean_prior_sd",
-         type = "assumptions"
+       shedding_dist_mean_prior_sd <- get_assumptions(
+         modeldata, "shedding_dist", "shedding_dist_mean_prior_sd"
        )
-       shedding_dist_cv_prior_mean <- take_input(
-         modeldata, "shedding_dist", "shedding_dist_cv_prior_mean",
-         type = "assumptions"
+       shedding_dist_cv_prior_mean <- get_assumptions(
+         modeldata, "shedding_dist", "shedding_dist_cv_prior_mean"
        )
-       shedding_dist_cv_prior_sd <- take_input(
-         modeldata, "shedding_dist", "shedding_dist_cv_prior_sd",
-         type = "assumptions"
+       shedding_dist_cv_prior_sd <- get_assumptions(
+         modeldata, "shedding_dist", "shedding_dist_cv_prior_sd"
        )
-       shedding_dist_type <- take_input(
-         modeldata, "shedding_dist", "shedding_dist_type",
-         type = "assumptions"
+       shedding_dist_type <- get_assumptions(
+         modeldata, "shedding_dist", "shedding_dist_type"
        )
-       shedding_reference <- take_input(
-         modeldata, "shedding_dist", "shedding_reference",
-         type = "assumptions"
+       shedding_reference <- get_assumptions(
+         modeldata, "shedding_dist", "shedding_reference"
        )
 
        # shedding distribution type
@@ -409,8 +401,8 @@ load_per_case_assume <-
   function(load_per_case = NULL) {
     model_component("load_per_case_assume", "load_per_case",
       {
-        load_per_case <- take_input(
-          modeldata, "load_per_case", "load_per_case", type = "assumptions"
+        load_per_case <- get_assumptions(
+          modeldata, "load_per_case", "load_per_case"
         )
         modeldata$load_mean <- load_per_case
         modeldata$.metainfo$load_per_case <- load_per_case
@@ -486,12 +478,8 @@ load_per_case_calibrate <- function(cases = NULL, min_cases = NULL,
                                     signif_fig = 2) {
   model_component("load_per_case_calibrate", "load_per_case",
    {
-     cases <- take_input(
-       modeldata, "load_per_case", "cases", type = "data"
-     )
-     min_cases <- take_input(
-       modeldata, "load_per_case", "min_cases", type = "assumptions"
-     )
+     cases <- get_data(modeldata, "load_per_case", "cases")
+     min_cases <- get_assumptions(modeldata, "load_per_case", "min_cases")
      if (!is.null(cases)) {
          if (is.null(modeldata$.staging$measurements) ||
              is.null(modeldata$.metainfo$measurements_cols)) {
