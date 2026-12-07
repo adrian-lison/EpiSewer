@@ -2,11 +2,11 @@
 % Please edit documentation in R/utils_mdaccess.R
 \name{md_check_name}
 \alias{md_check_name}
-\title{Check that a name is a single variable name (not a \code{$}-path)}
+\title{Check that a name is a single variable name without \code{$}}
 \usage{
 md_check_name(name)
 }
 \description{
-Check that a name is a single variable name (not a \code{$}-path)
+Check that a name is a single variable name without \code{$}
 }
 \keyword{internal}

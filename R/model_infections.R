@@ -260,7 +260,7 @@ R_estimate_ets <- function(
   md_set_init("ets_trend_start", 1e-4)
 
   {
-      # model dimensions provided by other components / derivations
+      # model dimensions from other components and derivations
       length_R_modeled <- md_get_metainfo("length_R_modeled")
       length_seeding <- md_get_metainfo("length_seeding")
       partial_window <- md_get_metainfo("partial_window")
@@ -570,7 +570,7 @@ R_estimate_splines <- function(
   spline_degree <- 3 # fixed to cubic splines
 
   {
-      # model dimensions provided by other components / derivations
+      # model dimensions from other components and derivations
       length_R_modeled <- md_get_metainfo("length_R_modeled")
       length_seeding <- md_get_metainfo("length_seeding")
       partial_window <- md_get_metainfo("partial_window")
@@ -934,7 +934,7 @@ R_estimate_piecewise <- function(
   )
 
   {
-      # model dimensions provided by other components / derivations
+      # model dimensions from other components and derivations
       length_R_modeled <- md_get_metainfo("length_R_modeled")
       modeldata <- use_soft_changepoints(
         scp_length = length_R_modeled,
@@ -1082,7 +1082,7 @@ R_estimate_changepoint_splines <- function(
   )
 
   {
-      # model dimensions provided by other components / derivations
+      # model dimensions from other components and derivations
       length_R_modeled <- md_get_metainfo("length_R_modeled")
       # Spline model
       spline_knots <- list(
@@ -1201,7 +1201,7 @@ R_estimate_smooth_derivative <- function(
   )
 
   {
-      # model dimensions provided by other components / derivations
+      # model dimensions from other components and derivations
       length_R_modeled <- md_get_metainfo("length_R_modeled")
       # Spline model
       spline_knots <- list(
@@ -1424,7 +1424,7 @@ R_estimate_gp <- function(
   md_set("gp_c", boundary_factor)
 
   {
-      # model dimensions provided by other components / derivations
+      # model dimensions from other components and derivations
       length_R_modeled <- md_get_metainfo("length_R_modeled")
       forecast_horizon <- md_get_metainfo("forecast_horizon")
       md_set("gp_n", length_R_modeled + forecast_horizon)

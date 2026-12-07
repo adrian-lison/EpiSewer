@@ -7,7 +7,8 @@
 modeldata_derivations()
 }
 \description{
-Returns the list of derivation units. Each derived variable
-is provided by exactly one unit; \code{\link[=md_get]{md_get()}} resolves them on demand.
+Returns the list of derivation units. Each derived variable is
+provided by exactly one unit, and \code{\link[=md_get]{md_get()}} resolves the units on
+demand.
 }
 \keyword{internal}

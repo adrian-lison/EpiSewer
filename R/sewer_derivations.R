@@ -1,22 +1,23 @@
 # Registry of derived modeldata variables.
 #
-# Cross-cutting variables that depend on the outputs of several model
-# components are not computed inside component bodies but registered here as
-# small pure derivation units. They are resolved on demand via md_get()
-# (with memoization into the modeldata and cycle detection) and by the settle
-# pass at the end of modeldata_compile(). This replaces the v1
-# modeldata_update_metainfo() fixpoint machinery.
+# Variables that depend on the results of several model components are
+# computed by small derivation units registered here, which have no side
+# effects apart from cli messages. They are resolved on demand via md_get(),
+# which stores the results in the modeldata and detects circular
+# dependencies, and by the final settle step of modeldata_compile(). This
+# replaces the fixpoint iteration of modeldata_update_metainfo() used in
+# earlier versions.
 
 #' Create a derivation unit
 #'
-#' @param provides Character vector of `$`-paths this unit provides.
-#' @param requires Character vector of `$`-paths this unit needs (resolved
-#'   recursively via [md_get()] before the unit runs). Arguments of model
-#'   components (available via [md_spec()]) are always available and need not
-#'   be declared.
-#' @param fn `function(md)` returning a named list keyed by the `provides`
-#'   paths. Must be pure apart from cli messages (which fire exactly once,
-#'   thanks to memoization).
+#' @param provides Character vector of `$`-paths provided by this unit.
+#' @param requires Character vector of `$`-paths needed by this unit, which
+#'   are resolved recursively via [md_get()] before the unit runs. Arguments of
+#'   model components (available via [md_spec()]) can always be used and do
+#'   not have to be declared.
+#' @param fn A `function(md)` that returns a named list with one element per
+#'   path in `provides`. Apart from cli messages, which are shown only once
+#'   because results are memoized, the function should have no side effects.
 #' @keywords internal
 md_derive <- function(provides, requires, fn) {
   list(provides = provides, requires = requires, fn = fn)
@@ -24,8 +25,9 @@ md_derive <- function(provides, requires, fn) {
 
 #' The registry of all derivation units
 #'
-#' @description Returns the list of derivation units. Each derived variable
-#'   is provided by exactly one unit; [md_get()] resolves them on demand.
+#' @description Returns the list of derivation units. Each derived variable is
+#'   provided by exactly one unit, and [md_get()] resolves the units on
+#'   demand.
 #' @keywords internal
 modeldata_derivations <- function() {
   list(
@@ -218,10 +220,9 @@ modeldata_derivations <- function() {
       }
     ),
 
-    # Seeding extension: determines the length of the seeding phase from
-    # non-detects at the start of the measurement time series, and with it
-    # the lengths of the modeled Rt time series. Provides the stan variable
-    # `se` (seeding extension in days).
+    # The seeding phase is extended if the measurement time series starts
+    # with non-detects. This also determines the length of the modeled Rt
+    # time series. The Stan variable `se` is the seeding extension in days.
     seeding_extension = md_derive(
       provides = c(
         "se", ".metainfo$date_triple_detect", ".metainfo$length_seeding",
@@ -285,11 +286,10 @@ modeldata_derivations <- function() {
       }
     ),
 
-    # Reconciled decision whether the total number of dPCR partitions is
-    # observed from the data. Rooted purely in component arguments: positive
-    # partition observations force it to TRUE, otherwise the noise component's
-    # argument decides (FALSE for non-dPCR noise models, which lack the
-    # argument).
+    # Whether the total number of dPCR partitions is observed. This only
+    # depends on component arguments: it is TRUE for observations of positive
+    # partitions, and otherwise given by the total_partitions_observe argument
+    # of the noise component (FALSE for noise models without this argument).
     total_partitions_observe = md_derive(
       provides = "total_partitions_observe",
       requires = character(0),

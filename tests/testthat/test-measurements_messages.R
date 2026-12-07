@@ -1,5 +1,6 @@
-# User-facing errors and notes about inconsistent measurement specifications
-# (observation type, dPCR noise model, total partition counts, LOD model).
+# Tests for the errors and notes shown to users when the specification of the
+# measurements module is inconsistent with regard to the observation type, the
+# dPCR noise model, the total partition counts, or the LOD model.
 
 build_job <- function(measurements) {
   EpiSewer(

@@ -7,8 +7,8 @@
 spec_to_structure(spec)
 }
 \description{
-Builds the \code{modelstructure} object (used by \code{job$model} and
-the print methods) from the helper names and non-default scalar
+Builds the \code{modelstructure} object (used in \code{job$model} and by
+the print methods) from the helper names and the non-default scalar
 arguments recorded in the spec tree.
 }
 \keyword{internal}

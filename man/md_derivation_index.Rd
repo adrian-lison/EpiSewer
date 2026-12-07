@@ -2,11 +2,12 @@
 % Please edit documentation in R/utils_mdaccess.R
 \name{md_derivation_index}
 \alias{md_derivation_index}
-\title{Get (and lazily build) the provides-path -> derivation-unit index}
+\title{Get the index from provided paths to derivation units}
 \usage{
 md_derivation_index(md)
 }
 \description{
-Get (and lazily build) the provides-path -> derivation-unit index
+The index is built on first use and then stored in the
+modeldata.
 }
 \keyword{internal}

@@ -1,4 +1,4 @@
-# Partial compile with the components that flows_observe depends on
+# partial compilation with the components that flows_observe() depends on
 compile_with_flows <- function(flows_component) {
   modeldata_compile(list(
     concentrations_observe(

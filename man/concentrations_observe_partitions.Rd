@@ -65,9 +65,9 @@ and \code{\link[=LOD_estimate_dPCR]{LOD_estimate_dPCR()}} modeling components. N
 number of \emph{valid} partitions, not the number of positive partitions.}
 }
 \value{
-A \code{model_component} object describing this part of the model
-specification. Pass it to the corresponding module function (e.g.
-\code{\link[=model_measurements]{model_measurements()}}, \code{\link[=model_infections]{model_infections()}}), which in turn is supplied
+A \code{model_component} object that describes this part of the model
+specification. You can pass it to the corresponding module function (e.g.
+\code{\link[=model_measurements]{model_measurements()}} or \code{\link[=model_infections]{model_infections()}}), which is in turn passed
 to \code{\link[=EpiSewer]{EpiSewer()}}.
 }
 \description{

@@ -17,15 +17,15 @@ take_input(
 
 \item{arg}{Name of the helper argument holding the direct input.}
 
-\item{central}{Name of the input in the central data/assumptions list
-(defaults to \code{arg}).}
+\item{central}{Name of the input in the central data or assumptions list.
+Defaults to \code{arg}.}
 
 \item{type}{One of \code{"data"} or \code{"assumptions"}.}
 
 \item{modeldata}{Modeldata environment.}
 }
 \value{
-The input value (may be \code{NULL} if not supplied anywhere).
+The input value, or \code{NULL} if it was not supplied anywhere.
 }
 \description{
 Shared implementation of \code{\link[=md_get_data]{md_get_data()}} and \code{\link[=md_get_assumptions]{md_get_assumptions()}}

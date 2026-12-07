@@ -18,38 +18,40 @@ md_get_check(
 \item{name}{Name of the check.}
 
 \item{check}{The check function, with signature
-\verb{function(md, data, assumptions)} (or \verb{function(md, ...)}).}
+\verb{function(md, data, assumptions)} or \verb{function(md, ...)}.}
 
-\item{...}{Not used. Forces \code{default} and \code{modeldata} to be named, so that
-a positionally passed modeldata is never mistaken for a default.}
+\item{...}{Not used. This forces \code{default} and \code{modeldata} to be passed by
+name, so that a modeldata passed by position cannot be mistaken for a
+default.}
 
 \item{modeldata}{Modeldata environment. If omitted, it is looked up in the
-calling environment, see \code{\link[=md_caller_modeldata]{md_caller_modeldata()}}.}
+calling environment (see \code{\link[=md_caller_modeldata]{md_caller_modeldata()}}).}
 
 \item{default}{Value returned if the variable is neither present nor
-derivable. If missing, this situation is an error.}
+derivable. If \code{default} is missing, this raises an error.}
 }
 \value{
-\code{md_set_check()}: the modeldata, invisibly. \code{md_get_check()}: the
-check function.
+\code{md_set_check()} returns the modeldata invisibly, and
+\code{md_get_check()} returns the check function.
 }
 \description{
-Checks are functions that are run at the end of
-\code{\link[=modeldata_compile]{modeldata_compile()}}, after all components and derivations, as
-\code{check(md, data, assumptions)}: \code{md} is the compiled modeldata
-environment, \code{data} and \code{assumptions} are the central inputs from
-\code{\link[=sewer_data]{sewer_data()}} and \code{\link[=sewer_assumptions]{sewer_assumptions()}}. Checks should throw an error
-or inform the user, their return value is ignored.
+Checks are functions that \code{\link[=modeldata_compile]{modeldata_compile()}} runs at the
+very end, after all components and derivations, as
+\code{check(md, data, assumptions)}. Here, \code{md} is the compiled modeldata
+environment, and \code{data} and \code{assumptions} are the central inputs from
+\code{\link[=sewer_data]{sewer_data()}} and \code{\link[=sewer_assumptions]{sewer_assumptions()}}. A check should throw an error
+or inform the user, and its return value is ignored.
 \itemize{
 \item \code{md_set_check("check_replicate_ids", function(md, ...) {...})}
-registers a check (replacing any check of the same name).
+registers a check and replaces any existing check of the same name.
 \item \code{md_get_check("check_replicate_ids")} retrieves it.
 }
 }
 \details{
-Checks receive the modeldata as \code{md}, not as \code{modeldata}, so
-inside a check function, modeldata accessors such as \code{\link[=md_get]{md_get()}} must be
-given \code{modeldata = md} explicitly. Do not use setters in checks: after
-compilation, changes are not carried over to the modeldata.
+Because checks receive the modeldata under the name \code{md},
+modeldata accessors such as \code{\link[=md_get]{md_get()}} must be given \code{modeldata = md}
+explicitly inside a check. Note that setters should not be used in
+checks, as changes made at this stage are not carried over to the
+compiled modeldata.
 }
 \keyword{internal}

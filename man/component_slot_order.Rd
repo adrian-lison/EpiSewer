@@ -2,13 +2,15 @@
 % Please edit documentation in R/sewer_compile.R
 \name{component_slot_order}
 \alias{component_slot_order}
-\title{The package-owned execution order of component slots}
+\title{The execution order of component slots}
 \usage{
 component_slot_order()
 }
 \description{
-The only stated order in the system. Each entry is justified
-by the upstream state its component bodies read; derived variables are
-pulled on demand via \code{\link[=md_get]{md_get()}} and do not appear here.
+Model components are executed in this fixed order, which is
+the only place where an execution order is defined. Each slot comes after
+the slots whose results its component bodies read (see the comments next
+to each entry). Derived variables are resolved on demand via \code{\link[=md_get]{md_get()}}
+and therefore do not affect the order.
 }
 \keyword{internal}

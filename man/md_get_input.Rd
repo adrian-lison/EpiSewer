@@ -4,7 +4,7 @@
 \alias{md_get_input}
 \alias{md_get_data}
 \alias{md_get_assumptions}
-\title{Retrieve user data / assumptions for a component}
+\title{Retrieve user data or assumptions for a component}
 \usage{
 md_get_data(
   slot,
@@ -27,24 +27,27 @@ md_get_assumptions(
 
 \item{arg}{Name of the helper argument holding the direct input.}
 
-\item{...}{Not used. Forces \code{central} and \code{modeldata} to be named.}
+\item{...}{Not used. This forces \code{central} and \code{modeldata} to be passed by
+name.}
 
-\item{central}{Name of the input in the central data/assumptions list
-(defaults to \code{arg}).}
+\item{central}{Name of the input in the central data or assumptions list.
+Defaults to \code{arg}.}
 
 \item{modeldata}{Modeldata environment. If omitted, it is looked up in the
-calling environment, see \code{\link[=md_caller_modeldata]{md_caller_modeldata()}}.}
+calling environment (see \code{\link[=md_caller_modeldata]{md_caller_modeldata()}}).}
 }
 \value{
-The input value (may be \code{NULL} if not supplied anywhere).
+The input value, or \code{NULL} if it was not supplied anywhere.
 }
 \description{
-Implement the input precedence rule: an input passed directly
-to the component helper beats the same input supplied centrally via
-\code{\link[=sewer_data]{sewer_data()}} (for \code{md_get_data()}) or \code{\link[=sewer_assumptions]{sewer_assumptions()}} (for
-\code{md_get_assumptions()}). If both are supplied with different values, an
-error is thrown. For assumptions, inputs that have a default in
-\code{\link[=sewer_assumptions]{sewer_assumptions()}} are only conflict-checked when they were explicitly
-supplied by the user.
+Users can supply inputs either directly to a component helper
+or centrally via \code{\link[=sewer_data]{sewer_data()}} (for \code{md_get_data()}) and
+\code{\link[=sewer_assumptions]{sewer_assumptions()}} (for \code{md_get_assumptions()}). These functions
+return the input passed directly to the helper if available, and the
+central input otherwise. If both are supplied with different values, an
+error is thrown. For assumptions that have a default in
+\code{\link[=sewer_assumptions]{sewer_assumptions()}}, this conflict check is only applied when the user
+supplied the assumption explicitly, because the default would otherwise
+conflict with every direct input that differs from it.
 }
 \keyword{internal}

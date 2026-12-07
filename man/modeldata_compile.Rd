@@ -7,9 +7,9 @@
 modeldata_compile(components, data = list(), assumptions = list())
 }
 \arguments{
-\item{components}{A list of \code{model_component} objects and/or module
-bundles. Slots may be missing (partial compiles are supported, e.g. for
-tests); each slot may only be specified once.}
+\item{components}{A list of \code{model_component} objects and module bundles.
+Slots may be missing, which allows partial compilation (e.g. in tests),
+but each slot may only be specified once.}
 
 \item{data}{Central observation data, as provided by \code{\link[=sewer_data]{sewer_data()}}.}
 
@@ -17,14 +17,16 @@ tests); each slot may only be specified once.}
 \code{\link[=sewer_assumptions]{sewer_assumptions()}}.}
 }
 \value{
-A \code{modeldata} object (plain list) with stan data variables at the
-top level plus \code{.init}, \code{.metainfo}, \code{.checks}, \code{.str} and a trimmed
-\code{.spec}.
+A \code{modeldata} object (plain list) with the Stan data variables at
+the top level, together with \code{.init}, \code{.metainfo}, \code{.checks}, \code{.str} and
+a trimmed \code{.spec}.
 }
 \description{
-Publishes all component arguments and central inputs to the
-spec tree, checks required user inputs (aggregated over all components),
-executes the component bodies in the package-owned slot order, resolves
-remaining derivations, inserts defaults, and runs registered checks.
+This function first publishes the arguments of all components
+and the central inputs to the spec tree, and checks whether all required
+user inputs are available. It then executes the component bodies in the
+order given by \code{\link[=component_slot_order]{component_slot_order()}}, resolves the remaining
+derivations, inserts defaults for optional Stan variables, and finally
+runs the registered checks.
 }
 \keyword{internal}

@@ -2,13 +2,14 @@
 % Please edit documentation in R/model_measurements.R
 \name{dPCR_partition_priors}
 \alias{dPCR_partition_priors}
-\title{Compute the dPCR partition prior specifications from noise helper arguments}
+\title{Compute the dPCR partition priors from the arguments of a noise helper}
 \usage{
 dPCR_partition_priors(args)
 }
 \description{
-Mirrors the prior computations of the dPCR noise component,
-returning the flattened numeric prior vectors (as they appear in
-\code{job$data}). Used by \code{\link[=plot_prior_partitions]{plot_prior_partitions()}}.
+This function computes the same priors as the dPCR noise
+component and returns the numeric prior vectors as they appear in
+\code{job$data}. It is used by \code{\link[=plot_prior_partitions]{plot_prior_partitions()}} to plot the priors of
+a noise component before model fitting.
 }
 \keyword{internal}

@@ -2,11 +2,11 @@
 % Please edit documentation in R/sewer_compile.R
 \name{component_str_details}
 \alias{component_str_details}
-\title{Determine display details for a component (non-default scalar arguments)}
+\title{Get the non-default scalar arguments of a component for display}
 \usage{
 component_str_details(helper, slot_spec)
 }
 \description{
-Determine display details for a component (non-default scalar arguments)
+Get the non-default scalar arguments of a component for display
 }
 \keyword{internal}

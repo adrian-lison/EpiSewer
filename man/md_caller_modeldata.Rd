@@ -7,33 +7,32 @@
 md_caller_modeldata(env)
 }
 \arguments{
-\item{env}{The environment to start the lookup from (the caller of
-\code{\link[=md_get]{md_get()}}).}
+\item{env}{The environment from which to start the lookup, i.e. the
+environment that called \code{\link[=md_get]{md_get()}}.}
 }
 \value{
 The modeldata environment.
 }
 \description{
-Used as the default of the \code{modeldata} argument of \code{\link[=md_get]{md_get()}}
-and friends, so that component bodies can write \code{md_get("T")} instead of
-\code{md_get("T", modeldata = modeldata)}. Looks up a variable named
-\code{modeldata} in \code{env} and its enclosing environments, i.e. lexically: in a
-component body this finds the \code{modeldata} argument of the component
-function, also from within closures (e.g. \code{sapply(x, function(i) ...)})
-defined in the body.
+This function provides the default for the \code{modeldata}
+argument of \code{\link[=md_get]{md_get()}} and friends, which allows you to write
+\code{md_get("T")} instead of \code{md_get("T", modeldata = modeldata)} in a
+component body. It looks up a variable named \code{modeldata} in \code{env} and its
+enclosing environments (i.e. lexically), which in a component body finds
+the \code{modeldata} argument of the component function. This also works from
+within closures defined in the body (e.g. \code{sapply(x, function(i) ...)}).
 }
 \details{
-Pitfalls that this function guards against:
+The lookup avoids several pitfalls of implicit arguments:
 \itemize{
-\item The search stops at the package namespace, so that a \code{modeldata} object
-that happens to exist in the user's global environment is never picked
-up.
-\item The found object must be a compile-time modeldata environment (class
-\code{modeldata_env}). A compiled modeldata list or an unrelated object of
-the same name raises an error instead of being silently used.
-\item Functions whose modeldata argument is not called \code{modeldata} (e.g.
-derivation units and \code{.checks} functions, which take \code{md}) must pass it
-explicitly.
+\item Global environment: the search stops at the package namespace, so a
+\code{modeldata} object in the user's global environment is never used.
+\item Wrong object: the object found must be a compile-time modeldata
+environment (class \code{modeldata_env}). If it is a compiled modeldata list
+or an unrelated object of the same name, an error is thrown.
+\item Other argument names: functions that receive the modeldata under a
+different name, such as derivations and checks (which use \code{md}), must
+pass it explicitly.
 }
 }
 \keyword{internal}

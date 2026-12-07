@@ -17,22 +17,24 @@ set_prior(param, dist = "normal", ...)
 Prior specification for modeldata.
 }
 \description{
-Constructs the prior specification for parameter \code{param}, as
-stored in modeldata under \verb{<param>_prior} (see \code{\link[=md_set_prior]{md_set_prior()}}): a list
-with a human-readable \verb{<param>_prior_text} and the numeric prior
-parameters \verb{<param>_prior} passed to Stan.
+Constructs the prior specification for the parameter \code{param},
+which is stored in modeldata as \verb{<param>_prior} (see \code{\link[=md_set_prior]{md_set_prior()}}).
+The specification is a list with a human-readable description
+(\verb{<param>_prior_text}) and the numeric prior parameters passed to Stan
+(\verb{<param>_prior}).
 
-Besides the direct parameterization of \code{dist} (e.g. \code{mu} and \code{sigma} for
-a normal prior), the following alternative parameterizations are
-supported and converted to \code{mu}/\code{sigma}:
+Usually, you specify the parameters of \code{dist} directly (e.g. \code{mu} and
+\code{sigma} for a normal prior). For convenience, the following alternative
+parameterizations are also supported and converted to \code{mu} and \code{sigma}:
 \itemize{
-\item \code{dist = "normal"} with \code{two_sigma}, or \code{q5} and \code{q95}: see
-\code{\link[=set_prior_normal]{set_prior_normal()}}.
-\item \code{dist = "truncated normal"} with \code{two_sigma}, or \code{q5} and \code{q95}: see
-\code{\link[=set_prior_trunc_normal]{set_prior_trunc_normal()}}.
-\item \code{dist = "normal"} with any of \code{unit_median}, \code{unit_q5}, \code{unit_q95},
-\code{unit_factor}: normal prior on the log scale, see
-\code{\link[=set_prior_normal_log]{set_prior_normal_log()}}.
+\item Normal prior via quantiles: use \code{dist = "normal"} with \code{two_sigma}, or
+with \code{q5} and \code{q95} (see \code{\link[=set_prior_normal]{set_prior_normal()}}).
+\item Truncated normal prior via quantiles: use
+\code{dist = "truncated normal"} with \code{two_sigma}, or with \code{q5} and \code{q95}
+(see \code{\link[=set_prior_trunc_normal]{set_prior_trunc_normal()}}).
+\item Normal prior on the log scale: use \code{dist = "normal"} with any of
+\code{unit_median}, \code{unit_q5}, \code{unit_q95} and \code{unit_factor} (see
+\code{\link[=set_prior_normal_log]{set_prior_normal_log()}}).
 }
 }
 \keyword{internal}

@@ -3,7 +3,7 @@
 \name{md_get}
 \alias{md_get}
 \alias{md_get_metainfo}
-\title{Get a modeldata variable, resolving it if necessary}
+\title{Get a modeldata variable and resolve it if necessary}
 \usage{
 md_get(path, ..., default, modeldata = md_caller_modeldata(parent.frame()))
 
@@ -18,14 +18,15 @@ md_get_metainfo(
 \item{path}{A \code{$}-separated variable path, e.g. \code{"T"} or
 \code{".metainfo$length_I"}.}
 
-\item{...}{Not used. Forces \code{default} and \code{modeldata} to be named, so that
-a positionally passed modeldata is never mistaken for a default.}
+\item{...}{Not used. This forces \code{default} and \code{modeldata} to be passed by
+name, so that a modeldata passed by position cannot be mistaken for a
+default.}
 
 \item{default}{Value returned if the variable is neither present nor
-derivable. If missing, this situation is an error.}
+derivable. If \code{default} is missing, this raises an error.}
 
 \item{modeldata}{Modeldata environment. If omitted, it is looked up in the
-calling environment, see \code{\link[=md_caller_modeldata]{md_caller_modeldata()}}.}
+calling environment (see \code{\link[=md_caller_modeldata]{md_caller_modeldata()}}).}
 
 \item{name}{Name of the metainfo variable, e.g. \code{"length_I"}.}
 }
@@ -33,22 +34,23 @@ calling environment, see \code{\link[=md_caller_modeldata]{md_caller_modeldata()
 The value of the variable.
 }
 \description{
-\code{md_get()} is the single access mechanism for modeldata
-variables that are not computed by the calling component itself, no
-matter whether they are provided by another model component or are
-derived variables (see \code{\link[=modeldata_derivations]{modeldata_derivations()}}):
+Inside a component, use \code{md_get()} to access all modeldata
+variables that the component does not compute itself, regardless of
+whether they are provided by another model component or are derived
+variables (see \code{\link[=modeldata_derivations]{modeldata_derivations()}}). \code{md_get()} proceeds as follows:
 \itemize{
 \item If the variable is already present in the modeldata, it is returned.
-\item Otherwise, if it has a registered derivation, the derivation is
-resolved recursively, the results are memoized into the modeldata, and
-the value is returned. Cycles are detected and reported with the full
-derivation chain.
-\item Otherwise, \code{default} is returned if supplied, else an error is thrown
-(typically meaning that the component providing the variable is
-missing from the model).
+\item Otherwise, if a derivation is registered for the variable, the
+derivation is resolved recursively and its results are stored in the
+modeldata, so that each derived variable is computed at most once.
+Circular dependencies are reported together with the full chain of
+derivations.
+\item Otherwise, \code{default} is returned if supplied. If not, an error is
+thrown, which typically means that the component providing the variable
+is missing from the model.
 }
 
-\code{md_get_metainfo()} is a shortcut for variables in \code{.metainfo}:
+\code{md_get_metainfo()} is a shortcut for variables in \code{.metainfo}, i.e.
 \code{md_get_metainfo("length_I")} is equivalent to
 \code{md_get(".metainfo$length_I")}.
 }

@@ -13,7 +13,9 @@ md_resolve(md, path)
 \code{".metainfo$length_I"}.}
 }
 \description{
-Internal workhorse of \code{\link[=md_get]{md_get()}}: assumes the variable is not
-yet present (or returns it if it is), and errors if it is not derivable.
+This is the internal resolution step of \code{\link[=md_get]{md_get()}}. If the
+variable is already present, it is returned directly. Otherwise, its
+derivation is resolved recursively, and an error is thrown if no
+derivation is registered for the variable.
 }
 \keyword{internal}

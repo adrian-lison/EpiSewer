@@ -14,39 +14,42 @@ model_component(
 )
 }
 \arguments{
-\item{name}{Name of the public helper function this component was created
-by (e.g. \code{"noise_estimate_dPCR"}). Used for error attribution and the
+\item{name}{Name of the public helper function that created this component
+(e.g. \code{"noise_estimate_dPCR"}). It is used to attribute errors and in the
 model structure summary.}
 
 \item{slot}{The component slot this component fills. Must be one of
 \code{\link[=all_components]{all_components()}}.}
 
-\item{.e}{An expression that defines the component through changes to the
-\code{modeldata} object. Must evaluate to (or explicitly return) the updated
-\code{modeldata}. The expression can use all captured arguments by name.}
+\item{.e}{An expression that defines the component by modifying the
+modeldata, typically via \code{\link[=md_set]{md_set()}} and friends. The expression can use
+all captured arguments by name and must end with (or explicitly return)
+\code{modeldata}.}
 
-\item{args}{Arguments captured for the component. By default, all variables
-in the calling function's frame (i.e. its arguments and any local
-variables computed before the \code{model_component()} call). These are
-published to the spec tree (\code{modeldata$.spec[[slot]]}) before any
-component body runs.}
+\item{args}{Arguments captured for the component. By default, these are all
+variables in the frame of the calling helper function, i.e. its arguments
+and any local variables computed before \code{model_component()} is called.
+The arguments are published to the spec tree (\code{modeldata$.spec[[slot]]})
+before any component body is executed.}
 
-\item{requires_data}{Character vector of data inputs the component needs
-(checked in the pre-flight pass). Alternatives can be expressed with
-\code{"a|b"}. Can also be a \verb{function(spec)} returning such a vector, for
-requirements that depend on the model specification.}
+\item{requires_data}{Character vector of data inputs that the component
+needs, which are checked before any component is executed. Alternatives
+can be expressed as \code{"a|b"}. For requirements that depend on the model
+specification, you can also supply a \verb{function(spec)} that returns such a
+vector.}
 
-\item{requires_assumptions}{Like \code{requires_data}, for assumptions.}
+\item{requires_assumptions}{Like \code{requires_data}, but for assumptions.}
 }
 \value{
 An object of class \code{model_component}.
 }
 \description{
 A \code{model_component} bundles the specification of one model
-component: the public helper name, the component slot it fills, the
-(normalized) arguments captured from the calling helper function, the
-user inputs it requires, and a function that applies the component to a
-modeldata object. Components are inert until executed by
-\code{\link[=modeldata_compile]{modeldata_compile()}}, which runs them in a fixed slot order.
+component, consisting of the name of the public helper function, the
+component slot it fills, the arguments captured from the helper function,
+the user inputs it requires, and a function that applies the component to
+the modeldata. Components do nothing until they are executed by
+\code{\link[=modeldata_compile]{modeldata_compile()}}, which runs them in a fixed slot order (see
+\code{\link[=component_slot_order]{component_slot_order()}}).
 }
 \keyword{internal}

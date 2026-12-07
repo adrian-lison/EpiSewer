@@ -2,14 +2,15 @@
 % Please edit documentation in R/sewer_compile.R
 \name{preflight_inputs}
 \alias{preflight_inputs}
-\title{Check all components' required user inputs, aggregated}
+\title{Check the required user inputs of all components}
 \usage{
 preflight_inputs(components, md)
 }
 \description{
-For every component, its declared \code{requires_data} /
-\code{requires_assumptions} are checked against the component's own arguments
-and the central data/assumptions pools. All missing inputs are reported
-together in a single error.
+For every component, the inputs declared in \code{requires_data}
+and \code{requires_assumptions} are looked up in the arguments of the
+component and in the central data and assumptions. All missing inputs are
+reported together in a single error, so that users can supply them at
+once.
 }
 \keyword{internal}

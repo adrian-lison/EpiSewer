@@ -24,29 +24,31 @@ md_get_staging(
 
 \item{value}{The object to stage.}
 
-\item{...}{Not used. Forces \code{default} and \code{modeldata} to be named, so that
-a positionally passed modeldata is never mistaken for a default.}
+\item{...}{Not used. This forces \code{default} and \code{modeldata} to be passed by
+name, so that a modeldata passed by position cannot be mistaken for a
+default.}
 
 \item{modeldata}{Modeldata environment. If omitted, it is looked up in the
-calling environment, see \code{\link[=md_caller_modeldata]{md_caller_modeldata()}}.}
+calling environment (see \code{\link[=md_caller_modeldata]{md_caller_modeldata()}}).}
 
 \item{default}{Value returned if the variable is neither present nor
-derivable. If missing, this situation is an error.}
+derivable. If \code{default} is missing, this raises an error.}
 }
 \value{
-\code{md_set_staging()}: the modeldata, invisibly. \code{md_get_staging()}:
-the staged object.
+\code{md_set_staging()} returns the modeldata invisibly, and
+\code{md_get_staging()} returns the staged object.
 }
 \description{
 The staging area (\code{.staging}) holds intermediate objects that
-one component passes on to another, but that are not part of the final
-modeldata (it is dropped after compilation). For example, the
-concentrations component stages the raw measurements, which
-\code{\link[=load_per_case_calibrate]{load_per_case_calibrate()}} later uses.
+one component passes on to another. Since these objects are not needed
+for model fitting, the staging area is dropped after compilation. For
+example, the concentrations component stages the raw measurements, which
+are later used by \code{\link[=load_per_case_calibrate]{load_per_case_calibrate()}}.
 \itemize{
-\item \code{md_set_staging("measurements", x)} stages \code{x} as \code{measurements}.
+\item \code{md_set_staging("measurements", x)} stages \code{x} under the name
+\code{measurements}.
 \item \code{md_get_staging("measurements")} retrieves it. Use \code{default = NULL} if
-the staging component is optional.
+the component that stages the object is optional.
 }
 }
 \keyword{internal}

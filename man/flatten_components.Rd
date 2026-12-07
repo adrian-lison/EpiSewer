@@ -2,11 +2,11 @@
 % Please edit documentation in R/sewer_compile.R
 \name{flatten_components}
 \alias{flatten_components}
-\title{Flatten modules/components into one slot-keyed component list}
+\title{Flatten modules and components into a single list keyed by slot}
 \usage{
 flatten_components(x)
 }
 \description{
-Flatten modules/components into one slot-keyed component list
+Flatten modules and components into a single list keyed by slot
 }
 \keyword{internal}

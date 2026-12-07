@@ -20,29 +20,31 @@ md_get_init(
 )
 }
 \arguments{
-\item{param}{Name of the parameter, without \verb{_prior} suffix or \verb{.init$}
-prefix.}
+\item{param}{Name of the parameter, without the \verb{_prior} suffix or the
+\verb{.init$} prefix.}
 
-\item{...}{Not used. Forces \code{default} and \code{modeldata} to be named, so that
-a positionally passed modeldata is never mistaken for a default.}
+\item{...}{Not used. This forces \code{default} and \code{modeldata} to be passed by
+name, so that a modeldata passed by position cannot be mistaken for a
+default.}
 
 \item{default}{Value returned if the variable is neither present nor
-derivable. If missing, this situation is an error.}
+derivable. If \code{default} is missing, this raises an error.}
 
 \item{modeldata}{Modeldata environment. If omitted, it is looked up in the
-calling environment, see \code{\link[=md_caller_modeldata]{md_caller_modeldata()}}.}
+calling environment (see \code{\link[=md_caller_modeldata]{md_caller_modeldata()}}).}
 }
 \value{
-The prior parameters or init value.
+The prior parameters or the init value.
 }
 \description{
-Shortcuts for \code{\link[=md_get]{md_get()}}:
+These functions are shortcuts for \code{\link[=md_get]{md_get()}} that read priors
+and inits by parameter name:
 \itemize{
 \item \code{md_get_prior("R_intercept")} returns the numeric prior parameters of
-\code{R_intercept} as passed to Stan (e.g. \code{c(mu, sigma)}), i.e. the
+\code{R_intercept} as passed to Stan (e.g. \code{c(mu, sigma)}), which is the
 \code{R_intercept_prior} element of the prior specification stored by
-\code{\link[=md_set_prior]{md_set_prior()}}. Priors stored as plain values (e.g. \code{numeric(0)}
-dummies) are returned as they are.
+\code{\link[=md_set_prior]{md_set_prior()}}. Priors stored as plain values (e.g. \code{numeric(0)} for
+parameters that are not used) are returned unchanged.
 \item \code{md_get_init("R_intercept")} returns the init value of \code{R_intercept}.
 }
 }

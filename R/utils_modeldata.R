@@ -3,9 +3,9 @@
 #' @description This function does not actually do anything. It only serves as
 #'   a template for the documentation of other functions using inheritance.
 #'
-#' @return A `model_component` object describing this part of the model
-#'   specification. Pass it to the corresponding module function (e.g.
-#'   [model_measurements()], [model_infections()]), which in turn is supplied
+#' @return A `model_component` object that describes this part of the model
+#'   specification. You can pass it to the corresponding module function (e.g.
+#'   [model_measurements()] or [model_infections()]), which is in turn passed
 #'   to [EpiSewer()].
 #' @keywords internal
 template_model_helpers <- function() { }
@@ -96,21 +96,23 @@ component_functions <- function(component) {
 
 #' Define a prior in modeldata
 #'
-#' @description Constructs the prior specification for parameter `param`, as
-#'   stored in modeldata under `<param>_prior` (see [md_set_prior()]): a list
-#'   with a human-readable `<param>_prior_text` and the numeric prior
-#'   parameters `<param>_prior` passed to Stan.
+#' @description Constructs the prior specification for the parameter `param`,
+#'   which is stored in modeldata as `<param>_prior` (see [md_set_prior()]).
+#'   The specification is a list with a human-readable description
+#'   (`<param>_prior_text`) and the numeric prior parameters passed to Stan
+#'   (`<param>_prior`).
 #'
-#'   Besides the direct parameterization of `dist` (e.g. `mu` and `sigma` for
-#'   a normal prior), the following alternative parameterizations are
-#'   supported and converted to `mu`/`sigma`:
-#'   - `dist = "normal"` with `two_sigma`, or `q5` and `q95`: see
-#'     [set_prior_normal()].
-#'   - `dist = "truncated normal"` with `two_sigma`, or `q5` and `q95`: see
-#'     [set_prior_trunc_normal()].
-#'   - `dist = "normal"` with any of `unit_median`, `unit_q5`, `unit_q95`,
-#'     `unit_factor`: normal prior on the log scale, see
-#'     [set_prior_normal_log()].
+#'   Usually, you specify the parameters of `dist` directly (e.g. `mu` and
+#'   `sigma` for a normal prior). For convenience, the following alternative
+#'   parameterizations are also supported and converted to `mu` and `sigma`:
+#'   - Normal prior via quantiles: use `dist = "normal"` with `two_sigma`, or
+#'     with `q5` and `q95` (see [set_prior_normal()]).
+#'   - Truncated normal prior via quantiles: use
+#'     `dist = "truncated normal"` with `two_sigma`, or with `q5` and `q95`
+#'     (see [set_prior_trunc_normal()]).
+#'   - Normal prior on the log scale: use `dist = "normal"` with any of
+#'     `unit_median`, `unit_q5`, `unit_q95` and `unit_factor` (see
+#'     [set_prior_normal_log()]).
 #'
 #' @param param Name of the parameter for which the prior is defined.
 #' @param dist Name of the prior distribution.
@@ -386,8 +388,8 @@ find_mu_sigma_truncnorm <- function(q5_target, q95_target) {
 #'   plus 1/4 of the scale. This ensure a positive init even if the
 #'   mean is zero (useful for truncated normal priors for example.)
 #'
-#' @param prior Prior for parameter, either as provided by [set_prior()] or
-#'   the numeric prior parameters as returned by [md_get_prior()]. Should be a
+#' @param prior Prior for the parameter, either as provided by [set_prior()]
+#'   or as numeric prior parameters returned by [md_get_prior()]. Should be a
 #'   location and scale prior (first element location, second element scale).
 #'
 #' @details If the provided prior has zero variance, it is assumed that the

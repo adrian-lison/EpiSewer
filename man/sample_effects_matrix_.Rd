@@ -2,7 +2,7 @@
 % Please edit documentation in R/model_sampling.R
 \name{sample_effects_matrix_}
 \alias{sample_effects_matrix_}
-\title{Add a sample effects design matrix to modeldata (shared internal)}
+\title{Add a sample effects design matrix to modeldata}
 \usage{
 sample_effects_matrix_(
   design_matrix,
@@ -12,7 +12,8 @@ sample_effects_matrix_(
 )
 }
 \description{
-Used by \code{\link[=sample_effects_estimate_matrix]{sample_effects_estimate_matrix()}} and
+This internal helper is shared by
+\code{\link[=sample_effects_estimate_matrix]{sample_effects_estimate_matrix()}} and
 \code{\link[=sample_effects_estimate_weekday]{sample_effects_estimate_weekday()}}.
 }
 \keyword{internal}

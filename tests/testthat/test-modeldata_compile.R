@@ -1,11 +1,12 @@
-# Unit tests for the model_component / modeldata_compile core machinery.
+# Unit tests for model components, the compilation of modeldata, and the
+# modeldata accessors (md_get(), md_set() and friends).
 
 make_test_component <- function(name = "widget_observe",
                                 slot = "concentrations",
                                 value = 1,
                                 requires_data = character(0),
                                 requires_assumptions = character(0)) {
-  # emulates a component helper: local args are captured automatically
+  # emulates a component helper, whose local variables are captured
   helper <- function(value_arg = value, extra = "abc") {
     model_component(name, slot,
       {
@@ -90,13 +91,13 @@ test_that("md_get_data prefers direct args and detects conflicts", {
     md_get_data("concentrations", "measurements", modeldata = md),
     "different data for `measurements` in sewer_data\\(\\) and concentrations_observe\\(\\)"
   )
-  # equal values: no conflict, direct wins
+  # equal values do not conflict, and the direct input is used
   md$.spec$data$measurements <- data.frame(a = 2)
   expect_equal(
     md_get_data("concentrations", "measurements", modeldata = md),
     data.frame(a = 2)
   )
-  # only central
+  # input supplied only centrally
   md$.spec$concentrations$measurements <- NULL
   expect_equal(
     md_get_data("concentrations", "measurements", modeldata = md),
@@ -106,8 +107,8 @@ test_that("md_get_data prefers direct args and detects conflicts", {
 
 test_that("md_get_assumptions exempts defaulted assumptions from conflict checks", {
   md <- md_new()
-  # plain list without explicitness info (like the packaged assumption sets):
-  # min_cases has a non-NULL default in sewer_assumptions() -> exempt
+  # for plain lists without explicitness info (e.g. the packaged assumption
+  # sets), min_cases is exempt because it has a default in sewer_assumptions()
   md$.spec <- list(
     data = list(),
     assumptions = list(min_cases = 10, generation_dist = c(0.5, 0.5)),
@@ -154,7 +155,7 @@ test_that("preflight aggregates missing inputs over all components", {
   expect_match(conditionMessage(err), "limit_of_detection")
   expect_match(conditionMessage(err), "measurements")
 
-  # provided centrally: no error
+  # no error if the inputs are provided centrally
   md <- modeldata_compile(
     list(comp_a, comp_b),
     data = list(measurements = data.frame(a = 1)),
@@ -222,7 +223,7 @@ test_that("md_get resolves chained derivations with memoization", {
   expect_equal(md$a, 2)
   expect_equal(md$b, 20)
   expect_equal(md$.metainfo$c2, 22)
-  # memoized: repeated pulls do not recompute
+  # results are memoized, so repeated calls do not recompute them
   expect_equal(md_get("a", modeldata = md), 2)
   expect_equal(md$counter_a, 1)
 })
@@ -238,7 +239,7 @@ test_that("md_get reports cycles with the derivation chain", {
   expect_match(conditionMessage(err), "x <- y <- x")
 })
 
-test_that("md_get errors helpfully for underivable variables", {
+test_that("md_get gives an informative error for underivable variables", {
   md <- md_new()
   md$.derivation_registry <- list()
   md$.current <- "some_component"
@@ -255,10 +256,10 @@ test_that("md_get returns default only for absent, underivable variables", {
   md$present <- 5
   expect_equal(md_get("present", default = 0, modeldata = md), 5)
   expect_null(md_get("nonexistent", default = NULL, modeldata = md))
-  # derivation not satisfiable -> default
+  # the default is returned if the derivation is not satisfiable
   expect_equal(md_get("a", default = -1, modeldata = md), -1)
   expect_false(md_has_path(md, "a"))
-  # derivation satisfiable -> resolved (and memoized), default ignored
+  # a satisfiable derivation is resolved and memoized, ignoring the default
   md$base <- 3
   expect_equal(md_get("a", default = -1, modeldata = md), 3)
   expect_equal(md$a, 3)
@@ -285,15 +286,15 @@ test_that("md_get finds the calling component's modeldata implicitly", {
   md$.metainfo$y <- 43
   body_like <- function(modeldata) {
     direct <- md_get("x")
-    # also from closures defined in the body
+    # the lookup also works from closures defined in the body
     nested <- vapply(1:2, function(i) md_get("x") + i, numeric(1))
     list(direct, nested, md_get_metainfo("y"))
   }
   expect_equal(body_like(md), list(42, c(43, 44), 43))
 
-  # a compiled modeldata (plain list) is not mistaken for the environment
+  # a compiled modeldata (plain list) is rejected
   expect_error((function(modeldata) md_get("x"))(list(x = 1)), "not a")
-  # no modeldata in scope
+  # error if no modeldata is in scope
   expect_error((function(md) md_get("x"))(md), "No `modeldata` found")
 })
 
@@ -330,7 +331,7 @@ test_that("md_set and friends write to the calling component's modeldata", {
   expect_equal(md_get_prior("epsilon", modeldata = md), c(0, 2e-8, 4))
   expect_equal(md_get_init("epsilon", modeldata = md), rep(1e-4, 3))
   expect_null(md_get_init("absent", default = NULL, modeldata = md))
-  # dummy priors are returned as they are
+  # dummy priors are returned unchanged
   md_set("eta_prior", numeric(0), modeldata = md)
   expect_equal(md_get_prior("eta", modeldata = md), numeric(0))
 })
@@ -366,7 +367,7 @@ test_that("registered checks run at the end of compilation", {
   expect_error(modeldata_compile(list(comp)), "check fired")
 })
 
-test_that("md_set requires modeldata by name and plain names for shortcuts", {
+test_that("md_set needs modeldata by name and plain names in shortcuts", {
   md <- md_new()
   expect_error(md_set("x", 1, md), "must be empty")
   expect_error(md_set_metainfo(".metainfo$x", 1, modeldata = md), "without")
@@ -391,7 +392,7 @@ test_that("set_prior supports alternative parameterizations", {
     set_prior_normal_log("x", unit_q5 = 1, unit_q95 = 10)
   )
   expect_error(set_prior("x", "beta", q5 = 0.1, q95 = 0.9), "not supported")
-  # direct parameterization: text records all arguments
+  # for direct parameterizations, the prior text lists all arguments
   expect_equal(
     set_prior("x", "beta", mu = 0.5, sigma = 0.1)$x_prior_text,
     "param = x, dist = beta, mu = 0.5, sigma = 0.1"
@@ -422,7 +423,7 @@ test_that("settle pass resolves satisfiable derivations", {
       return(modeldata)
     })
   })
-  # inject registry through a wrapper component executed first
+  # use a custom derivation registry for this test
   md <- md_new()
   md$.derivation_registry <- registry
   md$.spec <- list(
@@ -435,7 +436,7 @@ test_that("settle pass resolves satisfiable derivations", {
   expect_false(md_has_path(md, "u"))
 })
 
-test_that("apply_component attributes errors and enforces the return contract", {
+test_that("apply_component names the failing component and requires a return value", {
   bad <- local({
     model_component("boomer", "noise", {
       cli::cli_abort("something exploded")

@@ -7,8 +7,8 @@
 md_registry(md)
 }
 \description{
-Returns the package registry by default; a modeldata
-environment can carry an override in \code{.derivation_registry} (used by
-unit tests).
+By default, this returns the derivation registry of the
+package. A modeldata environment can override it via
+\code{.derivation_registry}, which is used in unit tests.
 }
 \keyword{internal}

@@ -1497,7 +1497,7 @@ plot_growth_report <- function(result, date = NULL, partial_prob = 0.8) {
 #' Plot prior distributions for total number of partitions
 #'
 #' @param modeldata A model component as returned by
-#' [noise_estimate_dPCR_params()], or an `EpiSewer` job/result object.
+#'   [noise_estimate_dPCR_params()], or an `EpiSewer` job or result object.
 #' @param n_draws Number of draws to simulate from the prior distributions.
 #' @param show_draws Number of example draws to show in the plots.
 #' @param seed Seed for random number generation to ensure reproducibility.

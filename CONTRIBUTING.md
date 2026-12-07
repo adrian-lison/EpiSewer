@@ -9,3 +9,114 @@ R code files have one of three prefixes:
 -   `model_`: Code for a modeling module
 -   `sewer_`: Model-specific functions and information
 -   `utils_`: General utility code, not specific to the modeling
+
+## Model components and modeldata
+
+### Model components
+
+Each part of the EpiSewer model (e.g. the outliers, the Rt model, or the
+noise model of the measurements) is specified by a model component. Users
+choose a component by calling one of its helper functions (e.g.
+`outliers_estimate()`) and passing the result to the corresponding module
+function (e.g. `model_sampling()`), which is in turn passed to `EpiSewer()`.
+
+Every helper function returns a `model_component()`, as in the following
+example:
+
+```r
+outliers_estimate <- function(gev_prior_mu = 0, gev_prior_sigma = 2e-8,
+                              gev_prior_xi = 4) {
+  model_component("outliers_estimate", "outliers", {
+    md_set("outliers", TRUE)
+    md_set_prior(
+      "epsilon", dist = "gev", mu = gev_prior_mu,
+      sigma = gev_prior_sigma, xi = gev_prior_xi
+    )
+    md_set_init("epsilon", rep(1e-4, md_get("T")))
+
+    return(modeldata)
+  })
+}
+```
+
+The first two arguments of `model_component()` are the name of the helper
+function and the slot that the component fills (see `all_components()`). The
+third argument is the body of the component, an expression that adds the
+component's variables to the modeldata and must end with
+`return(modeldata)`. Within the body, you can use all arguments of the helper
+function by name. `model_component()` captures these arguments, together with
+any local variables computed in the helper before `model_component()` is
+called.
+
+When the helper function is called, the body is only stored in the
+component. `EpiSewer()` later collects all components and compiles them into
+the modeldata via `modeldata_compile()`. During compilation, the arguments of
+all components are first published to the spec tree, which allows components
+to read each other's arguments via `md_spec()`. The component bodies are then executed in
+the fixed order given by `component_slot_order()`. If your component reads
+variables from another component, make sure that the other component comes
+earlier in this order.
+
+If a component needs user data or assumptions, declare them via the
+`requires_data` and `requires_assumptions` arguments of `model_component()`.
+Missing inputs of all components are then reported to the user in a single
+error before any component is executed. For example, `residence_dist_assume()`
+declares `requires_assumptions = "residence_dist"` and retrieves the
+assumption in its body via `md_get_assumptions("residence_dist",
+"residence_dist")`.
+
+### Reading and writing modeldata
+
+Within a component body, please use the following functions to write to the
+modeldata and to read variables from other components. This keeps the
+dependencies between components explicit and allows derived variables to be
+computed on demand.
+
+- `md_get("T")`: get a variable provided by another component or a derived
+  variable. If the variable is derived (see `modeldata_derivations()`) and not
+  yet available, it is computed on demand. Use `default = NULL` if the
+  variable is optional, for example because the component providing it may be
+  missing.
+- `md_set("outliers", TRUE)`: set a Stan data variable.
+- `md_get_metainfo("length_I")` and `md_set_metainfo("length_I", 20)`: get and
+  set variables in the metainfo, which contains information about the model
+  that is not passed to Stan.
+- `md_set_prior("epsilon", dist = "gev", mu = 0, sigma = 1, xi = 4)` and
+  `md_get_prior("epsilon")`: set and get priors. `md_set_prior()` also
+  supports alternative parameterizations, for example normal priors defined
+  via quantiles (see `set_prior()`).
+- `md_set_init("epsilon", 0)` and `md_get_init("epsilon")`: set and get the
+  init values of model parameters.
+- `md_get_data("concentrations", "measurements")` and
+  `md_get_assumptions("residence_dist", "residence_dist")`: get user inputs
+  that can be supplied either directly to the helper function or centrally via
+  `sewer_data()` and `sewer_assumptions()`. The first argument is the slot of
+  the component and the second the name of the input.
+- `md_set_staging()` and `md_get_staging()`: pass intermediate objects from
+  one component to another (e.g. the raw measurements), which are dropped
+  after compilation.
+- `md_set_check()` and `md_get_check()`: register checks that are run at the
+  end of compilation, once all variables are available.
+
+Inside a component body, you do not need to pass the modeldata to these
+functions, as they find it in the calling environment. This also works in
+internal helper functions, as long as their modeldata argument is called
+`modeldata`. In all other cases (e.g. in derivations and checks, which
+receive the modeldata as `md`), pass it explicitly by name, for example
+`md_get("T", modeldata = md)`.
+
+Variables that depend on the results of several components (e.g. the length
+of the modeled time series) are computed by derivations, which are registered
+in `modeldata_derivations()` in `sewer_derivations.R`. If you add such a
+variable, please register a derivation for it, so that the variable is
+available regardless of which components the user chooses.
+
+### Testing
+
+The tests in `test-modeldata_characterization.R` compare the modeldata of a
+battery of model configurations (see `helper-modeldata_configs.R`) against
+fixtures recorded on a known-good commit. Before you refactor the
+construction of the modeldata, we recommend recording these fixtures by
+running `Rscript data-raw/record_modeldata_fixtures.R` on the current commit.
+The tests then check that your changes do not alter the modeldata. Since the
+fixtures are gitignored, these tests are skipped if no fixtures are present.

@@ -11,17 +11,18 @@ md_spec(md, slot, name, default)
 
 \item{slot}{The component slot to read from (e.g. \code{"noise"}).}
 
-\item{name}{The argument name. If missing, the whole slot spec (including
-\verb{$.helper}, the helper function name) is returned.}
+\item{name}{The argument name. If missing, the whole specification of the
+slot is returned, including the name of the helper function in \code{.helper}.}
 
-\item{default}{Value returned when the slot or argument is absent (also
-when the chosen helper for that slot does not have the argument). If
-missing, absence is an error.}
+\item{default}{Value returned when the slot or argument is absent, which is
+also the case when the helper chosen for the slot does not have this
+argument. If \code{default} is missing, an absent argument raises an error.}
 }
 \description{
-The spec tree (\code{md$.spec}) holds the captured arguments of
-every model component, published before any component body runs. This is
-the supported way for one component (or derivation) to read facts rooted
-in another component's arguments.
+The spec tree (\code{md$.spec}) contains the arguments of all model
+components, which are published before any component body is executed.
+You can therefore use \code{md_spec()} to read an argument of another
+component (e.g. the \code{observation_type} of the concentrations component),
+also from within a derivation.
 }
 \keyword{internal}

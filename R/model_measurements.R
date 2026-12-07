@@ -248,9 +248,8 @@ measurements_observe_ <- function(
             ))
         }
 
-        # total valid partitions in PCR run: stash the column values; whether
-        # they are emitted as dPCR_total_partitions is decided by the noise
-        # component (which owns the total_partitions_observe decision)
+        # total valid partitions in PCR run. These are only staged here,
+        # because the noise component decides whether they are used.
         if (!is.null(total_partitions_col)) {
           md_set_staging("total_partitions", as.integer(
             measurements[["total_partitions"]]
@@ -333,11 +332,12 @@ concentrations_observe_partitions <- function(
         total_partitions_col = total_partitions_col))
 }
 
-#' Compute the dPCR partition prior specifications from noise helper arguments
+#' Compute the dPCR partition priors from the arguments of a noise helper
 #'
-#' @description Mirrors the prior computations of the dPCR noise component,
-#'   returning the flattened numeric prior vectors (as they appear in
-#'   `job$data`). Used by [plot_prior_partitions()].
+#' @description This function computes the same priors as the dPCR noise
+#'   component and returns the numeric prior vectors as they appear in
+#'   `job$data`. It is used by [plot_prior_partitions()] to plot the priors of
+#'   a noise component before model fitting.
 #' @keywords internal
 dPCR_partition_priors <- function(args) {
   max_partitions_prior <- set_prior(
@@ -559,8 +559,8 @@ noise_estimate_ <-
       }
     }
 
-    # reconciled decision (derivation over the spec tree): TRUE if positive
-    # partitions are observed, otherwise the noise component's argument
+    # derived from the component arguments: TRUE if positive partitions are
+    # observed, otherwise the value of total_partitions_observe
     md_set("total_partitions_observe", md_get("total_partitions_observe"))
 
     md_set("pr_noise", replicates)
@@ -756,17 +756,17 @@ noise_estimate_ <-
       md_set_init("psi", numeric(0))
     }
 
-    # total valid partitions in PCR run (column values stashed by the
-    # concentrations component; whether they are used is decided here)
+    # total valid partitions in PCR run, as staged by the concentrations
+    # component
     staged_total_partitions <- md_get_staging("total_partitions", default = NULL)
     if (modeldata$total_partitions_observe) {
       if (!is.null(staged_total_partitions)) {
         md_set("dPCR_total_partitions", staged_total_partitions)
       } else if (observation_type == "partitions" &&
                  !isTRUE(total_partitions_observe)) {
-        # partition observations force total_partitions_observe = TRUE (see
-        # the derivation), so the user's FALSE is only an error if the total
-        # partition counts are missing
+        # for partition observations, total_partitions_observe is always
+        # derived as TRUE, so a user-specified FALSE only leads to an error if
+        # the total partition counts are missing
         cli::cli_abort(paste0(
           "You specified `total_partitions_observe = FALSE`, but ",
           "total partition counts are required for the ",

@@ -7,9 +7,10 @@
 settle_derivations(md)
 }
 \description{
-Runs after all component bodies: any registered derivation
-whose requirements are (recursively) satisfiable is resolved, so that
-derived metainfo is complete even when no component body pulled it.
-Unsatisfiable units are skipped silently (partial compiles).
+This step runs after all component bodies. It resolves every
+registered derivation whose requirements can be (recursively) satisfied,
+so that the derived metainfo is complete even if no component requested
+it. Derivations with unsatisfiable requirements are skipped silently,
+which is needed for partial compilation.
 }
 \keyword{internal}

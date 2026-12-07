@@ -2,7 +2,7 @@
 % Please edit documentation in R/utils_modelcomponent.R
 \name{verify_is_component}
 \alias{verify_is_component}
-\title{Verify that an argument is a model_component for the right slot}
+\title{Verify that an argument is a model component for the right slot}
 \usage{
 verify_is_component(component, arg_name)
 }
@@ -12,7 +12,8 @@ verify_is_component(component, arg_name)
 \item{arg_name}{Name of the module function argument (equal to the slot).}
 }
 \description{
-Used by the module functions to give a helpful error when
-something else than a suitable component helper result is supplied.
+The module functions use this to throw an informative error
+when the user supplies something other than the result of a suitable
+component helper.
 }
 \keyword{internal}

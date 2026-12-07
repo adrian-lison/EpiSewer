@@ -1,8 +1,8 @@
 # Accessors for the compile-time modeldata environment.
 #
-# During compilation (see modeldata_compile()), modeldata is an environment,
-# which gives md_get() memoization by reference: a derived value is computed
-# at most once and lands in the modeldata itself. After compilation the
+# During compilation (see modeldata_compile()), the modeldata is an
+# environment. This allows md_get() to store derived values by reference, so
+# that each derived value is computed at most once. After compilation, the
 # modeldata is converted to a plain list.
 
 #' Split a `$`-path into its levels
@@ -13,9 +13,10 @@ md_path_levels <- function(path) {
 
 #' Get a (possibly nested) modeldata variable by `$`-path
 #'
-#' @param md Modeldata (environment during compile, or plain list).
+#' @param md Modeldata, either the environment used during compilation or a
+#'   plain list.
 #' @param path A `$`-separated path, e.g. `"T"` or `".metainfo$length_I"`.
-#' @return The value, or `NULL` if any level is absent.
+#' @return The value, or `NULL` if any level of the path is absent.
 #' @keywords internal
 md_get_path <- function(md, path) {
   levels <- md_path_levels(path)
@@ -52,7 +53,7 @@ md_set_path <- function(md, path, value) {
     if (is.null(top)) {
       top <- list()
     }
-    # only two levels occur in practice (.metainfo$x, .init$x)
+    # paths in the modeldata have at most two levels (e.g. .metainfo$x)
     if (length(levels) > 2) {
       cli::cli_abort("md_set_path supports at most 2 levels", .internal = TRUE)
     }
@@ -74,18 +75,19 @@ md_has_path <- function(md, path) {
 
 #' Read a component argument from the spec tree
 #'
-#' @description The spec tree (`md$.spec`) holds the captured arguments of
-#'   every model component, published before any component body runs. This is
-#'   the supported way for one component (or derivation) to read facts rooted
-#'   in another component's arguments.
+#' @description The spec tree (`md$.spec`) contains the arguments of all model
+#'   components, which are published before any component body is executed.
+#'   You can therefore use `md_spec()` to read an argument of another
+#'   component (e.g. the `observation_type` of the concentrations component),
+#'   also from within a derivation.
 #'
 #' @param md Modeldata environment.
 #' @param slot The component slot to read from (e.g. `"noise"`).
-#' @param name The argument name. If missing, the whole slot spec (including
-#'   `$.helper`, the helper function name) is returned.
-#' @param default Value returned when the slot or argument is absent (also
-#'   when the chosen helper for that slot does not have the argument). If
-#'   missing, absence is an error.
+#' @param name The argument name. If missing, the whole specification of the
+#'   slot is returned, including the name of the helper function in `.helper`.
+#' @param default Value returned when the slot or argument is absent, which is
+#'   also the case when the helper chosen for the slot does not have this
+#'   argument. If `default` is missing, an absent argument raises an error.
 #' @keywords internal
 md_spec <- function(md, slot, name, default) {
   spec <- md_get_path(md, ".spec")[[slot]]
@@ -113,27 +115,26 @@ md_spec <- function(md, slot, name, default) {
 
 #' Find the modeldata environment of the calling component
 #'
-#' @description Used as the default of the `modeldata` argument of [md_get()]
-#'   and friends, so that component bodies can write `md_get("T")` instead of
-#'   `md_get("T", modeldata = modeldata)`. Looks up a variable named
-#'   `modeldata` in `env` and its enclosing environments, i.e. lexically: in a
-#'   component body this finds the `modeldata` argument of the component
-#'   function, also from within closures (e.g. `sapply(x, function(i) ...)`)
-#'   defined in the body.
+#' @description This function provides the default for the `modeldata`
+#'   argument of [md_get()] and friends, which allows you to write
+#'   `md_get("T")` instead of `md_get("T", modeldata = modeldata)` in a
+#'   component body. It looks up a variable named `modeldata` in `env` and its
+#'   enclosing environments (i.e. lexically), which in a component body finds
+#'   the `modeldata` argument of the component function. This also works from
+#'   within closures defined in the body (e.g. `sapply(x, function(i) ...)`).
 #'
-#' @details Pitfalls that this function guards against:
-#'   - The search stops at the package namespace, so that a `modeldata` object
-#'     that happens to exist in the user's global environment is never picked
-#'     up.
-#'   - The found object must be a compile-time modeldata environment (class
-#'     `modeldata_env`). A compiled modeldata list or an unrelated object of
-#'     the same name raises an error instead of being silently used.
-#'   - Functions whose modeldata argument is not called `modeldata` (e.g.
-#'     derivation units and `.checks` functions, which take `md`) must pass it
-#'     explicitly.
+#' @details The lookup avoids several pitfalls of implicit arguments:
+#'   - Global environment: the search stops at the package namespace, so a
+#'     `modeldata` object in the user's global environment is never used.
+#'   - Wrong object: the object found must be a compile-time modeldata
+#'     environment (class `modeldata_env`). If it is a compiled modeldata list
+#'     or an unrelated object of the same name, an error is thrown.
+#'   - Other argument names: functions that receive the modeldata under a
+#'     different name, such as derivations and checks (which use `md`), must
+#'     pass it explicitly.
 #'
-#' @param env The environment to start the lookup from (the caller of
-#'   [md_get()]).
+#' @param env The environment from which to start the lookup, i.e. the
+#'   environment that called [md_get()].
 #' @return The modeldata environment.
 #' @keywords internal
 md_caller_modeldata <- function(env) {
@@ -161,34 +162,36 @@ md_caller_modeldata <- function(env) {
   ), .internal = TRUE)
 }
 
-#' Get a modeldata variable, resolving it if necessary
+#' Get a modeldata variable and resolve it if necessary
 #'
-#' @description `md_get()` is the single access mechanism for modeldata
-#'   variables that are not computed by the calling component itself, no
-#'   matter whether they are provided by another model component or are
-#'   derived variables (see [modeldata_derivations()]):
+#' @description Inside a component, use `md_get()` to access all modeldata
+#'   variables that the component does not compute itself, regardless of
+#'   whether they are provided by another model component or are derived
+#'   variables (see [modeldata_derivations()]). `md_get()` proceeds as follows:
 #'   - If the variable is already present in the modeldata, it is returned.
-#'   - Otherwise, if it has a registered derivation, the derivation is
-#'     resolved recursively, the results are memoized into the modeldata, and
-#'     the value is returned. Cycles are detected and reported with the full
-#'     derivation chain.
-#'   - Otherwise, `default` is returned if supplied, else an error is thrown
-#'     (typically meaning that the component providing the variable is
-#'     missing from the model).
+#'   - Otherwise, if a derivation is registered for the variable, the
+#'     derivation is resolved recursively and its results are stored in the
+#'     modeldata, so that each derived variable is computed at most once.
+#'     Circular dependencies are reported together with the full chain of
+#'     derivations.
+#'   - Otherwise, `default` is returned if supplied. If not, an error is
+#'     thrown, which typically means that the component providing the variable
+#'     is missing from the model.
 #'
-#'   `md_get_metainfo()` is a shortcut for variables in `.metainfo`:
+#'   `md_get_metainfo()` is a shortcut for variables in `.metainfo`, i.e.
 #'   `md_get_metainfo("length_I")` is equivalent to
 #'   `md_get(".metainfo$length_I")`.
 #'
 #' @param path A `$`-separated variable path, e.g. `"T"` or
 #'   `".metainfo$length_I"`.
 #' @param name Name of the metainfo variable, e.g. `"length_I"`.
-#' @param ... Not used. Forces `default` and `modeldata` to be named, so that
-#'   a positionally passed modeldata is never mistaken for a default.
+#' @param ... Not used. This forces `default` and `modeldata` to be passed by
+#'   name, so that a modeldata passed by position cannot be mistaken for a
+#'   default.
 #' @param default Value returned if the variable is neither present nor
-#'   derivable. If missing, this situation is an error.
+#'   derivable. If `default` is missing, this raises an error.
 #' @param modeldata Modeldata environment. If omitted, it is looked up in the
-#'   calling environment, see [md_caller_modeldata()].
+#'   calling environment (see [md_caller_modeldata()]).
 #' @return The value of the variable.
 #' @keywords internal
 md_get <- function(path, ..., default,
@@ -215,18 +218,19 @@ md_get_metainfo <- function(name, ..., default,
 
 #' Get the prior or init of a parameter from modeldata
 #'
-#' @description Shortcuts for [md_get()]:
+#' @description These functions are shortcuts for [md_get()] that read priors
+#'   and inits by parameter name:
 #'   - `md_get_prior("R_intercept")` returns the numeric prior parameters of
-#'     `R_intercept` as passed to Stan (e.g. `c(mu, sigma)`), i.e. the
+#'     `R_intercept` as passed to Stan (e.g. `c(mu, sigma)`), which is the
 #'     `R_intercept_prior` element of the prior specification stored by
-#'     [md_set_prior()]. Priors stored as plain values (e.g. `numeric(0)`
-#'     dummies) are returned as they are.
+#'     [md_set_prior()]. Priors stored as plain values (e.g. `numeric(0)` for
+#'     parameters that are not used) are returned unchanged.
 #'   - `md_get_init("R_intercept")` returns the init value of `R_intercept`.
 #'
-#' @param param Name of the parameter, without `_prior` suffix or `.init$`
-#'   prefix.
+#' @param param Name of the parameter, without the `_prior` suffix or the
+#'   `.init$` prefix.
 #' @inheritParams md_get
-#' @return The prior parameters or init value.
+#' @return The prior parameters or the init value.
 #' @keywords internal
 md_get_prior <- function(param, ..., default,
                          modeldata = md_caller_modeldata(parent.frame())) {
@@ -253,35 +257,36 @@ md_get_init <- function(param, ..., default,
 
 #' Set a modeldata variable
 #'
-#' @description The counterparts of [md_get()] for writing to modeldata:
+#' @description These functions write to the modeldata and are the
+#'   counterparts of [md_get()] and friends:
 #'   - `md_set("outliers", TRUE)` sets a top-level (Stan data) variable.
 #'   - `md_set_metainfo("length_I", 20)` sets `.metainfo$length_I`.
 #'   - `md_set_init("epsilon", 0)` sets the init value `.init$epsilon`.
 #'   - `md_set_prior("epsilon", dist = "gev", mu = 0, sigma = 1, xi = 4)`
-#'     sets `epsilon_prior` to the prior specification built by [set_prior()]
-#'     (see there for supported alternative parameterizations, e.g. via
-#'     quantiles).
+#'     sets `epsilon_prior` to the prior specification built by [set_prior()].
+#'     See there for alternative parameterizations (e.g. via quantiles).
 #'
-#'   For the staging area and checks, see [md_set_staging()] and
+#'   For the staging area and for checks, use [md_set_staging()] and
 #'   [md_set_check()].
 #'
-#' @details During compilation, modeldata is an environment and is modified in
-#'   place, so the result does not need to be reassigned. The functions also
-#'   work on a plain modeldata list passed explicitly via `modeldata`, but then
-#'   (as usual in R) only the returned copy is modified.
+#' @details During compilation, the modeldata is an environment that is
+#'   modified in place, so you do not need to reassign the result. The
+#'   functions also work on a plain modeldata list passed via `modeldata`, in
+#'   which case only the returned copy is modified (as usual in R).
 #'
 #' @param path A `$`-separated variable path, e.g. `"T"` or
 #'   `".metainfo$length_I"`.
 #' @param name Name of the metainfo variable, e.g. `"length_I"`.
-#' @param param Name of the parameter (without `_prior` suffix or `.init$`
-#'   prefix).
+#' @param param Name of the parameter, without the `_prior` suffix or the
+#'   `.init$` prefix.
 #' @param value The value to set.
-#' @param dist Name of the prior distribution, see [set_prior()].
-#' @param ... For `md_set_prior()`: named prior parameters, see
-#'   [set_prior()]. Otherwise not used: forces `modeldata` to be named.
+#' @param dist Name of the prior distribution (see [set_prior()]).
+#' @param ... For `md_set_prior()`, the named prior parameters (see
+#'   [set_prior()]). For the other functions, `...` is not used and forces
+#'   `modeldata` to be passed by name.
 #' @param modeldata Modeldata environment. If omitted, it is looked up in the
-#'   calling environment, see [md_caller_modeldata()]. Must always be passed
-#'   by name.
+#'   calling environment (see [md_caller_modeldata()]). If supplied, it must
+#'   be passed by name.
 #' @return The modeldata, invisibly.
 #' @keywords internal
 md_set <- function(path, value, ...,
@@ -320,20 +325,20 @@ md_set_prior <- function(param, dist = "normal", ...,
 #' Stage or retrieve intermediate inputs between components
 #'
 #' @description The staging area (`.staging`) holds intermediate objects that
-#'   one component passes on to another, but that are not part of the final
-#'   modeldata (it is dropped after compilation). For example, the
-#'   concentrations component stages the raw measurements, which
-#'   [load_per_case_calibrate()] later uses.
-#'
-#'   - `md_set_staging("measurements", x)` stages `x` as `measurements`.
+#'   one component passes on to another. Since these objects are not needed
+#'   for model fitting, the staging area is dropped after compilation. For
+#'   example, the concentrations component stages the raw measurements, which
+#'   are later used by [load_per_case_calibrate()].
+#'   - `md_set_staging("measurements", x)` stages `x` under the name
+#'     `measurements`.
 #'   - `md_get_staging("measurements")` retrieves it. Use `default = NULL` if
-#'     the staging component is optional.
+#'     the component that stages the object is optional.
 #'
 #' @param name Name of the staged object.
 #' @param value The object to stage.
 #' @inheritParams md_get
-#' @return `md_set_staging()`: the modeldata, invisibly. `md_get_staging()`:
-#'   the staged object.
+#' @return `md_set_staging()` returns the modeldata invisibly, and
+#'   `md_get_staging()` returns the staged object.
 #' @keywords internal
 md_set_staging <- function(name, value, ...,
                            modeldata = md_caller_modeldata(parent.frame())) {
@@ -354,28 +359,28 @@ md_get_staging <- function(name, ..., default,
 
 #' Register or retrieve a modeldata check
 #'
-#' @description Checks are functions that are run at the end of
-#'   [modeldata_compile()], after all components and derivations, as
-#'   `check(md, data, assumptions)`: `md` is the compiled modeldata
-#'   environment, `data` and `assumptions` are the central inputs from
-#'   [sewer_data()] and [sewer_assumptions()]. Checks should throw an error
-#'   or inform the user, their return value is ignored.
-#'
+#' @description Checks are functions that [modeldata_compile()] runs at the
+#'   very end, after all components and derivations, as
+#'   `check(md, data, assumptions)`. Here, `md` is the compiled modeldata
+#'   environment, and `data` and `assumptions` are the central inputs from
+#'   [sewer_data()] and [sewer_assumptions()]. A check should throw an error
+#'   or inform the user, and its return value is ignored.
 #'   - `md_set_check("check_replicate_ids", function(md, ...) {...})`
-#'     registers a check (replacing any check of the same name).
+#'     registers a check and replaces any existing check of the same name.
 #'   - `md_get_check("check_replicate_ids")` retrieves it.
 #'
-#' @details Checks receive the modeldata as `md`, not as `modeldata`, so
-#'   inside a check function, modeldata accessors such as [md_get()] must be
-#'   given `modeldata = md` explicitly. Do not use setters in checks: after
-#'   compilation, changes are not carried over to the modeldata.
+#' @details Because checks receive the modeldata under the name `md`,
+#'   modeldata accessors such as [md_get()] must be given `modeldata = md`
+#'   explicitly inside a check. Note that setters should not be used in
+#'   checks, as changes made at this stage are not carried over to the
+#'   compiled modeldata.
 #'
 #' @param name Name of the check.
 #' @param check The check function, with signature
-#'   `function(md, data, assumptions)` (or `function(md, ...)`).
+#'   `function(md, data, assumptions)` or `function(md, ...)`.
 #' @inheritParams md_get
-#' @return `md_set_check()`: the modeldata, invisibly. `md_get_check()`: the
-#'   check function.
+#' @return `md_set_check()` returns the modeldata invisibly, and
+#'   `md_get_check()` returns the check function.
 #' @keywords internal
 md_set_check <- function(name, check, ...,
                          modeldata = md_caller_modeldata(parent.frame())) {
@@ -397,7 +402,7 @@ md_get_check <- function(name, ..., default,
   md_get(paste0(".checks$", name), default = default, modeldata = modeldata)
 }
 
-#' Check that a name is a single variable name (not a `$`-path)
+#' Check that a name is a single variable name without `$`
 #' @keywords internal
 md_check_name <- function(name) {
   is_plain_name <- is.character(name) && length(name) == 1 &&
@@ -413,8 +418,10 @@ md_check_name <- function(name) {
 
 #' Resolve a modeldata variable via its registered derivation
 #'
-#' @description Internal workhorse of [md_get()]: assumes the variable is not
-#'   yet present (or returns it if it is), and errors if it is not derivable.
+#' @description This is the internal resolution step of [md_get()]. If the
+#'   variable is already present, it is returned directly. Otherwise, its
+#'   derivation is resolved recursively, and an error is thrown if no
+#'   derivation is registered for the variable.
 #' @inheritParams md_get
 #' @param md Modeldata environment.
 #' @keywords internal
@@ -468,24 +475,27 @@ md_resolve <- function(md, path) {
   md_get_path(md, path)
 }
 
-#' Retrieve user data / assumptions for a component
+#' Retrieve user data or assumptions for a component
 #'
-#' @description Implement the input precedence rule: an input passed directly
-#'   to the component helper beats the same input supplied centrally via
-#'   [sewer_data()] (for `md_get_data()`) or [sewer_assumptions()] (for
-#'   `md_get_assumptions()`). If both are supplied with different values, an
-#'   error is thrown. For assumptions, inputs that have a default in
-#'   [sewer_assumptions()] are only conflict-checked when they were explicitly
-#'   supplied by the user.
+#' @description Users can supply inputs either directly to a component helper
+#'   or centrally via [sewer_data()] (for `md_get_data()`) and
+#'   [sewer_assumptions()] (for `md_get_assumptions()`). These functions
+#'   return the input passed directly to the helper if available, and the
+#'   central input otherwise. If both are supplied with different values, an
+#'   error is thrown. For assumptions that have a default in
+#'   [sewer_assumptions()], this conflict check is only applied when the user
+#'   supplied the assumption explicitly, because the default would otherwise
+#'   conflict with every direct input that differs from it.
 #'
 #' @param slot The component slot requesting the input.
 #' @param arg Name of the helper argument holding the direct input.
-#' @param ... Not used. Forces `central` and `modeldata` to be named.
-#' @param central Name of the input in the central data/assumptions list
-#'   (defaults to `arg`).
+#' @param ... Not used. This forces `central` and `modeldata` to be passed by
+#'   name.
+#' @param central Name of the input in the central data or assumptions list.
+#'   Defaults to `arg`.
 #' @param modeldata Modeldata environment. If omitted, it is looked up in the
-#'   calling environment, see [md_caller_modeldata()].
-#' @return The input value (may be `NULL` if not supplied anywhere).
+#'   calling environment (see [md_caller_modeldata()]).
+#' @return The input value, or `NULL` if it was not supplied anywhere.
 #' @keywords internal
 #' @name md_get_input
 NULL
@@ -513,7 +523,7 @@ md_get_assumptions <- function(slot, arg, ..., central = arg,
 #' @inheritParams md_get_input
 #' @param type One of `"data"` or `"assumptions"`.
 #' @param modeldata Modeldata environment.
-#' @return The input value (may be `NULL` if not supplied anywhere).
+#' @return The input value, or `NULL` if it was not supplied anywhere.
 #' @keywords internal
 take_input <- function(slot, arg, central = arg,
                        type = c("data", "assumptions"), modeldata) {
@@ -524,14 +534,14 @@ take_input <- function(slot, arg, central = arg,
   central_value <- pool[[central]]
 
   if (!is.null(direct) && !is.null(central_value)) {
-    # Assumptions with defaults in sewer_assumptions() are only conflict-
-    # checked when they were explicitly supplied by the user.
+    # assumptions with defaults in sewer_assumptions() are only checked for
+    # conflicts if the user supplied them explicitly
     check <- TRUE
     if (type == "assumptions") {
       explicit <- attr(pool, "explicit")
       if (is.null(explicit)) {
-        # plain list without explicitness info: fall back to checking all
-        # names except those with non-NULL defaults in sewer_assumptions()
+        # for a plain list, we do not know which assumptions were supplied
+        # explicitly, so we check all except those with defaults
         defaults <- sewer_assumptions()
         explicit <- setdiff(
           names(pool), names(defaults)[!sapply(defaults, is.null)]
@@ -585,9 +595,9 @@ md_can <- function(md, path, visiting = character(0)) {
 
 #' Get the derivation registry for a modeldata environment
 #'
-#' @description Returns the package registry by default; a modeldata
-#'   environment can carry an override in `.derivation_registry` (used by
-#'   unit tests).
+#' @description By default, this returns the derivation registry of the
+#'   package. A modeldata environment can override it via
+#'   `.derivation_registry`, which is used in unit tests.
 #' @keywords internal
 md_registry <- function(md) {
   registry <- md_get_path(md, ".derivation_registry")
@@ -597,7 +607,10 @@ md_registry <- function(md) {
   registry
 }
 
-#' Get (and lazily build) the provides-path -> derivation-unit index
+#' Get the index from provided paths to derivation units
+#'
+#' @description The index is built on first use and then stored in the
+#'   modeldata.
 #' @keywords internal
 md_derivation_index <- function(md) {
   index <- md_get_path(md, ".derivation_index")

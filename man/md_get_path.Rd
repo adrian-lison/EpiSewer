@@ -7,12 +7,13 @@
 md_get_path(md, path)
 }
 \arguments{
-\item{md}{Modeldata (environment during compile, or plain list).}
+\item{md}{Modeldata, either the environment used during compilation or a
+plain list.}
 
 \item{path}{A \code{$}-separated path, e.g. \code{"T"} or \code{".metainfo$length_I"}.}
 }
 \value{
-The value, or \code{NULL} if any level is absent.
+The value, or \code{NULL} if any level of the path is absent.
 }
 \description{
 Get a (possibly nested) modeldata variable by \code{$}-path

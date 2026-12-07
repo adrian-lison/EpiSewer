@@ -139,9 +139,10 @@ sample_effects_estimate_matrix <- function(
   })
 }
 
-#' Add a sample effects design matrix to modeldata (shared internal)
+#' Add a sample effects design matrix to modeldata
 #'
-#' @description Used by [sample_effects_estimate_matrix()] and
+#' @description This internal helper is shared by
+#'   [sample_effects_estimate_matrix()] and
 #'   [sample_effects_estimate_weekday()].
 #' @keywords internal
 sample_effects_matrix_ <- function(design_matrix,

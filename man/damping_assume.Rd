@@ -12,9 +12,9 @@ damping, a value of 0 means flat forecast. The default is 0.8, which
 levels off after a horizon of approximately 2 weeks.}
 }
 \value{
-A \code{model_component} object describing this part of the model
-specification. Pass it to the corresponding module function (e.g.
-\code{\link[=model_measurements]{model_measurements()}}, \code{\link[=model_infections]{model_infections()}}), which in turn is supplied
+A \code{model_component} object that describes this part of the model
+specification. You can pass it to the corresponding module function (e.g.
+\code{\link[=model_measurements]{model_measurements()}} or \code{\link[=model_infections]{model_infections()}}), which is in turn passed
 to \code{\link[=EpiSewer]{EpiSewer()}}.
 }
 \description{

@@ -31,42 +31,43 @@ md_set_prior(
 
 \item{value}{The value to set.}
 
-\item{...}{For \code{md_set_prior()}: named prior parameters, see
-\code{\link[=set_prior]{set_prior()}}. Otherwise not used: forces \code{modeldata} to be named.}
+\item{...}{For \code{md_set_prior()}, the named prior parameters (see
+\code{\link[=set_prior]{set_prior()}}). For the other functions, \code{...} is not used and forces
+\code{modeldata} to be passed by name.}
 
 \item{modeldata}{Modeldata environment. If omitted, it is looked up in the
-calling environment, see \code{\link[=md_caller_modeldata]{md_caller_modeldata()}}. Must always be passed
-by name.}
+calling environment (see \code{\link[=md_caller_modeldata]{md_caller_modeldata()}}). If supplied, it must
+be passed by name.}
 
 \item{name}{Name of the metainfo variable, e.g. \code{"length_I"}.}
 
-\item{param}{Name of the parameter (without \verb{_prior} suffix or \verb{.init$}
-prefix).}
+\item{param}{Name of the parameter, without the \verb{_prior} suffix or the
+\verb{.init$} prefix.}
 
-\item{dist}{Name of the prior distribution, see \code{\link[=set_prior]{set_prior()}}.}
+\item{dist}{Name of the prior distribution (see \code{\link[=set_prior]{set_prior()}}).}
 }
 \value{
 The modeldata, invisibly.
 }
 \description{
-The counterparts of \code{\link[=md_get]{md_get()}} for writing to modeldata:
+These functions write to the modeldata and are the
+counterparts of \code{\link[=md_get]{md_get()}} and friends:
 \itemize{
 \item \code{md_set("outliers", TRUE)} sets a top-level (Stan data) variable.
 \item \code{md_set_metainfo("length_I", 20)} sets \code{.metainfo$length_I}.
 \item \code{md_set_init("epsilon", 0)} sets the init value \code{.init$epsilon}.
 \item \code{md_set_prior("epsilon", dist = "gev", mu = 0, sigma = 1, xi = 4)}
-sets \code{epsilon_prior} to the prior specification built by \code{\link[=set_prior]{set_prior()}}
-(see there for supported alternative parameterizations, e.g. via
-quantiles).
+sets \code{epsilon_prior} to the prior specification built by \code{\link[=set_prior]{set_prior()}}.
+See there for alternative parameterizations (e.g. via quantiles).
 }
 
-For the staging area and checks, see \code{\link[=md_set_staging]{md_set_staging()}} and
+For the staging area and for checks, use \code{\link[=md_set_staging]{md_set_staging()}} and
 \code{\link[=md_set_check]{md_set_check()}}.
 }
 \details{
-During compilation, modeldata is an environment and is modified in
-place, so the result does not need to be reassigned. The functions also
-work on a plain modeldata list passed explicitly via \code{modeldata}, but then
-(as usual in R) only the returned copy is modified.
+During compilation, the modeldata is an environment that is
+modified in place, so you do not need to reassign the result. The
+functions also work on a plain modeldata list passed via \code{modeldata}, in
+which case only the returned copy is modified (as usual in R).
 }
 \keyword{internal}

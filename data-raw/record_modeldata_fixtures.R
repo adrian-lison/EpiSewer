@@ -1,16 +1,19 @@
-# One-off script to record modeldata characterization fixtures.
+# Script to record the fixtures for the modeldata characterization tests.
 #
-# Run manually from the package root on a KNOWN-GOOD commit:
+# Run this script manually from the package root on a known-good commit:
 #   Rscript data-raw/record_modeldata_fixtures.R
 #
-# For each configuration in the battery (tests/testthat/helper-modeldata_configs.R),
-# this builds the EpiSewer job without fitting and stores the stan data, inits
-# and the externally-consumed metainfo fields. The comparison tests in
-# test-modeldata_characterization.R rebuild the jobs and check equality.
+# For each configuration of the battery
+# (tests/testthat/helper-modeldata_configs.R), the script builds the EpiSewer
+# job without fitting and stores the Stan data, the inits, and the metainfo
+# fields used by downstream code. The comparison tests in
+# test-modeldata_characterization.R then rebuild the jobs and check that they
+# are identical.
 #
-# The recorded fixtures live in tests/testthat/fixtures/modeldata/, which is
-# gitignored: they are a local migration gate, and the comparison tests skip
-# when fixtures are absent (e.g. on CI).
+# The recorded fixtures are stored in tests/testthat/fixtures/modeldata/,
+# which is gitignored. They therefore serve as a local safeguard during
+# refactoring, and the comparison tests are skipped if no fixtures are present
+# (e.g. on CI).
 
 suppressMessages(devtools::load_all(quiet = TRUE))
 source("tests/testthat/helper-modeldata_configs.R")

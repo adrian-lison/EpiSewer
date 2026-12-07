@@ -1,12 +1,11 @@
-# Battery of model configurations for modeldata characterization tests.
+# Battery of model configurations for the modeldata characterization tests.
 #
-# Each entry is a zero-argument function returning a list of arguments for
-# EpiSewer(). The same definitions drive both the one-off fixture recording
-# script (data-raw/record_modeldata_fixtures.R) and the comparison tests
-# (test-modeldata_characterization.R), so that recorded and rebuilt jobs
-# always come from identical specifications.
-#
-# Together the configs cover every model component helper at least once.
+# Each entry is a function without arguments that returns a list of arguments
+# for EpiSewer(). The same definitions are used by the fixture recording
+# script (data-raw/record_modeldata_fixtures.R) and by the comparison tests
+# (test-modeldata_characterization.R), which ensures that recorded and
+# rebuilt jobs are based on identical specifications. Together, the
+# configurations cover every model component helper at least once.
 
 modeldata_config_battery <- function() {
   list(
@@ -170,9 +169,9 @@ modeldata_config_battery <- function() {
       )
     },
 
-    # 14: alternative components: assumed flows, weekday sample effects, no
+    # 14: alternative components (assumed flows, weekday sample effects, no
     # outliers, constant seeding, no infection noise, load variation model,
-    # residence distribution, shedding referenced by infection
+    # residence distribution, shedding referenced by infection)
     alt_components = function() {
       assumptions <- ww_assumptions_SARS_CoV_2_Zurich
       assumptions$shedding_reference <- "infection"
@@ -285,8 +284,9 @@ modeldata_config_battery <- function() {
   )
 }
 
-# Fields of job$metainfo that are compared against fixtures (stable external
-# contract; excludes crude-curve tables and R model internals).
+# Fields of job$metainfo that are compared against the fixtures. These are the
+# fields used by downstream code, which excludes the crude curve tables and
+# internals of the Rt model.
 modeldata_fixture_meta_fields <- function() {
   c(
     "T_start_date", "T_end_date", "forecast_horizon", "measured_dates",
@@ -296,9 +296,10 @@ modeldata_fixture_meta_fields <- function() {
   )
 }
 
-# Build the (unfitted) EpiSewer job for one battery config.
-# Names are sorted with a locale-independent radix sort (testthat runs under
-# LC_COLLATE=C, the recording script under the user locale).
+# Build the EpiSewer job (without fitting) for one configuration of the
+# battery. Names are sorted with a locale-independent radix sort because
+# testthat runs with LC_COLLATE=C, whereas the recording script runs with the
+# locale of the user.
 modeldata_fixture_job <- function(config_args) {
   sort_c <- function(x) sort(x, method = "radix")
   job <- do.call(EpiSewer, c(config_args, list(run_fit = FALSE)))$job

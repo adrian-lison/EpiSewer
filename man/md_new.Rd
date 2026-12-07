@@ -7,8 +7,8 @@
 md_new()
 }
 \description{
-The environment has \code{emptyenv()} as parent so that any
-accidental use of \code{with(modeldata, ...)}-style scoping fails immediately
-instead of resolving symbols in the wrong place.
+The environment has \code{emptyenv()} as its parent. Any accidental
+use of \code{with(modeldata, ...)}-style scoping therefore fails immediately,
+rather than silently resolving symbols in another environment.
 }
 \keyword{internal}

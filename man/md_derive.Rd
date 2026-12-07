@@ -7,16 +7,16 @@
 md_derive(provides, requires, fn)
 }
 \arguments{
-\item{provides}{Character vector of \code{$}-paths this unit provides.}
+\item{provides}{Character vector of \code{$}-paths provided by this unit.}
 
-\item{requires}{Character vector of \code{$}-paths this unit needs (resolved
-recursively via \code{\link[=md_get]{md_get()}} before the unit runs). Arguments of model
-components (available via \code{\link[=md_spec]{md_spec()}}) are always available and need not
-be declared.}
+\item{requires}{Character vector of \code{$}-paths needed by this unit, which
+are resolved recursively via \code{\link[=md_get]{md_get()}} before the unit runs. Arguments of
+model components (available via \code{\link[=md_spec]{md_spec()}}) can always be used and do
+not have to be declared.}
 
-\item{fn}{\verb{function(md)} returning a named list keyed by the \code{provides}
-paths. Must be pure apart from cli messages (which fire exactly once,
-thanks to memoization).}
+\item{fn}{A \verb{function(md)} that returns a named list with one element per
+path in \code{provides}. Apart from cli messages, which are shown only once
+because results are memoized, the function should have no side effects.}
 }
 \description{
 Create a derivation unit

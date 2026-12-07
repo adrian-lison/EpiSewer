@@ -7,8 +7,8 @@
 init_from_location_scale_prior(prior, enforce_positive = FALSE)
 }
 \arguments{
-\item{prior}{Prior for parameter, either as provided by \code{\link[=set_prior]{set_prior()}} or
-the numeric prior parameters as returned by \code{\link[=md_get_prior]{md_get_prior()}}. Should be a
+\item{prior}{Prior for the parameter, either as provided by \code{\link[=set_prior]{set_prior()}}
+or as numeric prior parameters returned by \code{\link[=md_get_prior]{md_get_prior()}}. Should be a
 location and scale prior (first element location, second element scale).}
 }
 \value{

@@ -1,30 +1,33 @@
 #' Create a model component object
 #'
 #' @description A `model_component` bundles the specification of one model
-#'   component: the public helper name, the component slot it fills, the
-#'   (normalized) arguments captured from the calling helper function, the
-#'   user inputs it requires, and a function that applies the component to a
-#'   modeldata object. Components are inert until executed by
-#'   [modeldata_compile()], which runs them in a fixed slot order.
+#'   component, consisting of the name of the public helper function, the
+#'   component slot it fills, the arguments captured from the helper function,
+#'   the user inputs it requires, and a function that applies the component to
+#'   the modeldata. Components do nothing until they are executed by
+#'   [modeldata_compile()], which runs them in a fixed slot order (see
+#'   [component_slot_order()]).
 #'
-#' @param name Name of the public helper function this component was created
-#'   by (e.g. `"noise_estimate_dPCR"`). Used for error attribution and the
+#' @param name Name of the public helper function that created this component
+#'   (e.g. `"noise_estimate_dPCR"`). It is used to attribute errors and in the
 #'   model structure summary.
 #' @param slot The component slot this component fills. Must be one of
 #'   [all_components()].
-#' @param .e An expression that defines the component through changes to the
-#'   `modeldata` object. Must evaluate to (or explicitly return) the updated
-#'   `modeldata`. The expression can use all captured arguments by name.
-#' @param args Arguments captured for the component. By default, all variables
-#'   in the calling function's frame (i.e. its arguments and any local
-#'   variables computed before the `model_component()` call). These are
-#'   published to the spec tree (`modeldata$.spec[[slot]]`) before any
-#'   component body runs.
-#' @param requires_data Character vector of data inputs the component needs
-#'   (checked in the pre-flight pass). Alternatives can be expressed with
-#'   `"a|b"`. Can also be a `function(spec)` returning such a vector, for
-#'   requirements that depend on the model specification.
-#' @param requires_assumptions Like `requires_data`, for assumptions.
+#' @param .e An expression that defines the component by modifying the
+#'   modeldata, typically via [md_set()] and friends. The expression can use
+#'   all captured arguments by name and must end with (or explicitly return)
+#'   `modeldata`.
+#' @param args Arguments captured for the component. By default, these are all
+#'   variables in the frame of the calling helper function, i.e. its arguments
+#'   and any local variables computed before `model_component()` is called.
+#'   The arguments are published to the spec tree (`modeldata$.spec[[slot]]`)
+#'   before any component body is executed.
+#' @param requires_data Character vector of data inputs that the component
+#'   needs, which are checked before any component is executed. Alternatives
+#'   can be expressed as `"a|b"`. For requirements that depend on the model
+#'   specification, you can also supply a `function(spec)` that returns such a
+#'   vector.
+#' @param requires_assumptions Like `requires_data`, but for assumptions.
 #'
 #' @return An object of class `model_component`.
 #' @export
@@ -107,10 +110,11 @@ format_arg_value <- function(a) {
   }
 }
 
-#' Verify that an argument is a model_component for the right slot
+#' Verify that an argument is a model component for the right slot
 #'
-#' @description Used by the module functions to give a helpful error when
-#'   something else than a suitable component helper result is supplied.
+#' @description The module functions use this to throw an informative error
+#'   when the user supplies something other than the result of a suitable
+#'   component helper.
 #'
 #' @param component The object to check.
 #' @param arg_name Name of the module function argument (equal to the slot).

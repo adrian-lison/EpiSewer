@@ -457,8 +457,8 @@ sewer_assumptions <- function(generation_dist = NULL,
                               residence_dist = c(1),
                               ...) {
   assumptions <- c(as.list(environment()), list(...))
-  # record which assumptions were explicitly supplied by the user (only these
-  # are conflict-checked against assumptions given directly to components)
+  # record which assumptions were explicitly supplied by the user, because only
+  # these are checked for conflicts with assumptions given to components
   fn_env <- environment()
   formal_names <- setdiff(names(formals()), "...")
   explicit <- formal_names[!vapply(

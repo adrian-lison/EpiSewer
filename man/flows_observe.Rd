@@ -15,9 +15,9 @@ least a column with dates and a column with flow measurements.}
 \item{flow_col}{Name of the column containing the flows.}
 }
 \value{
-A \code{model_component} object describing this part of the model
-specification. Pass it to the corresponding module function (e.g.
-\code{\link[=model_measurements]{model_measurements()}}, \code{\link[=model_infections]{model_infections()}}), which in turn is supplied
+A \code{model_component} object that describes this part of the model
+specification. You can pass it to the corresponding module function (e.g.
+\code{\link[=model_measurements]{model_measurements()}} or \code{\link[=model_infections]{model_infections()}}), which is in turn passed
 to \code{\link[=EpiSewer]{EpiSewer()}}.
 }
 \description{

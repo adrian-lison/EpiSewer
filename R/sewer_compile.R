@@ -1,17 +1,18 @@
-# The modeldata compile pipeline.
+# Compilation of model components into modeldata.
 #
-# Model components (see model_component()) are inert specification objects.
-# modeldata_compile() executes them against a single modeldata environment in
-# a fixed, package-owned slot order, after publishing every component's
-# arguments (and the user's central data/assumptions) to the spec tree
-# md$.spec. Cross-cutting derived variables are resolved on demand through
-# the derivation registry (sewer_derivations.R).
+# Model components (see model_component()) only describe a part of the model
+# and do nothing until they are executed. modeldata_compile() first publishes
+# the arguments of all components (and the central data and assumptions of
+# the user) to the spec tree md$.spec, and then executes the components on a
+# single modeldata environment in a fixed slot order. Derived variables that
+# depend on several components are resolved on demand via the derivation
+# registry (see sewer_derivations.R).
 
 #' Create a fresh compile-time modeldata environment
 #'
-#' @description The environment has `emptyenv()` as parent so that any
-#'   accidental use of `with(modeldata, ...)`-style scoping fails immediately
-#'   instead of resolving symbols in the wrong place.
+#' @description The environment has `emptyenv()` as its parent. Any accidental
+#'   use of `with(modeldata, ...)`-style scoping therefore fails immediately,
+#'   rather than silently resolving symbols in another environment.
 #' @keywords internal
 md_new <- function() {
   md <- new.env(parent = emptyenv())
@@ -24,39 +25,44 @@ md_new <- function() {
   md
 }
 
-#' The package-owned execution order of component slots
+#' The execution order of component slots
 #'
-#' @description The only stated order in the system. Each entry is justified
-#'   by the upstream state its component bodies read; derived variables are
-#'   pulled on demand via [md_get()] and do not appear here.
+#' @description Model components are executed in this fixed order, which is
+#'   the only place where an execution order is defined. Each slot comes after
+#'   the slots whose results its component bodies read (see the comments next
+#'   to each entry). Derived variables are resolved on demand via [md_get()]
+#'   and therefore do not affect the order.
 #' @keywords internal
 component_slot_order <- function() {
   c(
-    "horizon",         # h, .metainfo$forecast_horizon; read by flows,
-                       # sample_effects, R
-    "concentrations",  # T, dates, n_measured/n_samples/n_averaged,
-                       # measured concentrations; stashes the raw
-                       # measurements and partition counts for downstream use
-    "noise",           # reads observation_type (spec); decides emission of
-                       # dPCR_total_partitions from the stash
-    "LOD",             # LOD_estimate_dPCR reads cv_type/obs_dist from noise
-    "flows",           # needs T_start/T_end/measured_dates (concentrations)
-                       # + forecast_horizon (horizon)
-    "residence_dist",  # independent (D, residence_dist)
-    "shedding_dist",   # independent (S, shedding_dist, shedding_reference)
-    "incubation_dist", # branches on shedding_reference => after shedding_dist
-    "generation_dist", # independent (G); needed by seeding-length derivations
-    "load_per_case",   # calibrate: needs stashed measurements/flows (cases
-                       # branch) or the crude load curve (min_cases branch)
-    "load_variation",  # estimate: needs crude infection/case curves
-                       # => after load_per_case
+    "horizon",         # provides h and the forecast horizon, which are used
+                       # by flows, sample_effects and R
+    "concentrations",  # provides T, the dates, the sample counts and the
+                       # measured concentrations, and stages the raw
+                       # measurements and partition counts for later slots
+    "noise",           # reads the observation type and decides whether the
+                       # staged partition counts are used
+    "LOD",             # LOD_estimate_dPCR reads cv_type and obs_dist of noise
+    "flows",           # needs the dates from concentrations and the forecast
+                       # horizon
+    "residence_dist",  # independent (provides D and residence_dist)
+    "shedding_dist",   # independent (provides S, shedding_dist and
+                       # shedding_reference)
+    "incubation_dist", # depends on shedding_reference from shedding_dist
+    "generation_dist", # independent (provides G, which is needed to derive
+                       # the length of the seeding phase)
+    "load_per_case",   # calibration needs the staged measurements and flows
+                       # (case data) or the crude load curve (min_cases)
+    "load_variation",  # estimation needs the crude infection and case
+                       # curves, which depend on load_per_case
     "outliers",        # needs T
-    "sample_effects",  # needs T, T_start/T_end dates, forecast_horizon
-    "seeding",         # needs initial_cases_crude, length_seeding, se
+    "sample_effects",  # needs T, the dates and the forecast horizon
+    "seeding",         # needs initial_cases_crude, length_seeding and se
     "R",               # needs length_R_modeled, length_seeding,
-                       # partial_window, partial_generation, forecast_horizon
-    "infection_noise", # inits need infection_curve_crude, length_I
-    "damping"          # trivial (forecast_damping)
+                       # partial_window, partial_generation and the forecast
+                       # horizon
+    "infection_noise", # the inits need infection_curve_crude and length_I
+    "damping"          # independent (provides forecast_damping)
   )
 }
 
@@ -76,7 +82,7 @@ slot_module_map <- function() {
   )
 }
 
-#' Flatten modules/components into one slot-keyed component list
+#' Flatten modules and components into a single list keyed by slot
 #' @keywords internal
 flatten_components <- function(x) {
   components <- list()
@@ -114,27 +120,30 @@ flatten_components <- function(x) {
 
 #' Compile model components into a modeldata object
 #'
-#' @description Publishes all component arguments and central inputs to the
-#'   spec tree, checks required user inputs (aggregated over all components),
-#'   executes the component bodies in the package-owned slot order, resolves
-#'   remaining derivations, inserts defaults, and runs registered checks.
+#' @description This function first publishes the arguments of all components
+#'   and the central inputs to the spec tree, and checks whether all required
+#'   user inputs are available. It then executes the component bodies in the
+#'   order given by [component_slot_order()], resolves the remaining
+#'   derivations, inserts defaults for optional Stan variables, and finally
+#'   runs the registered checks.
 #'
-#' @param components A list of `model_component` objects and/or module
-#'   bundles. Slots may be missing (partial compiles are supported, e.g. for
-#'   tests); each slot may only be specified once.
+#' @param components A list of `model_component` objects and module bundles.
+#'   Slots may be missing, which allows partial compilation (e.g. in tests),
+#'   but each slot may only be specified once.
 #' @param data Central observation data, as provided by [sewer_data()].
 #' @param assumptions Central assumptions, as provided by
 #'   [sewer_assumptions()].
 #'
-#' @return A `modeldata` object (plain list) with stan data variables at the
-#'   top level plus `.init`, `.metainfo`, `.checks`, `.str` and a trimmed
-#'   `.spec`.
+#' @return A `modeldata` object (plain list) with the Stan data variables at
+#'   the top level, together with `.init`, `.metainfo`, `.checks`, `.str` and
+#'   a trimmed `.spec`.
 #' @keywords internal
 modeldata_compile <- function(components, data = list(), assumptions = list()) {
   components <- flatten_components(components)
   md <- md_new()
 
-  # seed the spec tree: central inputs + every component's captured arguments
+  # publish the central data and assumptions and the captured arguments of
+  # all components to the spec tree
   spec <- list(data = data, assumptions = assumptions)
   for (comp in components) {
     spec[[comp$slot]] <- c(list(.helper = comp$name), comp$args)
@@ -151,7 +160,8 @@ modeldata_compile <- function(components, data = list(), assumptions = list()) {
 
   settle_derivations(md)
 
-  # defaults for optional stan variables (zero-length dimension hack)
+  # optional Stan variables that no component has set get zero-length
+  # defaults
   defaults <- modeldata_defaults()
   for (i in seq_along(defaults)) {
     path <- names(defaults)[[i]]
@@ -197,12 +207,13 @@ apply_component <- function(comp, md) {
   invisible(md)
 }
 
-#' Check all components' required user inputs, aggregated
+#' Check the required user inputs of all components
 #'
-#' @description For every component, its declared `requires_data` /
-#'   `requires_assumptions` are checked against the component's own arguments
-#'   and the central data/assumptions pools. All missing inputs are reported
-#'   together in a single error.
+#' @description For every component, the inputs declared in `requires_data`
+#'   and `requires_assumptions` are looked up in the arguments of the
+#'   component and in the central data and assumptions. All missing inputs are
+#'   reported together in a single error, so that users can supply them at
+#'   once.
 #' @keywords internal
 preflight_inputs <- function(components, md) {
   spec <- md$.spec
@@ -281,10 +292,11 @@ preflight_inputs <- function(components, md) {
 
 #' Resolve all remaining satisfiable derivations
 #'
-#' @description Runs after all component bodies: any registered derivation
-#'   whose requirements are (recursively) satisfiable is resolved, so that
-#'   derived metainfo is complete even when no component body pulled it.
-#'   Unsatisfiable units are skipped silently (partial compiles).
+#' @description This step runs after all component bodies. It resolves every
+#'   registered derivation whose requirements can be (recursively) satisfied,
+#'   so that the derived metainfo is complete even if no component requested
+#'   it. Derivations with unsatisfiable requirements are skipped silently,
+#'   which is needed for partial compilation.
 #' @keywords internal
 settle_derivations <- function(md) {
   units <- md_registry(md)
@@ -300,8 +312,8 @@ settle_derivations <- function(md) {
       unit$requires, function(r) md_can(md, r), logical(1)
     ))
     if (satisfiable) {
-      # sufficient to request only the first argument
-      # -> the rest is provided by the same function
+      # requesting the first path is sufficient, because the unit provides
+      # all of its paths at once
       md_get(unit$provides[[1]], modeldata = md)
     }
   }
@@ -310,8 +322,8 @@ settle_derivations <- function(md) {
 
 #' Generate the model structure summary from the spec tree
 #'
-#' @description Builds the `modelstructure` object (used by `job$model` and
-#'   the print methods) from the helper names and non-default scalar
+#' @description Builds the `modelstructure` object (used in `job$model` and by
+#'   the print methods) from the helper names and the non-default scalar
 #'   arguments recorded in the spec tree.
 #' @keywords internal
 spec_to_structure <- function(spec) {
@@ -327,14 +339,15 @@ spec_to_structure <- function(spec) {
     }
     helper <- slot_spec$.helper
     details <- component_str_details(helper, slot_spec)
-    # setNames(list(...)) keeps the element even when details is NULL/empty
+    # wrapping details in a list keeps the element if details is NULL or
+    # empty
     str[[modules[[slot]]]][[slot]] <- setNames(list(details), helper)
   }
   class(str) <- "modelstructure"
   str
 }
 
-#' Determine display details for a component (non-default scalar arguments)
+#' Get the non-default scalar arguments of a component for display
 #' @keywords internal
 component_str_details <- function(helper, slot_spec) {
   f <- get0(helper, envir = rlang::ns_env("EpiSewer"))

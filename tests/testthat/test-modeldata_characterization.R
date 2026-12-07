@@ -1,9 +1,11 @@
-# Characterization tests for modeldata construction.
+# Characterization tests for the construction of modeldata.
 #
-# Each configuration in the battery (helper-modeldata_configs.R) is rebuilt
-# and compared against fixtures recorded on a known-good commit via
-# fixtures/record_modeldata_fixtures.R. Comparison is on name-sorted content:
-# element ORDER of job$data/init is allowed to change, values are not.
+# Each configuration of the battery (helper-modeldata_configs.R) is rebuilt
+# and compared against fixtures recorded on a known-good commit with
+# data-raw/record_modeldata_fixtures.R. Since names are sorted before the
+# comparison, the order of elements in job$data and job$init may change,
+# whereas their values must stay the same. If no fixtures have been recorded,
+# the comparison tests are skipped.
 
 battery <- modeldata_config_battery()
 
@@ -25,9 +27,10 @@ for (config_name in names(battery)) {
   })
 }
 
-# Pin the user-facing message texts of the message-heavy configurations.
-# Message ORDER may change across refactors (single-pass vs multi-pass
-# resolution); if only the order changed, updating the snapshot is expected.
+# Snapshot tests of the user-facing messages for the configurations that
+# produce the most messages. The order of messages may change when the
+# resolution of derived variables is refactored. If only the order of
+# messages changed, you can safely update the snapshot.
 
 test_that("messages for config 'calibrate_cases_direct' are stable", {
   expect_snapshot({
