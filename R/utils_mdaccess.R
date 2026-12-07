@@ -1,7 +1,7 @@
 # Accessors for the compile-time modeldata environment.
 #
 # During compilation (see modeldata_compile()), modeldata is an environment,
-# which gives md_need() memoization by reference: a derived value is computed
+# which gives md_get() memoization by reference: a derived value is computed
 # at most once and lands in the modeldata itself. After compilation the
 # modeldata is converted to a plain list.
 
@@ -111,98 +111,230 @@ md_spec <- function(md, slot, name, default) {
   value
 }
 
-#' Retrieve user data / assumptions for a component
+#' Find the modeldata environment of the calling component
 #'
-#' @description Implement the input precedence rule: an input passed directly
-#'   to the component helper beats the same input supplied centrally via
-#'   [sewer_data()] (for `get_data()`) or [sewer_assumptions()] (for
-#'   `get_assumptions()`). If both are supplied with different values, an
-#'   error is thrown. For assumptions, inputs that have a default in
-#'   [sewer_assumptions()] are only conflict-checked when they were explicitly
-#'   supplied by the user.
+#' @description Used as the default of the `modeldata` argument of [md_get()]
+#'   and friends, so that component bodies can write `md_get("T")` instead of
+#'   `md_get("T", modeldata = modeldata)`. Looks up a variable named
+#'   `modeldata` in `env` and its enclosing environments, i.e. lexically: in a
+#'   component body this finds the `modeldata` argument of the component
+#'   function, also from within closures (e.g. `sapply(x, function(i) ...)`)
+#'   defined in the body.
 #'
-#' @param md Modeldata environment.
-#' @param slot The component slot requesting the input.
-#' @param arg Name of the helper argument holding the direct input.
-#' @param central Name of the input in the central data/assumptions list
-#'   (defaults to `arg`).
-#' @return The input value (may be `NULL` if not supplied anywhere).
+#' @details Pitfalls that this function guards against:
+#'   - The search stops at the package namespace, so that a `modeldata` object
+#'     that happens to exist in the user's global environment is never picked
+#'     up.
+#'   - The found object must be a compile-time modeldata environment (class
+#'     `modeldata_env`). A compiled modeldata list or an unrelated object of
+#'     the same name raises an error instead of being silently used.
+#'   - Functions whose modeldata argument is not called `modeldata` (e.g.
+#'     derivation units and `.checks` functions, which take `md`) must pass it
+#'     explicitly.
+#'
+#' @param env The environment to start the lookup from (the caller of
+#'   [md_get()]).
+#' @return The modeldata environment.
 #' @keywords internal
-#' @name get_input
-NULL
-
-#' @rdname get_input
-get_data <- function(md, slot, arg, central = arg) {
-  take_input(md, slot, arg, central = central, type = "data")
-}
-
-#' @rdname get_input
-get_assumptions <- function(md, slot, arg, central = arg) {
-  take_input(md, slot, arg, central = central, type = "assumptions")
-}
-
-#' Shared implementation of [get_data()] and [get_assumptions()]
-#'
-#' @inheritParams get_input
-#' @param type One of `"data"` or `"assumptions"`.
-#' @return The input value (may be `NULL` if not supplied anywhere).
-#' @keywords internal
-take_input <- function(md, slot, arg, central = arg,
-                       type = c("data", "assumptions")) {
-  type <- rlang::arg_match(type)
-  direct <- md_spec(md, slot, arg, default = NULL)
-  pool <- md_get_path(md, ".spec")[[type]]
-  central_value <- pool[[central]]
-
-  if (!is.null(direct) && !is.null(central_value)) {
-    # Assumptions with defaults in sewer_assumptions() are only conflict-
-    # checked when they were explicitly supplied by the user.
-    check <- TRUE
-    if (type == "assumptions") {
-      explicit <- attr(pool, "explicit")
-      if (is.null(explicit)) {
-        # plain list without explicitness info: fall back to checking all
-        # names except those with non-NULL defaults in sewer_assumptions()
-        defaults <- sewer_assumptions()
-        explicit <- setdiff(
-          names(pool), names(defaults)[!sapply(defaults, is.null)]
-        )
+md_caller_modeldata <- function(env) {
+  stop_at <- topenv(env)
+  while (!identical(env, emptyenv())) {
+    if (exists("modeldata", envir = env, inherits = FALSE)) {
+      md <- get("modeldata", envir = env, inherits = FALSE)
+      if (!inherits(md, "modeldata_env")) {
+        cli::cli_abort(paste(
+          "The `modeldata` object found in the calling environment is not a",
+          "compile-time modeldata environment. Please pass the `modeldata`",
+          "argument explicitly."
+        ), .internal = TRUE)
       }
-      check <- central %in% explicit
+      return(md)
     }
-    if (check && !isTRUE(all.equal(direct, central_value))) {
-      helper <- md_spec(md, slot, ".helper", default = slot)
-      if (type == "data") {
-        cli::cli_abort(paste0(
-          "You provided different data for `", central,
-          "` in sewer_data() and ", helper, "()."
-        ))
-      } else {
-        cli::cli_abort(paste0(
-          "You provided different assumptions for `", central,
-          "` in sewer_assumptions() and ", helper, "()."
-        ))
-      }
+    if (identical(env, stop_at)) {
+      break
     }
+    env <- parent.env(env)
   }
-
-  if (!is.null(direct)) direct else central_value
+  cli::cli_abort(paste(
+    "No `modeldata` found in the calling environment. Please pass the",
+    "`modeldata` argument explicitly."
+  ), .internal = TRUE)
 }
 
-#' Get a modeldata variable, deriving it on demand if necessary
+#' Get a modeldata variable, resolving it if necessary
 #'
-#' @description `md_need()` is the single resolution mechanism for
-#'   cross-cutting derived variables: if the variable is already present in
-#'   the modeldata it is returned; otherwise its registered derivation (see
-#'   [modeldata_derivations()]) is resolved recursively, the results are
-#'   memoized into the modeldata, and the value is returned. Cycles are
-#'   detected and reported with the full derivation chain.
+#' @description `md_get()` is the single access mechanism for modeldata
+#'   variables that are not computed by the calling component itself, no
+#'   matter whether they are provided by another model component or are
+#'   derived variables (see [modeldata_derivations()]):
+#'   - If the variable is already present in the modeldata, it is returned.
+#'   - Otherwise, if it has a registered derivation, the derivation is
+#'     resolved recursively, the results are memoized into the modeldata, and
+#'     the value is returned. Cycles are detected and reported with the full
+#'     derivation chain.
+#'   - Otherwise, `default` is returned if supplied, else an error is thrown
+#'     (typically meaning that the component providing the variable is
+#'     missing from the model).
 #'
-#' @param md Modeldata environment.
-#' @param path A `$`-separated variable path, e.g. `"se"` or
-#'   `".metainfo$length_I"`.
+#'   `md_get_metainfo()` is a shortcut for variables in `.metainfo`:
+#'   `md_get_metainfo("length_I")` is equivalent to
+#'   `md_get(".metainfo$length_I")`.
+#'
+#' @param path A `$`-separated variable path, e.g. `"T"` or `".staging$flows"`.
+#' @param name Name of the metainfo variable, e.g. `"length_I"`.
+#' @param ... Not used. Forces `default` and `modeldata` to be named, so that
+#'   a positionally passed modeldata is never mistaken for a default.
+#' @param default Value returned if the variable is neither present nor
+#'   derivable. If missing, this situation is an error.
+#' @param modeldata Modeldata environment. If omitted, it is looked up in the
+#'   calling environment, see [md_caller_modeldata()].
+#' @return The value of the variable.
 #' @keywords internal
-md_need <- function(md, path) {
+md_get <- function(path, ..., default,
+                   modeldata = md_caller_modeldata(parent.frame())) {
+  rlang::check_dots_empty()
+  force(modeldata) # resolve the caller's modeldata before going deeper
+  if (md_has_path(modeldata, path)) {
+    return(md_get_path(modeldata, path))
+  }
+  if (!missing(default) && !md_can(modeldata, path)) {
+    return(default)
+  }
+  md_resolve(modeldata, path)
+}
+
+#' @rdname md_get
+md_get_metainfo <- function(name, ..., default,
+                            modeldata = md_caller_modeldata(parent.frame())) {
+  rlang::check_dots_empty()
+  force(modeldata)
+  md_check_name(name)
+  md_get(paste0(".metainfo$", name), default = default, modeldata = modeldata)
+}
+
+#' Get the prior or init of a parameter from modeldata
+#'
+#' @description Shortcuts for [md_get()]:
+#'   - `md_get_prior("R_intercept")` returns the numeric prior parameters of
+#'     `R_intercept` as passed to Stan (e.g. `c(mu, sigma)`), i.e. the
+#'     `R_intercept_prior` element of the prior specification stored by
+#'     [md_set_prior()]. Priors stored as plain values (e.g. `numeric(0)`
+#'     dummies) are returned as they are.
+#'   - `md_get_init("R_intercept")` returns the init value of `R_intercept`.
+#'
+#' @param param Name of the parameter, without `_prior` suffix or `.init$`
+#'   prefix.
+#' @inheritParams md_get
+#' @return The prior parameters or init value.
+#' @keywords internal
+md_get_prior <- function(param, ..., default,
+                         modeldata = md_caller_modeldata(parent.frame())) {
+  rlang::check_dots_empty()
+  force(modeldata)
+  md_check_name(param)
+  prior_name <- paste0(param, "_prior")
+  prior <- md_get(prior_name, default = default, modeldata = modeldata)
+  if (is.list(prior) && prior_name %in% names(prior)) {
+    prior[[prior_name]]
+  } else {
+    prior
+  }
+}
+
+#' @rdname md_get_prior
+md_get_init <- function(param, ..., default,
+                        modeldata = md_caller_modeldata(parent.frame())) {
+  rlang::check_dots_empty()
+  force(modeldata)
+  md_check_name(param)
+  md_get(paste0(".init$", param), default = default, modeldata = modeldata)
+}
+
+#' Set a modeldata variable
+#'
+#' @description The counterparts of [md_get()] for writing to modeldata:
+#'   - `md_set("outliers", TRUE)` sets a top-level (Stan data) variable, or,
+#'     with a `$`-path, a variable in a sublist (e.g. `".checks$my_check"`).
+#'   - `md_set_metainfo("length_I", 20)` sets `.metainfo$length_I`.
+#'   - `md_set_init("epsilon", 0)` sets the init value `.init$epsilon`.
+#'   - `md_set_prior("epsilon", dist = "gev", mu = 0, sigma = 1, xi = 4)`
+#'     sets `epsilon_prior` to the prior specification built by [set_prior()]
+#'     (see there for supported alternative parameterizations, e.g. via
+#'     quantiles).
+#'
+#' @details During compilation, modeldata is an environment and is modified in
+#'   place, so the result does not need to be reassigned. The functions also
+#'   work on a plain modeldata list passed explicitly via `modeldata`, but then
+#'   (as usual in R) only the returned copy is modified.
+#'
+#' @param path A `$`-separated variable path, e.g. `"T"` or `".staging$flows"`.
+#' @param name Name of the metainfo variable, e.g. `"length_I"`.
+#' @param param Name of the parameter (without `_prior` suffix or `.init$`
+#'   prefix).
+#' @param value The value to set.
+#' @param dist Name of the prior distribution, see [set_prior()].
+#' @param ... For `md_set_prior()`: named prior parameters, see
+#'   [set_prior()]. Otherwise not used: forces `modeldata` to be named.
+#' @param modeldata Modeldata environment. If omitted, it is looked up in the
+#'   calling environment, see [md_caller_modeldata()]. Must always be passed
+#'   by name.
+#' @return The modeldata, invisibly.
+#' @keywords internal
+md_set <- function(path, value, ...,
+                   modeldata = md_caller_modeldata(parent.frame())) {
+  rlang::check_dots_empty()
+  force(modeldata)
+  md_set_path(modeldata, path, value)
+}
+
+#' @rdname md_set
+md_set_metainfo <- function(name, value, ...,
+                            modeldata = md_caller_modeldata(parent.frame())) {
+  rlang::check_dots_empty()
+  force(modeldata)
+  md_check_name(name)
+  md_set_path(modeldata, paste0(".metainfo$", name), value)
+}
+
+#' @rdname md_set
+md_set_init <- function(param, value, ...,
+                        modeldata = md_caller_modeldata(parent.frame())) {
+  rlang::check_dots_empty()
+  force(modeldata)
+  md_check_name(param)
+  md_set_path(modeldata, paste0(".init$", param), value)
+}
+
+#' @rdname md_set
+md_set_prior <- function(param, dist = "normal", ...,
+                         modeldata = md_caller_modeldata(parent.frame())) {
+  force(modeldata)
+  md_check_name(param)
+  md_set_path(modeldata, paste0(param, "_prior"), set_prior(param, dist, ...))
+}
+
+#' Check that a name is a single variable name (not a `$`-path)
+#' @keywords internal
+md_check_name <- function(name) {
+  is_plain_name <- is.character(name) && length(name) == 1 &&
+    !grepl("$", name, fixed = TRUE)
+  if (!is_plain_name) {
+    cli::cli_abort(
+      "Expected a single variable name (without `$`).",
+      .internal = TRUE
+    )
+  }
+  invisible(name)
+}
+
+#' Resolve a modeldata variable via its registered derivation
+#'
+#' @description Internal workhorse of [md_get()]: assumes the variable is not
+#'   yet present (or returns it if it is), and errors if it is not derivable.
+#' @inheritParams md_get
+#' @param md Modeldata environment.
+#' @keywords internal
+md_resolve <- function(md, path) {
   if (md_has_path(md, path)) {
     return(md_get_path(md, path))
   }
@@ -241,7 +373,7 @@ md_need <- function(md, path) {
 
   unit <- md_registry(md)[[unit_id]]
   for (req in unit$requires) {
-    md_need(md, req)
+    md_resolve(md, req)
   }
   result <- unit$fn(md)
   for (p in unit$provides) {
@@ -250,6 +382,96 @@ md_need <- function(md, path) {
 
   md_set_path(md, ".deriving", deriving)
   md_get_path(md, path)
+}
+
+#' Retrieve user data / assumptions for a component
+#'
+#' @description Implement the input precedence rule: an input passed directly
+#'   to the component helper beats the same input supplied centrally via
+#'   [sewer_data()] (for `md_get_data()`) or [sewer_assumptions()] (for
+#'   `md_get_assumptions()`). If both are supplied with different values, an
+#'   error is thrown. For assumptions, inputs that have a default in
+#'   [sewer_assumptions()] are only conflict-checked when they were explicitly
+#'   supplied by the user.
+#'
+#' @param slot The component slot requesting the input.
+#' @param arg Name of the helper argument holding the direct input.
+#' @param ... Not used. Forces `central` and `modeldata` to be named.
+#' @param central Name of the input in the central data/assumptions list
+#'   (defaults to `arg`).
+#' @param modeldata Modeldata environment. If omitted, it is looked up in the
+#'   calling environment, see [md_caller_modeldata()].
+#' @return The input value (may be `NULL` if not supplied anywhere).
+#' @keywords internal
+#' @name md_get_input
+NULL
+
+#' @rdname md_get_input
+md_get_data <- function(slot, arg, ..., central = arg,
+                        modeldata = md_caller_modeldata(parent.frame())) {
+  rlang::check_dots_empty()
+  force(modeldata)
+  take_input(slot, arg, central = central, type = "data", modeldata = modeldata)
+}
+
+#' @rdname md_get_input
+md_get_assumptions <- function(slot, arg, ..., central = arg,
+                               modeldata = md_caller_modeldata(parent.frame())) {
+  rlang::check_dots_empty()
+  force(modeldata)
+  take_input(
+    slot, arg, central = central, type = "assumptions", modeldata = modeldata
+  )
+}
+
+#' Shared implementation of [md_get_data()] and [md_get_assumptions()]
+#'
+#' @inheritParams md_get_input
+#' @param type One of `"data"` or `"assumptions"`.
+#' @param modeldata Modeldata environment.
+#' @return The input value (may be `NULL` if not supplied anywhere).
+#' @keywords internal
+take_input <- function(slot, arg, central = arg,
+                       type = c("data", "assumptions"), modeldata) {
+  type <- rlang::arg_match(type)
+  md <- modeldata
+  direct <- md_spec(md, slot, arg, default = NULL)
+  pool <- md_get_path(md, ".spec")[[type]]
+  central_value <- pool[[central]]
+
+  if (!is.null(direct) && !is.null(central_value)) {
+    # Assumptions with defaults in sewer_assumptions() are only conflict-
+    # checked when they were explicitly supplied by the user.
+    check <- TRUE
+    if (type == "assumptions") {
+      explicit <- attr(pool, "explicit")
+      if (is.null(explicit)) {
+        # plain list without explicitness info: fall back to checking all
+        # names except those with non-NULL defaults in sewer_assumptions()
+        defaults <- sewer_assumptions()
+        explicit <- setdiff(
+          names(pool), names(defaults)[!sapply(defaults, is.null)]
+        )
+      }
+      check <- central %in% explicit
+    }
+    if (check && !isTRUE(all.equal(direct, central_value))) {
+      helper <- md_spec(md, slot, ".helper", default = slot)
+      if (type == "data") {
+        cli::cli_abort(paste0(
+          "You provided different data for `", central,
+          "` in sewer_data() and ", helper, "()."
+        ))
+      } else {
+        cli::cli_abort(paste0(
+          "You provided different assumptions for `", central,
+          "` in sewer_assumptions() and ", helper, "()."
+        ))
+      }
+    }
+  }
+
+  if (!is.null(direct)) direct else central_value
 }
 
 #' Check whether a modeldata variable is present or derivable

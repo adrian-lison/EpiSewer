@@ -49,8 +49,8 @@ model_forecast <- function(horizon = horizon_none(),
 #' @export
 horizon_none <- function() {
   model_component("horizon_none", "horizon", {
-    modeldata$h <- 0
-    modeldata$.metainfo$forecast_horizon <- 0
+    md_set("h", 0)
+    md_set_metainfo("forecast_horizon", 0)
     return(modeldata)
   })
 }
@@ -72,8 +72,8 @@ horizon_none <- function() {
 #' @export
 horizon_assume <- function(horizon) {
   model_component("horizon_assume", "horizon", {
-    modeldata$h <- horizon
-    modeldata$.metainfo$forecast_horizon <- horizon
+    md_set("h", horizon)
+    md_set_metainfo("forecast_horizon", horizon)
     return(modeldata)
   })
 }
@@ -88,7 +88,7 @@ horizon_assume <- function(horizon) {
 #' @export
 damping_none <- function() {
   model_component("damping_none", "damping", {
-    modeldata$forecast_damping <- 1
+    md_set("forecast_damping", 1)
     return(modeldata)
   })
 }
@@ -111,7 +111,7 @@ damping_none <- function() {
 #' @export
 damping_assume <- function(damping = 0.95) {
   model_component("damping_assume", "damping", {
-    modeldata$forecast_damping <- damping
+    md_set("forecast_damping", damping)
     return(modeldata)
   })
 }

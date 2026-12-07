@@ -2,13 +2,17 @@
 % Please edit documentation in R/utils_mdaccess.R
 \name{take_input}
 \alias{take_input}
-\title{Shared implementation of \code{\link[=get_data]{get_data()}} and \code{\link[=get_assumptions]{get_assumptions()}}}
+\title{Shared implementation of \code{\link[=md_get_data]{md_get_data()}} and \code{\link[=md_get_assumptions]{md_get_assumptions()}}}
 \usage{
-take_input(md, slot, arg, central = arg, type = c("data", "assumptions"))
+take_input(
+  slot,
+  arg,
+  central = arg,
+  type = c("data", "assumptions"),
+  modeldata
+)
 }
 \arguments{
-\item{md}{Modeldata environment.}
-
 \item{slot}{The component slot requesting the input.}
 
 \item{arg}{Name of the helper argument holding the direct input.}
@@ -17,11 +21,13 @@ take_input(md, slot, arg, central = arg, type = c("data", "assumptions"))
 (defaults to \code{arg}).}
 
 \item{type}{One of \code{"data"} or \code{"assumptions"}.}
+
+\item{modeldata}{Modeldata environment.}
 }
 \value{
 The input value (may be \code{NULL} if not supplied anywhere).
 }
 \description{
-Shared implementation of \code{\link[=get_data]{get_data()}} and \code{\link[=get_assumptions]{get_assumptions()}}
+Shared implementation of \code{\link[=md_get_data]{md_get_data()}} and \code{\link[=md_get_assumptions]{md_get_assumptions()}}
 }
 \keyword{internal}

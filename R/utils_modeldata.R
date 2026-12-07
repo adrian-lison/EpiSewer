@@ -95,9 +95,55 @@ component_functions <- function(component) {
 }
 
 #' Define a prior in modeldata
+#'
+#' @description Constructs the prior specification for parameter `param`, as
+#'   stored in modeldata under `<param>_prior` (see [md_set_prior()]): a list
+#'   with a human-readable `<param>_prior_text` and the numeric prior
+#'   parameters `<param>_prior` passed to Stan.
+#'
+#'   Besides the direct parameterization of `dist` (e.g. `mu` and `sigma` for
+#'   a normal prior), the following alternative parameterizations are
+#'   supported and converted to `mu`/`sigma`:
+#'   - `dist = "normal"` with `two_sigma`, or `q5` and `q95`: see
+#'     [set_prior_normal()].
+#'   - `dist = "truncated normal"` with `two_sigma`, or `q5` and `q95`: see
+#'     [set_prior_trunc_normal()].
+#'   - `dist = "normal"` with any of `unit_median`, `unit_q5`, `unit_q95`,
+#'     `unit_factor`: normal prior on the log scale, see
+#'     [set_prior_normal_log()].
+#'
+#' @param param Name of the parameter for which the prior is defined.
+#' @param dist Name of the prior distribution.
+#' @param ... Named prior parameters.
+#' @return Prior specification for modeldata.
 #' @keywords internal
 set_prior <- function(param, dist = "normal", ...) {
-  prior <- c(as.list(environment()), list(...))
+  args <- list(...)
+  arg_names <- names(args)
+  log_params <- c("unit_median", "unit_q5", "unit_q95", "unit_factor")
+  alt_params <- c("two_sigma", "q5", "q95")
+  if (any(arg_names %in% log_params)) {
+    if (dist != "normal") {
+      cli::cli_abort(
+        "Unit-scale prior parameters are only supported for normal priors.",
+        .internal = TRUE
+      )
+    }
+    return(set_prior_normal_log(param, ...))
+  }
+  if (any(arg_names %in% alt_params)) {
+    if (dist == "normal") {
+      return(set_prior_normal(param, ...))
+    } else if (dist %in% c("truncated normal", "truncated-normal")) {
+      return(set_prior_trunc_normal(param, ...))
+    }
+    cli::cli_abort(paste0(
+      "Quantile-based prior parameters are not supported for `dist = \"",
+      dist, "\"`."
+    ), .internal = TRUE)
+  }
+
+  prior <- c(list(param = param, dist = dist), args)
   prior_data <- list()
   prior_data[[paste0(param, "_prior_text")]] <- paste(
     names(prior), "=", prior,
@@ -109,7 +155,6 @@ set_prior <- function(param, dist = "normal", ...) {
   prior_data[[paste0(param, "_prior")]] <- unlist(prior)
   return(prior_data)
 }
-
 
 #' Define a normal prior in modeldata
 #'
@@ -341,7 +386,8 @@ find_mu_sigma_truncnorm <- function(q5_target, q95_target) {
 #'   plus 1/4 of the scale. This ensure a positive init even if the
 #'   mean is zero (useful for truncated normal priors for example.)
 #'
-#' @param prior Prior for parameter as provided by [set_prior()]. Should be a
+#' @param prior Prior for parameter, either as provided by [set_prior()] or
+#'   the numeric prior parameters as returned by [md_get_prior()]. Should be a
 #'   location and scale prior (first element location, second element scale).
 #'
 #' @details If the provided prior has zero variance, it is assumed that the
@@ -350,14 +396,18 @@ find_mu_sigma_truncnorm <- function(q5_target, q95_target) {
 #' @return Location of the prior plus 1/4 of the scale.
 #' @keywords internal
 init_from_location_scale_prior <- function(prior, enforce_positive = FALSE) {
-  prior_data_select <- !stringr::str_detect(names(prior), pattern = "_text$")
-  if (length(which(prior_data_select)) != 1) {
-    cli::cli_warn(paste(
-      "Could not init from location scale prior:",
-      "Non-ambiguous prior format. Using 1e-2 as fallback."
-    ), .internal = TRUE)
+  if (is.list(prior)) {
+    prior_data_select <- !stringr::str_detect(names(prior), pattern = "_text$")
+    if (length(which(prior_data_select)) != 1) {
+      cli::cli_warn(paste(
+        "Could not init from location scale prior:",
+        "Non-ambiguous prior format. Using 1e-2 as fallback."
+      ), .internal = TRUE)
+    }
+    prior_data <- prior[prior_data_select][[1]]
+  } else {
+    prior_data <- prior
   }
-  prior_data <- prior[prior_data_select][[1]]
   if (prior_data[2] > 0) {
     init <- prior_data[1] + prior_data[2]/4
     if (enforce_positive && init < 0) {
@@ -371,14 +421,14 @@ init_from_location_scale_prior <- function(prior, enforce_positive = FALSE) {
 
 add_dummy_data <- function(modeldata, dummies) {
   for (dat in dummies) {
-    modeldata[[dat]] <- numeric(0)
+    md_set(dat, numeric(0))
   }
   return(modeldata)
 }
 
 add_dummy_inits <- function(modeldata, dummies) {
   for (param in dummies) {
-    modeldata$.init[[param]] <- numeric(0)
+    md_set_init(param, numeric(0))
   }
   return(modeldata)
 }

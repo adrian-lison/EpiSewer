@@ -6,7 +6,33 @@
 \usage{
 set_prior(param, dist = "normal", ...)
 }
+\arguments{
+\item{param}{Name of the parameter for which the prior is defined.}
+
+\item{dist}{Name of the prior distribution.}
+
+\item{...}{Named prior parameters.}
+}
+\value{
+Prior specification for modeldata.
+}
 \description{
-Define a prior in modeldata
+Constructs the prior specification for parameter \code{param}, as
+stored in modeldata under \verb{<param>_prior} (see \code{\link[=md_set_prior]{md_set_prior()}}): a list
+with a human-readable \verb{<param>_prior_text} and the numeric prior
+parameters \verb{<param>_prior} passed to Stan.
+
+Besides the direct parameterization of \code{dist} (e.g. \code{mu} and \code{sigma} for
+a normal prior), the following alternative parameterizations are
+supported and converted to \code{mu}/\code{sigma}:
+\itemize{
+\item \code{dist = "normal"} with \code{two_sigma}, or \code{q5} and \code{q95}: see
+\code{\link[=set_prior_normal]{set_prior_normal()}}.
+\item \code{dist = "truncated normal"} with \code{two_sigma}, or \code{q5} and \code{q95}: see
+\code{\link[=set_prior_trunc_normal]{set_prior_trunc_normal()}}.
+\item \code{dist = "normal"} with any of \code{unit_median}, \code{unit_q5}, \code{unit_q95},
+\code{unit_factor}: normal prior on the log scale, see
+\code{\link[=set_prior_normal_log]{set_prior_normal_log()}}.
+}
 }
 \keyword{internal}

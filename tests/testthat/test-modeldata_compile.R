@@ -76,7 +76,7 @@ test_that("md_spec errors without default and falls back with default", {
   expect_error(md_spec(md, "noise", "absent"), "does not provide")
 })
 
-test_that("get_data prefers direct args and detects conflicts", {
+test_that("md_get_data prefers direct args and detects conflicts", {
   md <- md_new()
   md$.spec <- list(
     data = list(measurements = data.frame(a = 1)),
@@ -87,24 +87,24 @@ test_that("get_data prefers direct args and detects conflicts", {
     )
   )
   expect_error(
-    get_data(md, "concentrations", "measurements"),
+    md_get_data("concentrations", "measurements", modeldata = md),
     "different data for `measurements` in sewer_data\\(\\) and concentrations_observe\\(\\)"
   )
   # equal values: no conflict, direct wins
   md$.spec$data$measurements <- data.frame(a = 2)
   expect_equal(
-    get_data(md, "concentrations", "measurements"),
+    md_get_data("concentrations", "measurements", modeldata = md),
     data.frame(a = 2)
   )
   # only central
   md$.spec$concentrations$measurements <- NULL
   expect_equal(
-    get_data(md, "concentrations", "measurements"),
+    md_get_data("concentrations", "measurements", modeldata = md),
     data.frame(a = 2)
   )
 })
 
-test_that("get_assumptions exempts defaulted assumptions from conflict checks", {
+test_that("md_get_assumptions exempts defaulted assumptions from conflict checks", {
   md <- md_new()
   # plain list without explicitness info (like the packaged assumption sets):
   # min_cases has a non-NULL default in sewer_assumptions() -> exempt
@@ -117,17 +117,17 @@ test_that("get_assumptions exempts defaulted assumptions from conflict checks", 
     )
   )
   expect_equal(
-    get_assumptions(md, "load_per_case", "min_cases"),
+    md_get_assumptions("load_per_case", "min_cases", modeldata = md),
     20
   )
   expect_error(
-    get_assumptions(md, "generation_dist", "generation_dist"),
+    md_get_assumptions("generation_dist", "generation_dist", modeldata = md),
     "different assumptions for `generation_dist`"
   )
   # with explicitness info, an explicitly supplied min_cases is checked
   attr(md$.spec$assumptions, "explicit") <- c("min_cases", "generation_dist")
   expect_error(
-    get_assumptions(md, "load_per_case", "min_cases"),
+    md_get_assumptions("load_per_case", "min_cases", modeldata = md),
     "different assumptions for `min_cases`"
   )
 })
@@ -196,7 +196,7 @@ test_that("preflight supports alternatives and function-form requirements", {
   )
 })
 
-test_that("md_need resolves chained derivations with memoization", {
+test_that("md_get resolves chained derivations with memoization", {
   registry <- list(
     a = md_derive("a", requires = "base", fn = function(md) {
       counter <- md_get_path(md, "counter_a")
@@ -218,32 +218,153 @@ test_that("md_need resolves chained derivations with memoization", {
   md$.derivation_registry <- registry
   md$base <- 1
 
-  expect_equal(md_need(md, "c1"), 21)
+  expect_equal(md_get("c1", modeldata = md), 21)
   expect_equal(md$a, 2)
   expect_equal(md$b, 20)
   expect_equal(md$.metainfo$c2, 22)
   # memoized: repeated pulls do not recompute
-  expect_equal(md_need(md, "a"), 2)
+  expect_equal(md_get("a", modeldata = md), 2)
   expect_equal(md$counter_a, 1)
 })
 
-test_that("md_need reports cycles with the derivation chain", {
+test_that("md_get reports cycles with the derivation chain", {
   registry <- list(
     x = md_derive("x", requires = "y", fn = function(md) list(x = md$y)),
     y = md_derive("y", requires = "x", fn = function(md) list(y = md$x))
   )
   md <- md_new()
   md$.derivation_registry <- registry
-  err <- expect_error(md_need(md, "x"), "Circular dependency")
+  err <- expect_error(md_get("x", modeldata = md), "Circular dependency")
   expect_match(conditionMessage(err), "x <- y <- x")
 })
 
-test_that("md_need errors helpfully for underivable variables", {
+test_that("md_get errors helpfully for underivable variables", {
   md <- md_new()
   md$.derivation_registry <- list()
   md$.current <- "some_component"
-  err <- expect_error(md_need(md, "nonexistent"), "no registered derivation")
+  err <- expect_error(md_get("nonexistent", modeldata = md), "no registered derivation")
   expect_match(conditionMessage(err), "some_component")
+})
+
+test_that("md_get returns default only for absent, underivable variables", {
+  registry <- list(
+    a = md_derive("a", requires = "base", fn = function(md) list(a = md$base))
+  )
+  md <- md_new()
+  md$.derivation_registry <- registry
+  md$present <- 5
+  expect_equal(md_get("present", default = 0, modeldata = md), 5)
+  expect_null(md_get("nonexistent", default = NULL, modeldata = md))
+  # derivation not satisfiable -> default
+  expect_equal(md_get("a", default = -1, modeldata = md), -1)
+  expect_false(md_has_path(md, "a"))
+  # derivation satisfiable -> resolved (and memoized), default ignored
+  md$base <- 3
+  expect_equal(md_get("a", default = -1, modeldata = md), 3)
+  expect_equal(md$a, 3)
+})
+
+test_that("md_get forces default and modeldata to be named", {
+  md <- md_new()
+  md$x <- 1
+  expect_error(md_get("x", md), "must be empty")
+  expect_error(md_get_data("concentrations", "measurements", md), "must be empty")
+})
+
+test_that("md_get_metainfo reads metainfo variables by name", {
+  md <- md_new()
+  md$.metainfo$length_x <- 7
+  expect_equal(md_get_metainfo("length_x", modeldata = md), 7)
+  expect_equal(md_get_metainfo("absent", default = 0, modeldata = md), 0)
+  expect_error(md_get_metainfo(".metainfo$length_x", modeldata = md), "without")
+})
+
+test_that("md_get finds the calling component's modeldata implicitly", {
+  md <- md_new()
+  md$x <- 42
+  md$.metainfo$y <- 43
+  body_like <- function(modeldata) {
+    direct <- md_get("x")
+    # also from closures defined in the body
+    nested <- vapply(1:2, function(i) md_get("x") + i, numeric(1))
+    list(direct, nested, md_get_metainfo("y"))
+  }
+  expect_equal(body_like(md), list(42, c(43, 44), 43))
+
+  # a compiled modeldata (plain list) is not mistaken for the environment
+  expect_error((function(modeldata) md_get("x"))(list(x = 1)), "not a")
+  # no modeldata in scope
+  expect_error((function(md) md_get("x"))(md), "No `modeldata` found")
+})
+
+test_that("implicit modeldata lookup never reaches the global environment", {
+  md_global <- md_new()
+  md_global$x <- 1
+  assign("modeldata", md_global, envir = globalenv())
+  on.exit(rm("modeldata", envir = globalenv()))
+  f <- function(md) md_get("x")
+  environment(f) <- asNamespace("EpiSewer")
+  expect_error(f(md_global), "No `modeldata` found")
+})
+
+test_that("md_set and friends write to the calling component's modeldata", {
+  md <- md_new()
+  body_like <- function(modeldata) {
+    md_set("outliers", TRUE)
+    md_set_metainfo("length_I", 20)
+    md_set_init("epsilon", rep(1e-4, 3))
+    md_set_prior("epsilon", dist = "gev", mu = 0, sigma = 2e-8, xi = 4)
+    md_set(".staging$flows", "staged")
+    invisible(modeldata)
+  }
+  body_like(md)
+  expect_true(md$outliers)
+  expect_equal(md$.metainfo$length_I, 20)
+  expect_equal(md$.init$epsilon, rep(1e-4, 3))
+  expect_equal(md$epsilon_prior, set_prior(
+    "epsilon", dist = "gev", mu = 0, sigma = 2e-8, xi = 4
+  ))
+  expect_equal(md$.staging$flows, "staged")
+
+  # getters
+  expect_equal(md_get_prior("epsilon", modeldata = md), c(0, 2e-8, 4))
+  expect_equal(md_get_init("epsilon", modeldata = md), rep(1e-4, 3))
+  expect_null(md_get_init("absent", default = NULL, modeldata = md))
+  # dummy priors are returned as they are
+  md_set("eta_prior", numeric(0), modeldata = md)
+  expect_equal(md_get_prior("eta", modeldata = md), numeric(0))
+})
+
+test_that("md_set requires modeldata by name and plain names for shortcuts", {
+  md <- md_new()
+  expect_error(md_set("x", 1, md), "must be empty")
+  expect_error(md_set_metainfo(".metainfo$x", 1, modeldata = md), "without")
+  expect_error(md_set_init("a$b", 1, modeldata = md), "without")
+})
+
+test_that("set_prior supports alternative parameterizations", {
+  expect_equal(
+    set_prior("x", "normal", q5 = -1, q95 = 1),
+    set_prior_normal("x", q5 = -1, q95 = 1)
+  )
+  expect_equal(
+    set_prior("x", "normal", two_sigma = 2, mu = 0),
+    set_prior("x", "normal", mu = 0, sigma = 1)
+  )
+  expect_equal(
+    set_prior("x", "truncated normal", q5 = 0.5, q95 = 2),
+    set_prior_trunc_normal("x", q5 = 0.5, q95 = 2)
+  )
+  expect_equal(
+    set_prior("x", unit_q5 = 1, unit_q95 = 10),
+    set_prior_normal_log("x", unit_q5 = 1, unit_q95 = 10)
+  )
+  expect_error(set_prior("x", "beta", q5 = 0.1, q95 = 0.9), "not supported")
+  # direct parameterization: text records all arguments
+  expect_equal(
+    set_prior("x", "beta", mu = 0.5, sigma = 0.1)$x_prior_text,
+    "param = x, dist = beta, mu = 0.5, sigma = 0.1"
+  )
 })
 
 test_that("md_can checks recursive derivability", {

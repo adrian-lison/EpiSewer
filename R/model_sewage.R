@@ -57,11 +57,11 @@ flows_assume <- function(flow_constant) {
   model_component("flows_assume", "flows", {
     all_dates <-
       seq.Date(
-        modeldata$.metainfo$T_start_date,
-        modeldata$.metainfo$T_end_date + modeldata$.metainfo$forecast_horizon,
+        md_get_metainfo("T_start_date"),
+        md_get_metainfo("T_end_date") + md_get_metainfo("forecast_horizon"),
         by = "1 day"
       )
-    modeldata$flow <- rep(flow_constant, length(all_dates))
+    md_set("flow", rep(flow_constant, length(all_dates)))
     return(modeldata)
   })
 }
@@ -91,8 +91,13 @@ flows_observe <-
            flow_col = "flow") {
     model_component("flows_observe", "flows",
       {
-        flows <- get_data(modeldata, "flows", "flows")
-        modeldata$.staging$flows <- flows
+        flows <- md_get_data("flows", "flows")
+        md_set(".staging$flows", flows)
+
+        T_start_date <- md_get_metainfo("T_start_date")
+        T_end_date <- md_get_metainfo("T_end_date")
+        forecast_horizon <- md_get_metainfo("forecast_horizon")
+        measured_dates <- md_get_metainfo("measured_dates")
 
         required_data_cols <- c(date_col, flow_col)
         if (!all(required_data_cols %in% names(flows))) {
@@ -111,10 +116,10 @@ flows_observe <-
         flows <- setnames(
           flows, old = c(date_col, flow_col), new = c("date", "flow")
         )
-        modeldata$.metainfo$flows_cols <- list(
+        md_set_metainfo("flows_cols", list(
           date_col = date_col,
           flow_col = flow_col
-        )
+        ))
 
         flows <- check_date_column(flows, date_col)
 
@@ -129,9 +134,8 @@ flows_observe <-
 
         all_dates <-
           seq.Date(
-            modeldata$.metainfo$T_start_date,
-            modeldata$.metainfo$T_end_date +
-              modeldata$.metainfo$forecast_horizon,
+            T_start_date,
+            T_end_date + forecast_horizon,
             by = "1 day"
           )
         missing_flow_dates <-
@@ -139,17 +143,17 @@ flows_observe <-
             setdiff(all_dates, flows[!is.na(flow), date])
           )
         if (length(missing_flow_dates) > 0) {
-          if (any(missing_flow_dates %in% modeldata$.metainfo$measured_dates)) {
+          if (any(missing_flow_dates %in% measured_dates)) {
           cli::cli_abort(paste(
             "Missing flow values for the following sampled dates:",
             paste(lubridate::as_date(intersect(
               missing_flow_dates,
-              modeldata$.metainfo$measured_dates
+              measured_dates
               )), collapse = ", ")
           ))
           } else {
-            n_estimate = sum(missing_flow_dates <= modeldata$.metainfo$T_end_date)
-            n_forecast = sum(missing_flow_dates > modeldata$.metainfo$T_end_date)
+            n_estimate <- sum(missing_flow_dates <= T_end_date)
+            n_forecast <- sum(missing_flow_dates > T_end_date)
             if (n_forecast == 0) {
               text_dates <- paste(n_estimate, "unsampled dates")
             } else if (n_estimate == 0) {
@@ -185,12 +189,11 @@ flows_observe <-
         }
         flows <-
           flows[
-            date >= modeldata$.metainfo$T_start_date &
-            date <= modeldata$.metainfo$T_end_date +
-              modeldata$.metainfo$forecast_horizon,
+            date >= T_start_date &
+            date <= T_end_date + forecast_horizon,
             ]
         flows <- setorderv(flows, cols = "date")
-        modeldata$flow <- flows$flow
+        md_set("flow", flows$flow)
 
         return(modeldata)
       },
@@ -226,14 +229,12 @@ residence_dist_assume <-
   function(residence_dist = NULL) {
     model_component("residence_dist_assume", "residence_dist",
       {
-        residence_dist <- get_assumptions(
-          modeldata, "residence_dist", "residence_dist"
-        )
+        residence_dist <- md_get_assumptions("residence_dist", "residence_dist")
         residence_dist <- check_dist(
           residence_dist, "residence time distribution", min_length = 1
           )
-        modeldata$D <- length(residence_dist) - 1
-        modeldata$residence_dist <- residence_dist
+        md_set("D", length(residence_dist) - 1)
+        md_set("residence_dist", residence_dist)
         return(modeldata)
       },
       requires_assumptions = "residence_dist"

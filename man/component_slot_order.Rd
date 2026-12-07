@@ -9,6 +9,6 @@ component_slot_order()
 \description{
 The only stated order in the system. Each entry is justified
 by the upstream state its component bodies read; derived variables are
-pulled on demand via \code{\link[=md_need]{md_need()}} and do not appear here.
+pulled on demand via \code{\link[=md_get]{md_get()}} and do not appear here.
 }
 \keyword{internal}

@@ -73,21 +73,22 @@ incubation_dist_assume <-
   function(incubation_dist = NULL) {
     model_component("incubation_dist_assume", "incubation_dist",
       {
-        if (modeldata$.metainfo$shedding_reference == "symptom_onset") {
-          incubation_dist <- get_assumptions(
-            modeldata, "incubation_dist", "incubation_dist"
+        shedding_reference <- md_get_metainfo("shedding_reference")
+        if (shedding_reference == "symptom_onset") {
+          incubation_dist <- md_get_assumptions(
+            "incubation_dist", "incubation_dist"
           )
           incubation_dist <- check_dist(
             incubation_dist, "incubation period distribution", min_length = 2
           )
-          modeldata$L <- length(incubation_dist) - 1
-          modeldata$incubation_dist <- incubation_dist
-        } else if (modeldata$.metainfo$shedding_reference == "infection") {
+          md_set("L", length(incubation_dist) - 1)
+          md_set("incubation_dist", incubation_dist)
+        } else if (shedding_reference == "infection") {
           # this is a workaround because the incubation period is currently
           # not needed for anything else than for modeling the shedding
           # profile.
-          modeldata$L <- 1
-          modeldata$incubation_dist <- c(1, 0)
+          md_set("L", 1)
+          md_set("incubation_dist", c(1, 0))
         }
         return(modeldata)
       },
@@ -131,37 +132,35 @@ shedding_dist_assume <-
   function(shedding_dist = NULL, shedding_reference = NULL) {
     model_component("shedding_dist_assume", "shedding_dist",
       {
-        shedding_dist <- get_assumptions(
-          modeldata, "shedding_dist", "shedding_dist"
-        )
-        shedding_reference <- get_assumptions(
-          modeldata, "shedding_dist", "shedding_reference"
+        shedding_dist <- md_get_assumptions("shedding_dist", "shedding_dist")
+        shedding_reference <- md_get_assumptions(
+          "shedding_dist", "shedding_reference"
         )
         shedding_dist <- check_dist(
           shedding_dist, "shedding load distribution", min_length = 2
           )
-        modeldata$S <- length(shedding_dist) - 1
-        modeldata$shedding_dist_type <- 0 # 0 = fixed, discrete/non-parametric
-        modeldata$shedding_dist <- shedding_dist
+        md_set("S", length(shedding_dist) - 1)
+        md_set("shedding_dist_type", 0) # 0 = fixed, discrete/non-parametric
+        md_set("shedding_dist", shedding_dist)
         if (!shedding_reference %in% c("infection", "symptom_onset")) {
           cli::cli_abort(paste(
             "The provided `shedding_reference` argument is invalid.",
             'Must be either "infection" or "symptom_onset".'
           ))
         }
-        modeldata$.metainfo$shedding_reference <- shedding_reference
+        md_set_metainfo("shedding_reference", shedding_reference)
 
 
         modeldata <- add_dummy_data(modeldata, c(
           "shedding_dist_mean_prior", "shedding_dist_cv_prior",
           "shedding_dist_weights_prior"
         ))
-        modeldata$shedding_dist_n <- 1
+        md_set("shedding_dist_n", 1)
 
         modeldata <- add_dummy_inits(modeldata, c(
           "shedding_dist_mean", "shedding_dist_cv"
         ))
-        modeldata$.init$shedding_dist_weights <- 1
+        md_set_init("shedding_dist_weights", 1)
 
         return(modeldata)
       },
@@ -224,23 +223,23 @@ shedding_dist_estimate <-
            weight_alpha = 1) {
     model_component("shedding_dist_estimate", "shedding_dist",
      {
-       shedding_dist_mean_prior_mean <- get_assumptions(
-         modeldata, "shedding_dist", "shedding_dist_mean_prior_mean"
+       shedding_dist_mean_prior_mean <- md_get_assumptions(
+         "shedding_dist", "shedding_dist_mean_prior_mean"
        )
-       shedding_dist_mean_prior_sd <- get_assumptions(
-         modeldata, "shedding_dist", "shedding_dist_mean_prior_sd"
+       shedding_dist_mean_prior_sd <- md_get_assumptions(
+         "shedding_dist", "shedding_dist_mean_prior_sd"
        )
-       shedding_dist_cv_prior_mean <- get_assumptions(
-         modeldata, "shedding_dist", "shedding_dist_cv_prior_mean"
+       shedding_dist_cv_prior_mean <- md_get_assumptions(
+         "shedding_dist", "shedding_dist_cv_prior_mean"
        )
-       shedding_dist_cv_prior_sd <- get_assumptions(
-         modeldata, "shedding_dist", "shedding_dist_cv_prior_sd"
+       shedding_dist_cv_prior_sd <- md_get_assumptions(
+         "shedding_dist", "shedding_dist_cv_prior_sd"
        )
-       shedding_dist_type <- get_assumptions(
-         modeldata, "shedding_dist", "shedding_dist_type"
+       shedding_dist_type <- md_get_assumptions(
+         "shedding_dist", "shedding_dist_type"
        )
-       shedding_reference <- get_assumptions(
-         modeldata, "shedding_dist", "shedding_reference"
+       shedding_reference <- md_get_assumptions(
+         "shedding_dist", "shedding_reference"
        )
 
        # shedding distribution type
@@ -253,13 +252,13 @@ shedding_dist_estimate <-
          ))
        }
        if (shedding_dist_type %in% c("exponential")) {
-         modeldata$shedding_dist_type <- 1
+         md_set("shedding_dist_type", 1)
        }
        if (shedding_dist_type %in% c("gamma")) {
-         modeldata$shedding_dist_type <- 2
+         md_set("shedding_dist_type", 2)
        }
        if (shedding_dist_type %in% c("lognormal", "log-normal")) {
-         modeldata$shedding_dist_type <- 3
+         md_set("shedding_dist_type", 3)
        }
 
        prior_lengths <- c(
@@ -279,33 +278,33 @@ shedding_dist_estimate <-
 
        # compute discretized distribution based on mean of parameter priors
        if (modeldata$shedding_dist_type == 1) {
-         modeldata$S <- length(get_discrete_exponential(
+         md_set("S", length(get_discrete_exponential(
            exponential_mean = default_mean
-         )) - 1
-         modeldata$shedding_dist <- get_discrete_exponential(
+         )) - 1)
+         md_set("shedding_dist", get_discrete_exponential(
            exponential_mean = default_mean,
            maxX = modeldata$S
-           )
+           ))
        } else if (modeldata$shedding_dist_type == 2) {
-         modeldata$S <- length(get_discrete_gamma(
+         md_set("S", length(get_discrete_gamma(
            gamma_mean = default_mean,
            gamma_cv = default_cv
-         )) - 1
-         modeldata$shedding_dist <- get_discrete_gamma(
+         )) - 1)
+         md_set("shedding_dist", get_discrete_gamma(
            gamma_mean = default_mean,
            gamma_cv = default_cv,
            maxX = modeldata$S
-         )
+         ))
        } else if (modeldata$shedding_dist_type == 3) {
-         modeldata$S <- length(get_discrete_lognormal(
+         md_set("S", length(get_discrete_lognormal(
            unit_mean = default_mean,
            unit_cv = default_cv
-         )) - 1
-         modeldata$shedding_dist <- get_discrete_lognormal(
+         )) - 1)
+         md_set("shedding_dist", get_discrete_lognormal(
            unit_mean = default_mean,
            unit_cv = default_cv,
            maxX = modeldata$S
-         )
+         ))
        }
 
        if (!shedding_reference %in% c("infection", "symptom_onset")) {
@@ -314,9 +313,9 @@ shedding_dist_estimate <-
            'Must be either "infection" or "symptom_onset".'
          ))
        }
-       modeldata$.metainfo$shedding_reference <- shedding_reference
+       md_set_metainfo("shedding_reference", shedding_reference)
 
-       modeldata$shedding_dist_n <- length(shedding_dist_mean_prior_mean)
+       md_set("shedding_dist_n", length(shedding_dist_mean_prior_mean))
 
        # prior weights
        if (is.null(prior_weights)) {
@@ -332,37 +331,37 @@ shedding_dist_estimate <-
 
 
        if (modeldata$shedding_dist_n > 1) {
-         modeldata$shedding_dist_weights_prior <- weight_alpha * prior_weights
-         modeldata$.init$shedding_dist_weights <- rep(
+         md_set("shedding_dist_weights_prior", weight_alpha * prior_weights)
+         md_set_init("shedding_dist_weights", rep(
            1/length(prior_weights), length(prior_weights)
-         )
+         ))
        } else {
-         modeldata$shedding_dist_weights_prior <- numeric(0)
-         modeldata$.init$shedding_dist_weights <- 1
+         md_set("shedding_dist_weights_prior", numeric(0))
+         md_set_init("shedding_dist_weights", 1)
        }
 
-       modeldata$shedding_dist_mean_prior <- list(
+       md_set("shedding_dist_mean_prior", list(
          shedding_dist_mean_prior_text = "param = shedding_dist_mean, dist = truncated normal",
          shedding_dist_mean_prior = matrix(
            c(shedding_dist_mean_prior_mean, shedding_dist_mean_prior_sd),
            ncol = 2, byrow = FALSE
          )
-       )
+       ))
 
-       modeldata$.init$shedding_dist_mean <- shedding_dist_mean_prior_mean + 0.1
+       md_set_init("shedding_dist_mean", shedding_dist_mean_prior_mean + 0.1)
 
        if (modeldata$shedding_dist_type > 1) {
-         modeldata$shedding_dist_cv_prior <- list(
+         md_set("shedding_dist_cv_prior", list(
            shedding_dist_cv_prior_text = "param = shedding_dist_cv, dist = truncated normal",
            shedding_dist_cv_prior = matrix(
              c(shedding_dist_cv_prior_mean, shedding_dist_cv_prior_sd),
              ncol = 2, byrow = FALSE
            )
-         )
-         modeldata$.init$shedding_dist_cv <- shedding_dist_cv_prior_mean + 0.1
+         ))
+         md_set_init("shedding_dist_cv", shedding_dist_cv_prior_mean + 0.1)
        } else {
-         modeldata$shedding_dist_cv_prior <- numeric(0)
-         modeldata$.init$shedding_dist_cv <- numeric(0)
+         md_set("shedding_dist_cv_prior", numeric(0))
+         md_set_init("shedding_dist_cv", numeric(0))
        }
 
        return(modeldata)
@@ -401,11 +400,9 @@ load_per_case_assume <-
   function(load_per_case = NULL) {
     model_component("load_per_case_assume", "load_per_case",
       {
-        load_per_case <- get_assumptions(
-          modeldata, "load_per_case", "load_per_case"
-        )
-        modeldata$load_mean <- load_per_case
-        modeldata$.metainfo$load_per_case <- load_per_case
+        load_per_case <- md_get_assumptions("load_per_case", "load_per_case")
+        md_set("load_mean", load_per_case)
+        md_set_metainfo("load_per_case", load_per_case)
         return(modeldata)
       },
       requires_assumptions = "load_per_case"
@@ -478,38 +475,36 @@ load_per_case_calibrate <- function(cases = NULL, min_cases = NULL,
                                     signif_fig = 2) {
   model_component("load_per_case_calibrate", "load_per_case",
    {
-     cases <- get_data(modeldata, "load_per_case", "cases")
-     min_cases <- get_assumptions(modeldata, "load_per_case", "min_cases")
+     cases <- md_get_data("load_per_case", "cases")
+     min_cases <- md_get_assumptions("load_per_case", "min_cases")
      if (!is.null(cases)) {
-         if (is.null(modeldata$.staging$measurements) ||
-             is.null(modeldata$.metainfo$measurements_cols)) {
+         staged_measurements <- md_get(".staging$measurements", default = NULL)
+         measurements_cols <- md_get_metainfo(
+           "measurements_cols", default = NULL
+         )
+         staged_flows <- md_get(".staging$flows", default = NULL)
+         flows_cols <- md_get_metainfo("flows_cols", default = NULL)
+         if (is.null(staged_measurements) || is.null(measurements_cols)) {
            cli::cli_abort(paste(
              "Calibration of `load_per_case` with case data requires",
              "observed concentration measurements."
            ))
          }
-         if (is.null(modeldata$.staging$flows) ||
-             is.null(modeldata$.metainfo$flows_cols)) {
+         if (is.null(staged_flows) || is.null(flows_cols)) {
            cli::cli_abort(paste(
              "Calibration of `load_per_case` with case data requires",
              "observed flows (see flows_observe())."
            ))
          }
          measurements <- setnames(
-           copy(modeldata$.staging$measurements),
-           old = with(
-             modeldata$.metainfo$measurements_cols,
-             c(date_col, concentration_col)
-           ),
+           copy(staged_measurements),
+           old = with(measurements_cols, c(date_col, concentration_col)),
            new = c("date", "concentration")
          )
 
          flows <- setnames(
-           copy(modeldata$.staging$flows),
-           old = with(
-             modeldata$.metainfo$flows_cols,
-             c(date_col, flow_col)
-           ),
+           copy(staged_flows),
+           old = with(flows_cols, c(date_col, flow_col)),
            new = c("date", "flow")
          )
 
@@ -541,15 +536,13 @@ load_per_case_calibrate <- function(cases = NULL, min_cases = NULL,
            case_col = "cases",
            signif_fig = signif_fig
          )
-         modeldata$load_mean <- suggested_load
-         modeldata$.metainfo$load_per_case <- suggested_load
+         md_set("load_mean", suggested_load)
+         md_set_metainfo("load_per_case", suggested_load)
      }
      else if (!is.null(min_cases)) {
-         load_curve_crude <- md_need(modeldata, ".metainfo$load_curve_crude")
-         date_triple_detect <- md_need(
-           modeldata, ".metainfo$date_triple_detect"
-         )
-         max_shift <- md_need(modeldata, ".metainfo$length_I") - modeldata$T
+         load_curve_crude <- md_get_metainfo("load_curve_crude")
+         date_triple_detect <- md_get_metainfo("date_triple_detect")
+         max_shift <- md_get_metainfo("length_I") - md_get("T")
          lcc <- load_curve_crude
          lcc <- lcc[(max_shift + 1):nrow(lcc),]
          if (!is.na(date_triple_detect)) {
@@ -561,11 +554,11 @@ load_per_case_calibrate <- function(cases = NULL, min_cases = NULL,
          min_load <- lcc[, min(load, na.rm = TRUE)]
          load_per_case <- min_load/min_cases
          load_per_case <- signif(load_per_case, signif_fig)
-         modeldata$load_mean <- load_per_case
-         modeldata$.metainfo$load_per_case <- load_per_case
+         md_set("load_mean", load_per_case)
+         md_set_metainfo("load_per_case", load_per_case)
      }
 
-     modeldata$.checks$check_load_per_case_function <- function(md, d, a) {
+     md_set(".checks$check_load_per_case_function", function(md, d, a) {
     if ("load_per_case" %in% names(a) && !is.null(a$load_per_case)) {
       cli::cli_inform(c("i"=paste0(
         "You supplied a `load_per_case` assumption via ",
@@ -575,7 +568,7 @@ load_per_case_calibrate <- function(cases = NULL, min_cases = NULL,
         "specify ", cli_help("load_per_case_assume"), " instead."
       )))
     }
-     }
+     })
 
      return(modeldata)
    },
@@ -595,17 +588,17 @@ load_per_case_calibrate <- function(cases = NULL, min_cases = NULL,
 #' @family load variation models
 load_variation_none <- function() {
   model_component("load_variation_none", "load_variation", {
-  modeldata$load_vari <- 0
-  modeldata$nu_zeta_prior <- numeric(0)
-  modeldata$.init$nu_zeta <- numeric(0)
+  md_set("load_vari", 0)
+  md_set("nu_zeta_prior", numeric(0))
+  md_set_init("nu_zeta", numeric(0))
 
-  modeldata$zeta_normal_approx <- numeric(0)
-  modeldata$n_zeta_normal_approx <- 0
-  modeldata$zeta_exact <- numeric(0)
-  modeldata$n_zeta_exact <- 0
+  md_set("zeta_normal_approx", numeric(0))
+  md_set("n_zeta_normal_approx", 0)
+  md_set("zeta_exact", numeric(0))
+  md_set("n_zeta_exact", 0)
 
-  modeldata$.init$zeta_log_exact <- numeric(0)
-  modeldata$.init$zeta_raw_approx <- numeric(0)
+  md_set_init("zeta_log_exact", numeric(0))
+  md_set_init("zeta_raw_approx", numeric(0))
 
   return(modeldata)
   })
@@ -650,19 +643,19 @@ load_variation_estimate <- function(
     cv_prior_mu = 1,
     cv_prior_sigma = 0) {
   model_component("load_variation_estimate", "load_variation", {
-  modeldata$load_vari <- 1
-  modeldata$nu_zeta_prior <- set_prior(
+  md_set("load_vari", 1)
+  md_set_prior(
     "nu_zeta", "truncated normal",
     mu = cv_prior_mu, sigma = cv_prior_sigma
   )
-  modeldata$.init$nu_zeta <- as.array(init_from_location_scale_prior(
-    modeldata$nu_zeta_prior, enforce_positive = TRUE
-  ))
+  md_set_init("nu_zeta", as.array(init_from_location_scale_prior(
+    md_get_prior("nu_zeta"), enforce_positive = TRUE
+  )))
 
   {
-      icc <- md_need(modeldata, ".metainfo$infection_curve_crude")
-      l_I <- md_need(modeldata, ".metainfo$length_I")
-      l_shedding <- md_need(modeldata, ".metainfo$length_shedding")
+      icc <- md_get_metainfo("infection_curve_crude")
+      l_I <- md_get_metainfo("length_I")
+      l_shedding <- md_get_metainfo("length_shedding")
       if (nrow(icc) != l_I) {
         cli::cli_abort(
           "Calibration error: Incorrect length of crude infection curve."
@@ -671,26 +664,24 @@ load_variation_estimate <- function(
         infs <- icc[(nrow(icc) - l_shedding + 1):nrow(icc), "infections"][[1]]
         upper_cv <- extraDistr::qtnorm(
           p = 0.95,
-          mean = modeldata$nu_zeta_prior$nu_zeta_prior[1],
-          sd = modeldata$nu_zeta_prior$nu_zeta_prior[2] + 0.001,
+          mean = md_get_prior("nu_zeta")[1],
+          sd = md_get_prior("nu_zeta")[2] + 0.001,
           a = 0
           )
         N_threshold <- 30 * upper_cv^2 # threshold at which to use normal approx
-        modeldata$zeta_normal_approx <- which(infs > N_threshold)
-        modeldata$n_zeta_normal_approx <- length(modeldata$zeta_normal_approx)
-        modeldata$zeta_exact <- which(infs <= N_threshold)
-        modeldata$n_zeta_exact <- length(modeldata$zeta_exact)
+        md_set("zeta_normal_approx", which(infs > N_threshold))
+        md_set("n_zeta_normal_approx", length(modeldata$zeta_normal_approx))
+        md_set("zeta_exact", which(infs <= N_threshold))
+        md_set("n_zeta_exact", length(modeldata$zeta_exact))
 
-        modeldata$.init$zeta_log_exact <- rep(
-            log(max(
-              1.1, md_need(modeldata, ".metainfo$initial_cases_crude")
-            )),
+        md_set_init("zeta_log_exact", rep(
+            log(max(1.1, md_get_metainfo("initial_cases_crude"))),
             modeldata$n_zeta_exact
-          )
-        modeldata$.init$zeta_raw_approx <- rep(
+          ))
+        md_set_init("zeta_raw_approx", rep(
           0,
           modeldata$n_zeta_normal_approx
-        )
+        ))
       }
   }
 

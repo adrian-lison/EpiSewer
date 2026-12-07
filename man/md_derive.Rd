@@ -10,7 +10,7 @@ md_derive(provides, requires, fn)
 \item{provides}{Character vector of \code{$}-paths this unit provides.}
 
 \item{requires}{Character vector of \code{$}-paths this unit needs (resolved
-recursively via \code{\link[=md_need]{md_need()}} before the unit runs). Arguments of model
+recursively via \code{\link[=md_get]{md_get()}} before the unit runs). Arguments of model
 components (available via \code{\link[=md_spec]{md_spec()}}) are always available and need not
 be declared.}
 

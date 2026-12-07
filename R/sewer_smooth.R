@@ -3,31 +3,31 @@ configure_R_model <- function(name_approach, model_id,
                               use_ets = FALSE, use_bs = FALSE, use_bs2 = FALSE,
                               use_scp = FALSE, use_gp = FALSE,
                               modeldata) {
-  modeldata$.metainfo$R_estimate_approach <- name_approach
-  modeldata$R_model <- model_id
-  modeldata$R_use_ets <- use_ets
-  modeldata$R_use_bs <- use_bs
-  modeldata$R_use_bs2 <- use_bs2
-  modeldata$R_use_scp <- use_scp
-  modeldata$R_use_gp <- use_gp
+  md_set_metainfo("R_estimate_approach", name_approach)
+  md_set("R_model", model_id)
+  md_set("R_use_ets", use_ets)
+  md_set("R_use_bs", use_bs)
+  md_set("R_use_bs2", use_bs2)
+  md_set("R_use_scp", use_scp)
+  md_set("R_use_gp", use_gp)
   return(modeldata)
 }
 
 #' @keywords internal
 add_sparse_matrix <- function(M, name, modeldata){
-  modeldata[[paste0(name, "_ncol")]] <- ncol(M)
+  md_set(paste0(name,"_ncol"), ncol(M))
   M_sparse <- extract_sparse_parts(M)
-  modeldata[[paste0(name, "_n_w")]] <- length(M_sparse$w)
-  modeldata[[paste0(name, "_w")]] <- M_sparse$w
-  modeldata[[paste0(name, "_v")]] <- M_sparse$v
-  modeldata[[paste0(name, "_u")]] <- M_sparse$u
+  md_set(paste0(name,"_n_w"), length(M_sparse$w))
+  md_set(paste0(name,"_w"), M_sparse$w)
+  md_set(paste0(name,"_v"), M_sparse$v)
+  md_set(paste0(name,"_u"), M_sparse$u)
   return(modeldata)
 }
 
 #' @keywords internal
 use_basis_splines <- function(spline_length, knots, degree, modeldata) {
-  modeldata$bs_length <- spline_length
-  modeldata$bs_dist <- median(diff(c(knots$interior, knots$boundary[2])))
+  md_set("bs_length", spline_length)
+  md_set("bs_dist", median(diff(c(knots$interior, knots$boundary[2]))))
   B <- splines::bs(
       1:spline_length,
       knots = knots$interior,
@@ -35,9 +35,9 @@ use_basis_splines <- function(spline_length, knots, degree, modeldata) {
       intercept = FALSE,
       Boundary.knots = knots$boundary
     )
-  modeldata$.metainfo$bs_matrix <- B
+  md_set_metainfo("bs_matrix", B)
   modeldata <- add_sparse_matrix(B, "bs", modeldata)
-  modeldata$.init$bs_coeff_noise_raw <- rep(0, modeldata$bs_ncol - 1)
+  md_set_init("bs_coeff_noise_raw", rep(0, modeldata$bs_ncol - 1))
   return(modeldata)
 }
 
@@ -48,15 +48,15 @@ add_dummies_basis_splines <- function(modeldata) {
   modeldata <- add_dummy_inits(modeldata, c(
     "bs_coeff_noise_raw"
   ))
-  modeldata$bs_length <- 0
-  modeldata$bs_dist <- 0
+  md_set("bs_length", 0)
+  md_set("bs_dist", 0)
   return(modeldata)
 }
 
 #' @keywords internal
 use_basis_splines2 <- function(spline_length, knots, degree, modeldata) {
-  modeldata$bs2_length <- spline_length
-  modeldata$bs2_dist <- median(diff(c(knots$interior, knots$boundary[2])))
+  md_set("bs2_length", spline_length)
+  md_set("bs2_dist", median(diff(c(knots$interior, knots$boundary[2]))))
   B <- splines::bs(
     1:spline_length,
     knots = knots$interior,
@@ -64,10 +64,10 @@ use_basis_splines2 <- function(spline_length, knots, degree, modeldata) {
     intercept = FALSE,
     Boundary.knots = knots$boundary
   )
-  modeldata$.metainfo$bs2_matrix <- B
+  md_set_metainfo("bs2_matrix", B)
   modeldata <- add_sparse_matrix(B, "bs2", modeldata)
 
-  modeldata$.init$bs2_coeff_noise_raw <- rep(0, modeldata$bs2_ncol - 1)
+  md_set_init("bs2_coeff_noise_raw", rep(0, modeldata$bs2_ncol - 1))
   return(modeldata)
 }
 
@@ -78,8 +78,8 @@ add_dummies_basis_splines2 <- function(modeldata) {
   modeldata <- add_dummy_inits(modeldata, c(
     "bs2_coeff_noise_raw"
   ))
-  modeldata$bs2_length <- 0
-  modeldata$bs2_dist <- 0
+  md_set("bs2_length", 0)
+  md_set("bs2_dist", 0)
   return(modeldata)
 }
 
@@ -143,33 +143,33 @@ use_soft_changepoints <- function(scp_length, last_knot, distance, min_distance,
                                  sharpness_boltzmann, strictness_alpha,
                                  modeldata) {
   knots <- rev(seq(last_knot - distance, 1, by = -distance))
-  modeldata$.metainfo$scp_knots <- knots
-  modeldata$scp_break_dist <- distance
-  modeldata$scp_min_dist <- min_distance
-  modeldata$scp_skip_tolerance <- min_distance_tolerance
-  modeldata$scp_skip_tolerance_k <- strictness_tol_k
-  modeldata$scp_boltzmann_sharpness <- sharpness_boltzmann
+  md_set_metainfo("scp_knots", knots)
+  md_set("scp_break_dist", distance)
+  md_set("scp_min_dist", min_distance)
+  md_set("scp_skip_tolerance", min_distance_tolerance)
+  md_set("scp_skip_tolerance_k", strictness_tol_k)
+  md_set("scp_boltzmann_sharpness", sharpness_boltzmann)
 
-  modeldata$scp_alpha_base <- changepoint_dirichlet_prior(
+  md_set("scp_alpha_base", changepoint_dirichlet_prior(
     alpha = strictness_alpha * distance,
     n = distance
-    )
-  modeldata$scp_alpha_adjusted <- changepoint_dirichlet_prior(
+    ))
+  md_set("scp_alpha_adjusted", changepoint_dirichlet_prior(
     alpha = strictness_alpha * distance,
     n = distance,
     min_break_dist = min_distance,
     prior_previous = modeldata$scp_alpha_base
-  )
+  ))
 
-  modeldata$scp_n_knots <- length(knots)
-  modeldata$scp_length_intercept <- knots[1] - 1
-  modeldata$scp_length <- scp_length
+  md_set("scp_n_knots", length(knots))
+  md_set("scp_length_intercept", knots[1] - 1)
+  md_set("scp_length", scp_length)
 
-  modeldata$.init$scp_noise <- rep(0, length(knots))
-  modeldata$.init$scp_break_delays_raw <- lapply(1:length(knots),function(x) {
+  md_set_init("scp_noise", rep(0, length(knots)))
+  md_set_init("scp_break_delays_raw", lapply(1:length(knots),function(x) {
     rep(1e-4, distance-1)
-    })
-  modeldata$.init$scp_sd <- rep(1e-4, length(knots))
+    }))
+  md_set_init("scp_sd", rep(1e-4, length(knots)))
   return(modeldata)
 }
 
@@ -180,12 +180,12 @@ add_dummies_soft_changepoints <- function(modeldata) {
     "scp_skip_tolerance", "scp_skip_tolerance_k",
     "scp_boltzmann_sharpness", "scp_alpha_base", "scp_alpha_adjusted"
   ))
-  modeldata$scp_length <- 0
+  md_set("scp_length", 0)
   modeldata <- add_dummy_inits(modeldata, c(
     "scp_noise", "scp_sd"
   ))
-  modeldata$.init$scp_break_delays <- matrix(1)
-  modeldata$.init$scp_break_delays_raw <- matrix(1)
+  md_set_init("scp_break_delays", matrix(1))
+  md_set_init("scp_break_delays_raw", matrix(1))
   return(modeldata)
 }
 
@@ -197,7 +197,7 @@ add_dummies_exponential_smoothing <- function(modeldata) {
   modeldata <- add_dummy_inits(modeldata, c(
     "ets_trend_start", "ets_noise", "ets_alpha", "ets_beta", "ets_phi"
   ))
-  modeldata$ets_length <- 0
+  md_set("ets_length", 0)
   return(modeldata)
 }
 

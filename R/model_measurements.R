@@ -109,9 +109,9 @@ measurements_observe_ <- function(
 
     model_component(helper_name, "concentrations",
       {
-        measurements <- get_data(modeldata, "concentrations", "measurements")
-        modeldata$.staging$measurements <- measurements
-        modeldata$.metainfo$observation_type <- observation_type
+        measurements <- md_get_data("concentrations", "measurements")
+        md_set(".staging$measurements", measurements)
+        md_set_metainfo("observation_type", observation_type)
 
         if (observation_type == "concentrations") {
           required_data_cols <- list(
@@ -149,22 +149,22 @@ measurements_observe_ <- function(
         measurements <- setnames(measurements, old = required_data_cols, new = data_col_names)
 
         if (observation_type == "concentrations") {
-          modeldata$.metainfo$measurements_cols <- list(
+          md_set_metainfo("measurements_cols", list(
             date_col = date_col,
             concentration_col = concentration_col,
             replicate_col = replicate_col,
             n_averaged_col = n_averaged_col,
             total_partitions_col = total_partitions_col
-          )
+          ))
         } else if (observation_type == "partitions") {
-          modeldata$.metainfo$measurements_cols <- list(
+          md_set_metainfo("measurements_cols", list(
             date_col = date_col,
             positive_partitions_col = positive_partitions_col,
             concentration_col = concentration_col,
             replicate_col = replicate_col,
             n_averaged_col = n_averaged_col,
             total_partitions_col = total_partitions_col
-          )
+          ))
         }
 
         # housekeeping
@@ -194,43 +194,43 @@ measurements_observe_ <- function(
           }
         }
 
-        modeldata$T <- as.integer(
+        md_set("T", as.integer(
           measurements[, max(date) - min(date) + composite_window]
-          )
+          ))
 
-        modeldata$.metainfo$T_start_date <- measurements[
+        md_set_metainfo("T_start_date", measurements[
           , min(date) - composite_window + 1
-          ]
-        modeldata$.metainfo$T_end_date <- measurements[, max(date)]
+          ])
+        md_set_metainfo("T_end_date", measurements[, max(date)])
 
-        modeldata$w <- composite_window
-        modeldata$.metainfo$composite_window <- composite_window
+        md_set("w", composite_window)
+        md_set_metainfo("composite_window", composite_window)
 
-        modeldata$n_measured <- nrow(measurements)
-        modeldata$n_nonzero <- sum(measurements[["concentration"]]>0, na.rm = T)
-        modeldata$n_samples <- length(unique(measurements[["date"]]))
+        md_set("n_measured", nrow(measurements))
+        md_set("n_nonzero", sum(measurements[["concentration"]]>0, na.rm = T))
+        md_set("n_samples", length(unique(measurements[["date"]])))
         measured_dates <- as.integer(
           measurements[["date"]] - modeldata$.metainfo$T_start_date + 1
         )
-        modeldata$sample_to_date <- sort(unique(measured_dates))
-        modeldata$measure_to_sample <- sapply(measured_dates, function(x) {
+        md_set("sample_to_date", sort(unique(measured_dates)))
+        md_set("measure_to_sample", sapply(measured_dates, function(x) {
           which(x == modeldata$sample_to_date)[[1]]
-        })
-        modeldata$.metainfo$measured_dates <- measurements[["date"]]
+        }))
+        md_set_metainfo("measured_dates", measurements[["date"]])
 
-        modeldata$measured_concentrations <- measurements[["concentration"]]
+        md_set("measured_concentrations", measurements[["concentration"]])
         if (observation_type == "concentrations") {
-          modeldata$positive_partitions <- numeric(0)
+          md_set("positive_partitions", numeric(0))
         } else if (observation_type == "partitions") {
-          modeldata$positive_partitions <- measurements[["positive_partitions"]]
+          md_set("positive_partitions", measurements[["positive_partitions"]])
         }
 
         if (!is.null(replicate_col)) {
-          modeldata$replicate_ids <- as.integer(measurements[["replicate_id"]])
+          md_set("replicate_ids", as.integer(measurements[["replicate_id"]]))
         }
 
         if (!is.null(n_averaged_col)) {
-          modeldata$n_averaged <- as.numeric(measurements[["n_averaged"]])
+          md_set("n_averaged", as.numeric(measurements[["n_averaged"]]))
           if (any(is.na(modeldata$n_averaged))) {
             cli::cli_abort(paste0(
                 "The column `", n_averaged_col, "` contains missing ",
@@ -238,9 +238,9 @@ measurements_observe_ <- function(
               ))
           }
         } else if (length(n_averaged) == 1) {
-          modeldata$n_averaged <- rep(n_averaged, modeldata$n_measured)
+          md_set("n_averaged", rep(n_averaged, modeldata$n_measured))
         } else if (length(n_averaged) == modeldata$n_measured) {
-          modeldata$n_averaged <- n_averaged
+          md_set("n_averaged", n_averaged)
         } else {
           cli::cli_abort(paste(
               "The length of `n_averaged` must be either 1 or equal to the",
@@ -252,9 +252,9 @@ measurements_observe_ <- function(
         # they are emitted as dPCR_total_partitions is decided by the noise
         # component (which owns the total_partitions_observe decision)
         if (!is.null(total_partitions_col)) {
-          modeldata$.staging$total_partitions <- as.integer(
+          md_set(".staging$total_partitions", as.integer(
             measurements[["total_partitions"]]
-          )
+          ))
         }
 
         return(modeldata)
@@ -345,12 +345,12 @@ dPCR_partition_priors <- function(args) {
     a = args$max_partitions_prior_lower,
     b = args$max_partitions_prior_upper
   )
-  partition_loss_mu_prior <- set_prior_normal(
+  partition_loss_mu_prior <- set_prior(
     "partition_loss_mu", "normal",
     q5 = qlogis(args$partition_loss_mean_prior_lower),
     q95 = qlogis(args$partition_loss_mean_prior_upper)
   )
-  partition_loss_sigma_prior <- set_prior_trunc_normal(
+  partition_loss_sigma_prior <- set_prior(
     "partition_loss_sigma", "truncated normal",
     q5 = args$partition_loss_variation_prior_lower,
     q95 = args$partition_loss_variation_prior_upper
@@ -561,46 +561,44 @@ noise_estimate_ <-
 
     # reconciled decision (derivation over the spec tree): TRUE if positive
     # partitions are observed, otherwise the noise component's argument
-    modeldata$total_partitions_observe <- md_need(
-      modeldata, "total_partitions_observe"
-    )
+    md_set("total_partitions_observe", md_get("total_partitions_observe"))
 
-    modeldata$pr_noise <- replicates
+    md_set("pr_noise", replicates)
 
-    modeldata$nu_upsilon_a_prior <- set_prior(
+    md_set_prior(
       "nu_upsilon_a", "truncated normal",
       mu = cv_prior_mu, sigma = cv_prior_sigma
     )
-    modeldata$.init$nu_upsilon_a <- 0.1 # 10% coefficient of variation
+    md_set_init("nu_upsilon_a", 0.1) # 10% coefficient of variation
 
     if (cv_type == "constant") {
-      modeldata$cv_type <- 0
-      modeldata$obs_dist = match_obs_dist(distribution)
-      modeldata$max_partitions_prior <- numeric(0)
-      modeldata$partition_loss_mu_prior <- numeric(0)
-      modeldata$partition_loss_sigma_prior <- numeric(0)
-      modeldata$partition_loss_max <- numeric(0)
-      modeldata$.init$max_partitions <- numeric(0)
-      modeldata$.init$partition_loss_mu <- numeric(0)
-      modeldata$.init$partition_loss_sigma <- numeric(0)
-      modeldata$.init$partition_loss_raw <- numeric(0)
-      modeldata$nu_upsilon_c_prior <- numeric(0)
-      modeldata$.init$nu_upsilon_c <- numeric(0)
-      modeldata$cv_pre_type <- numeric(0)
-      modeldata$cv_pre_approx_taylor <- numeric(0)
-      modeldata$.init$concentration_with_noise_raw <- numeric(0)
+      md_set("cv_type", 0)
+      md_set("obs_dist", match_obs_dist(distribution))
+      md_set("max_partitions_prior", numeric(0))
+      md_set("partition_loss_mu_prior", numeric(0))
+      md_set("partition_loss_sigma_prior", numeric(0))
+      md_set("partition_loss_max", numeric(0))
+      md_set_init("max_partitions", numeric(0))
+      md_set_init("partition_loss_mu", numeric(0))
+      md_set_init("partition_loss_sigma", numeric(0))
+      md_set_init("partition_loss_raw", numeric(0))
+      md_set("nu_upsilon_c_prior", numeric(0))
+      md_set_init("nu_upsilon_c", numeric(0))
+      md_set("cv_pre_type", numeric(0))
+      md_set("cv_pre_approx_taylor", numeric(0))
+      md_set_init("concentration_with_noise_raw", numeric(0))
     } else if (cv_type == "dPCR") {
-      modeldata$cv_type <- 1
+      md_set("cv_type", 1)
       if (modeldata$total_partitions_observe) {
-        modeldata$max_partitions_prior <- numeric(0)
-        modeldata$partition_loss_mu_prior <- numeric(0)
-        modeldata$partition_loss_max <- numeric(0)
-        modeldata$partition_loss_sigma_prior <- numeric(0)
-        modeldata$.init$max_partitions <- numeric(0)
-        modeldata$.init$partition_loss_mu <- numeric(0)
-        modeldata$.init$partition_loss_sigma <- numeric(0)
-        modeldata$.init$partition_loss_raw <- numeric(0)
-        modeldata$.checks$check_total_partitions_col <- function(md, ...) {
+        md_set("max_partitions_prior", numeric(0))
+        md_set("partition_loss_mu_prior", numeric(0))
+        md_set("partition_loss_max", numeric(0))
+        md_set("partition_loss_sigma_prior", numeric(0))
+        md_set_init("max_partitions", numeric(0))
+        md_set_init("partition_loss_mu", numeric(0))
+        md_set_init("partition_loss_sigma", numeric(0))
+        md_set_init("partition_loss_raw", numeric(0))
+        md_set(".checks$check_total_partitions_col", function(md, ...) {
           if (length(md$dPCR_total_partitions)==0) {
             cli::cli_abort(paste0(
               "You specified `total_partitions_observe = TRUE`, which requires ",
@@ -610,85 +608,85 @@ noise_estimate_ <-
               cli_help("concentrations_observe"), "."
             ))
           }
-        }
+        })
       } else {
         # maximum number of partitions
-        modeldata$max_partitions_prior <- set_prior(
+        md_set_prior(
           "max_partitions", "uniform",
           a = max_partitions_prior_lower,
           b = max_partitions_prior_upper
         )
         if (max_partitions_prior_upper > max_partitions_prior_lower) {
-          modeldata$.init$max_partitions <- 1/2 * (
+          md_set_init("max_partitions", 1/2 * (
             max_partitions_prior_lower + max_partitions_prior_upper
-          )
+          ))
         } else {
-          modeldata$.init$max_partitions <- numeric(0)
+          md_set_init("max_partitions", numeric(0))
         }
 
         # mean partition loss
-        modeldata$partition_loss_mu_prior <- set_prior_normal(
+        md_set_prior(
           "partition_loss_mu", "normal",
           q5 = qlogis(partition_loss_mean_prior_lower),
           q95 = qlogis(partition_loss_mean_prior_upper)
         )
-        modeldata$.init$partition_loss_mu <- init_from_location_scale_prior(
-          modeldata$partition_loss_mu_prior
-        )
+        md_set_init("partition_loss_mu", init_from_location_scale_prior(
+          md_get_prior("partition_loss_mu")
+        ))
 
         # variation in partition loss
-        modeldata$partition_loss_sigma_prior <- set_prior_trunc_normal(
+        md_set_prior(
           "partition_loss_sigma", "truncated normal",
           q5 = partition_loss_variation_prior_lower,
           q95 = partition_loss_variation_prior_upper
         )
-        modeldata$.init$partition_loss_sigma <- init_from_location_scale_prior(
-          modeldata$partition_loss_sigma_prior, enforce_positive = TRUE
-        )
+        md_set_init("partition_loss_sigma", init_from_location_scale_prior(
+          md_get_prior("partition_loss_sigma"), enforce_positive = TRUE
+        ))
 
         # maximum partition loss (threshold)
-        modeldata$partition_loss_max <- min(partition_loss_max, 1-1e-6)
+        md_set("partition_loss_max", min(partition_loss_max, 1-1e-6))
 
         # non-centered noise for partition loss
-        modeldata$.init$partition_loss_raw <- rep(
-          0.5, sum(modeldata$n_averaged)
-        )
+        md_set_init("partition_loss_raw", rep(
+          0.5, sum(md_get("n_averaged"))
+        ))
       }
 
       # conversion factor for dPCR
-      modeldata$nu_upsilon_c_prior <- set_prior(
+      md_set_prior(
         "nu_upsilon_c", "uniform",
         a = volume_scaled_prior_lower,
         b = volume_scaled_prior_upper
       )
       if (volume_scaled_prior_upper > volume_scaled_prior_lower) {
-        modeldata$.init$nu_upsilon_c <- 1/2 * (
+        md_set_init("nu_upsilon_c", 1/2 * (
           volume_scaled_prior_lower+volume_scaled_prior_upper
-        )
+        ))
       } else {
-        modeldata$.init$nu_upsilon_c <- numeric(0)
+        md_set_init("nu_upsilon_c", numeric(0))
       }
 
       # pre-PCR noise
       if (prePCR_noise_type == "gamma") {
-        modeldata$cv_pre_type <- 0
+        md_set("cv_pre_type", 0)
       } else if (prePCR_noise_type %in% c("log-normal", "lognormal")) {
-        modeldata$cv_pre_type <- 1
+        md_set("cv_pre_type", 1)
       } else {
         cli::cli_abort(paste0(
             "`prePCR_noise_type = ", prePCR_noise_type, "` not supported.",
             "Available options: 'gamma', `log-normal`."
           ))
       }
-      modeldata$cv_pre_approx_taylor <- use_taylor_approx
+      md_set("cv_pre_approx_taylor", use_taylor_approx)
 
       # observation distribution
       if (observation_type == "partitions") {
         # binomial model of positive partitions
-        modeldata$obs_dist = match_obs_dist("binomial")
-        modeldata$.init$concentration_with_noise_raw <- rep(
-          1, modeldata$n_measured
-        )
+        md_set("obs_dist", match_obs_dist("binomial"))
+        md_set_init("concentration_with_noise_raw", rep(
+          1, md_get("n_measured")
+        ))
       } else if (observation_type == "concentrations") {
         max_partitions_is_fixed <- (
           max_partitions_prior_upper == max_partitions_prior_lower
@@ -710,32 +708,32 @@ noise_estimate_ <-
         )
         if (partitions_fixed && nu_upsilon_c_is_fixed) {
           # binomial model of implied positive partitions
-          modeldata$obs_dist = match_obs_dist("binomial (implied)")
-          modeldata$.init$concentration_with_noise_raw <- rep(
-            1, modeldata$n_measured
-          )
+          md_set("obs_dist", match_obs_dist("binomial (implied)"))
+          md_set_init("concentration_with_noise_raw", rep(
+            1, md_get("n_measured")
+          ))
         } else {
           # continuous model of concentrations
-          modeldata$obs_dist = match_obs_dist("gamma") # approximation
-          modeldata$.init$concentration_with_noise_raw <- numeric(0)
+          md_set("obs_dist", match_obs_dist("gamma")) # approximation
+          md_set_init("concentration_with_noise_raw", numeric(0))
         }
       }
     } else if (cv_type == "constant_var") {
-      modeldata$cv_type <- 2
-      modeldata$obs_dist = match_obs_dist(distribution)
-      modeldata$max_partitions_prior <- numeric(0)
-      modeldata$partition_loss_mu_prior <- numeric(0)
-      modeldata$partition_loss_sigma_prior <- numeric(0)
-      modeldata$partition_loss_max <- numeric(0)
-      modeldata$.init$max_partitions <- numeric(0)
-      modeldata$.init$partition_loss_mu <- numeric(0)
-      modeldata$.init$partition_loss_sigma <- numeric(0)
-      modeldata$.init$partition_loss_raw <- numeric(0)
-      modeldata$nu_upsilon_c_prior <- numeric(0)
-      modeldata$.init$nu_upsilon_c <- numeric(0)
-      modeldata$cv_pre_type <- numeric(0)
-      modeldata$cv_pre_approx_taylor <- numeric(0)
-      modeldata$.init$concentration_with_noise_raw <- numeric(0)
+      md_set("cv_type", 2)
+      md_set("obs_dist", match_obs_dist(distribution))
+      md_set("max_partitions_prior", numeric(0))
+      md_set("partition_loss_mu_prior", numeric(0))
+      md_set("partition_loss_sigma_prior", numeric(0))
+      md_set("partition_loss_max", numeric(0))
+      md_set_init("max_partitions", numeric(0))
+      md_set_init("partition_loss_mu", numeric(0))
+      md_set_init("partition_loss_sigma", numeric(0))
+      md_set_init("partition_loss_raw", numeric(0))
+      md_set("nu_upsilon_c_prior", numeric(0))
+      md_set_init("nu_upsilon_c", numeric(0))
+      md_set("cv_pre_type", numeric(0))
+      md_set("cv_pre_approx_taylor", numeric(0))
+      md_set_init("concentration_with_noise_raw", numeric(0))
     } else {
       cli::cli_abort(
         paste0(
@@ -746,15 +744,15 @@ noise_estimate_ <-
     }
 
     if (modeldata$pr_noise) {
-      modeldata$nu_psi_prior <- set_prior(
+      md_set_prior(
         "nu_psi", "truncated normal",
         mu = pre_replicate_cv_prior_mu, sigma = pre_replicate_cv_prior_sigma
       )
-      modeldata$.init$nu_psi <- as.array(0.1)
+      md_set_init("nu_psi", as.array(0.1))
 
-      modeldata$.init$psi <- rep(1e-4, modeldata$n_samples)
+      md_set_init("psi", rep(1e-4, md_get("n_samples")))
 
-      modeldata$.checks$check_replicate_ids <- function(md, ...) {
+      md_set(".checks$check_replicate_ids", function(md, ...) {
         if (!"replicate_ids" %in% names(md)) {
           cli::cli_abort(paste(
             "Variation before the replication stage can only be estimated with",
@@ -762,18 +760,21 @@ noise_estimate_ <-
             "with replicate IDs in your data."
           ))
         }
-      }
+      })
     } else {
-      modeldata$nu_psi_prior <- numeric(0)
-      modeldata$.init$nu_psi <- numeric(0)
-      modeldata$.init$psi <- numeric(0)
+      md_set("nu_psi_prior", numeric(0))
+      md_set_init("nu_psi", numeric(0))
+      md_set_init("psi", numeric(0))
     }
 
     # total valid partitions in PCR run (column values stashed by the
     # concentrations component; whether they are used is decided here)
+    staged_total_partitions <- md_get(
+      ".staging$total_partitions", default = NULL
+    )
     if (modeldata$total_partitions_observe) {
-      if (!is.null(modeldata$.staging$total_partitions)) {
-        modeldata$dPCR_total_partitions <- modeldata$.staging$total_partitions
+      if (!is.null(staged_total_partitions)) {
+        md_set("dPCR_total_partitions", staged_total_partitions)
       } else {
         cli::cli_abort(paste0(
           "You specified `total_partitions_observe = TRUE`, but this ",
@@ -785,14 +786,14 @@ noise_estimate_ <-
         ))
       }
     } else {
-      if (!is.null(modeldata$.staging$total_partitions)) {
+      if (!is.null(staged_total_partitions)) {
         cli::cli_inform(c("i" = paste0(
           "Note: Your data contains a column with the number of total ",
           "partitions in the dPCR."), "!" = paste0("However, you specified ",
            "total_partitions_observe = FALSE, so this column is currently ignored."
           )))
       }
-      modeldata$dPCR_total_partitions <- numeric(0)
+      md_set("dPCR_total_partitions", numeric(0))
     }
 
     return(modeldata)
@@ -1166,7 +1167,8 @@ noise_estimate_constant_var <-
 #' @family LOD models
 LOD_none <- function() {
   model_component("LOD_none", "LOD", {
-    if (!is.null(modeldata$obs_dist) && modeldata$obs_dist == 4) {
+    obs_dist <- md_get("obs_dist", default = NULL)
+    if (!is.null(obs_dist) && obs_dist == 4) {
       cli::cli_abort(paste0(
         "You specified positive partitions from a dPCR assay as measurements, ",
         "which means that non-detects (zero positive partitions) must be ",
@@ -1174,9 +1176,9 @@ LOD_none <- function() {
       ))
     }
 
-    modeldata$LOD_model <- 0
-    modeldata$LOD_scale <- numeric(0)
-    modeldata$LOD_drop_prob <- 0
+    md_set("LOD_model", 0)
+    md_set("LOD_scale", numeric(0))
+    md_set("LOD_drop_prob", 0)
 
     return(modeldata)
   })
@@ -1243,12 +1245,10 @@ LOD_assume <- function(limit = NULL, prob = 0.95, LOD_type = "exponential",
   limit_of_detection <- limit
   model_component("LOD_assume", "LOD",
     {
-      limit_of_detection <- get_assumptions(
-        modeldata, "LOD", "limit_of_detection"
-      )
-      modeldata$LOD_model <- 1
-      modeldata$LOD_scale <- -log(1 - prob) / limit_of_detection
-      modeldata$LOD_drop_prob <- drop_prob
+      limit_of_detection <- md_get_assumptions("LOD", "limit_of_detection")
+      md_set("LOD_model", 1)
+      md_set("LOD_scale", -log(1 - prob) / limit_of_detection)
+      md_set("LOD_drop_prob", drop_prob)
       return(modeldata)
     },
     requires_assumptions = "limit_of_detection"
@@ -1286,7 +1286,9 @@ LOD_assume <- function(limit = NULL, prob = 0.95, LOD_type = "exponential",
 LOD_estimate_dPCR <- function(drop_prob = 1e-10) {
   model_component("LOD_estimate_dPCR", "LOD",
     {
-      if (is.null(modeldata$cv_type) || !(modeldata$cv_type == 1)) {
+      cv_type <- md_get("cv_type", default = NULL)
+      obs_dist <- md_get("obs_dist", default = NULL)
+      if (is.null(cv_type) || !(cv_type == 1)) {
         cli::cli_abort(paste0(
           "To use LOD = ",
           cli_help("LOD_estimate_dPCR"), ", you must specify noise = ",
@@ -1296,17 +1298,17 @@ LOD_estimate_dPCR <- function(drop_prob = 1e-10) {
         ))
       }
 
-      if (!is.null(modeldata$obs_dist) && modeldata$obs_dist == 4) {
+      if (!is.null(obs_dist) && obs_dist == 4) {
         # when using a binomial model of positive partitions,
         # non-detects are automatically accounted for and don't have to be modeled
-        modeldata$LOD_model <- 0
-        modeldata$LOD_scale <- numeric(0)
-        modeldata$LOD_drop_prob <- 0
+        md_set("LOD_model", 0)
+        md_set("LOD_scale", numeric(0))
+        md_set("LOD_drop_prob", 0)
         return(modeldata)
       } else {
-        modeldata$LOD_model <- 2
-        modeldata$LOD_scale <- numeric(0)
-        modeldata$LOD_drop_prob <- drop_prob
+        md_set("LOD_model", 2)
+        md_set("LOD_scale", numeric(0))
+        md_set("LOD_drop_prob", drop_prob)
         return(modeldata)
       }
     }

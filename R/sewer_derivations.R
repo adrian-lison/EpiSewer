@@ -2,7 +2,7 @@
 #
 # Cross-cutting variables that depend on the outputs of several model
 # components are not computed inside component bodies but registered here as
-# small pure derivation units. They are resolved on demand via md_need()
+# small pure derivation units. They are resolved on demand via md_get()
 # (with memoization into the modeldata and cycle detection) and by the settle
 # pass at the end of modeldata_compile(). This replaces the v1
 # modeldata_update_metainfo() fixpoint machinery.
@@ -11,7 +11,7 @@
 #'
 #' @param provides Character vector of `$`-paths this unit provides.
 #' @param requires Character vector of `$`-paths this unit needs (resolved
-#'   recursively via [md_need()] before the unit runs). Arguments of model
+#'   recursively via [md_get()] before the unit runs). Arguments of model
 #'   components (available via [md_spec()]) are always available and need not
 #'   be declared.
 #' @param fn `function(md)` returning a named list keyed by the `provides`
@@ -25,7 +25,7 @@ md_derive <- function(provides, requires, fn) {
 #' The registry of all derivation units
 #'
 #' @description Returns the list of derivation units. Each derived variable
-#'   is provided by exactly one unit; [md_need()] resolves them on demand.
+#'   is provided by exactly one unit; [md_get()] resolves them on demand.
 #' @keywords internal
 modeldata_derivations <- function() {
   list(
@@ -100,18 +100,18 @@ modeldata_derivations <- function() {
             total_partitions_expected <- total_partitions_median
           } else {
             max_partitions_expected <- 1 / 2 * (
-              md$max_partitions_prior$max_partitions_prior[1] +
-                md$max_partitions_prior$max_partitions_prior[2]
+              md_get_prior("max_partitions", modeldata = md)[1] +
+                md_get_prior("max_partitions", modeldata = md)[2]
             )
             total_partitions_expected <- max_partitions_expected *
               (1 - plogis(
-                md$partition_loss_mu_prior$partition_loss_mu_prior[1]
+                md_get_prior("partition_loss_mu", modeldata = md)[1]
               ))
           }
 
           conversion_expected <- 1 / 2 * (
-            md$nu_upsilon_c_prior$nu_upsilon_c_prior[1] +
-              md$nu_upsilon_c_prior$nu_upsilon_c_prior[2]
+            md_get_prior("nu_upsilon_c", modeldata = md)[1] +
+              md_get_prior("nu_upsilon_c", modeldata = md)[2]
           )
 
           scale <- (

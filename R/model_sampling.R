@@ -45,10 +45,10 @@ model_sampling <- function(
 #' @family sample effect models
 sample_effects_none <- function() {
   model_component("sample_effects_none", "sample_effects", {
-    modeldata$K <- 0
-    modeldata$X <- numeric(0)
-    modeldata$eta_prior <- numeric(0)
-    modeldata$.init$eta <- numeric(0)
+    md_set("K", 0)
+    md_set("X", numeric(0))
+    md_set("eta_prior", numeric(0))
+    md_set_init("eta", numeric(0))
 
     return(modeldata)
   })
@@ -82,8 +82,8 @@ sample_effects_estimate_weekday <- function(
   model_component("sample_effects_estimate_weekday", "sample_effects", {
     weekdays <- lubridate::wday(
       seq.Date(
-        modeldata$.metainfo$T_start_date,
-        modeldata$.metainfo$T_end_date + modeldata$.metainfo$forecast_horizon,
+        md_get_metainfo("T_start_date"),
+        md_get_metainfo("T_end_date") + md_get_metainfo("forecast_horizon"),
         by = "1 day"
       ),
       label = TRUE
@@ -148,12 +148,12 @@ sample_effects_matrix_ <- function(design_matrix,
                                    effect_prior_mu,
                                    effect_prior_sigma,
                                    modeldata) {
-  if (!(modeldata$T + modeldata$.metainfo$forecast_horizon ==
-        nrow(design_matrix))) {
+  length_modeled <- md_get("T") + md_get_metainfo("forecast_horizon")
+  if (!(length_modeled == nrow(design_matrix))) {
     cli::cli_abort(
       paste(
         "Mismatch: Modeled time period has",
-        modeldata$T + modeldata$.metainfo$forecast_horizon,
+        length_modeled,
         "days (from earliest to latest date, including forecasts and",
         "accounting for the composite window length),",
         "but design matrix for sample date effects has",
@@ -163,15 +163,15 @@ sample_effects_matrix_ <- function(design_matrix,
     )
   }
 
-  modeldata$K <- ncol(design_matrix)
-  modeldata$X <- design_matrix
+  md_set("K", ncol(design_matrix))
+  md_set("X", design_matrix)
 
-  modeldata$eta_prior <- set_prior(
+  md_set_prior(
     "eta", "normal",
     mu = effect_prior_mu, sigma = effect_prior_sigma
   )
 
-  modeldata$.init$eta <- rep(0, modeldata$K)
+  md_set_init("eta", rep(0, modeldata$K))
 
   return(modeldata)
 }
@@ -185,9 +185,9 @@ sample_effects_matrix_ <- function(design_matrix,
 #' @family outlier models
 outliers_none <- function() {
   model_component("outliers_none", "outliers", {
-    modeldata$outliers <- FALSE
-    modeldata$epsilon_prior <- numeric(0)
-    modeldata$.init$epsilon <- numeric(0)
+    md_set("outliers", FALSE)
+    md_set("epsilon_prior", numeric(0))
+    md_set_init("epsilon", numeric(0))
 
     return(modeldata)
   })
@@ -230,12 +230,12 @@ outliers_none <- function() {
 outliers_estimate <- function(gev_prior_mu = 0, gev_prior_sigma = 2e-8,
                               gev_prior_xi = 4) {
   model_component("outliers_estimate", "outliers", {
-    modeldata$outliers <- TRUE
-    modeldata$epsilon_prior <- set_prior(
+    md_set("outliers", TRUE)
+    md_set_prior(
       "epsilon", dist = "gev", mu = gev_prior_mu,
       sigma = gev_prior_sigma, xi = gev_prior_xi
       )
-    modeldata$.init$epsilon <- rep(1e-4, modeldata$T)
+    md_set_init("epsilon", rep(1e-4, md_get("T")))
 
     return(modeldata)
   })

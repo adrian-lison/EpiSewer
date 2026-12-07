@@ -28,7 +28,7 @@ md_new <- function() {
 #'
 #' @description The only stated order in the system. Each entry is justified
 #'   by the upstream state its component bodies read; derived variables are
-#'   pulled on demand via [md_need()] and do not appear here.
+#'   pulled on demand via [md_get()] and do not appear here.
 #' @keywords internal
 component_slot_order <- function() {
   c(
@@ -302,7 +302,7 @@ settle_derivations <- function(md) {
     if (satisfiable) {
       # sufficient to request only the first argument
       # -> the rest is provided by the same function
-      md_need(md, unit$provides[[1]])
+      md_get(unit$provides[[1]], modeldata = md)
     }
   }
   invisible(md)
