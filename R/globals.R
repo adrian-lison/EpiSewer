@@ -72,5 +72,8 @@ utils::globalVariables(c(
   "x",
   "y",
   # cmdstanr internal used without ::
-  "write_stan_files_no_profiling"
+  "write_stan_files_no_profiling",
+  # the modeldata available in the body of a model component, which is only
+  # evaluated during compilation (see model_component())
+  "modeldata"
 ))

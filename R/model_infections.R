@@ -37,11 +37,14 @@ model_infections <- function(
     R = R_estimate_gp(),
     seeding = seeding_estimate_rw(),
     infection_noise = infection_noise_estimate()) {
-  verify_is_modeldata(generation_dist, "generation_dist")
-  verify_is_modeldata(R, "R")
-  verify_is_modeldata(seeding, "seeding")
-  verify_is_modeldata(infection_noise, "infection_noise")
-  return(modeldata_combine(generation_dist, R, seeding, infection_noise))
+  verify_is_component(generation_dist, "generation_dist")
+  verify_is_component(R, "R")
+  verify_is_component(seeding, "seeding")
+  verify_is_component(infection_noise, "infection_noise")
+  return(new_module("infections", list(
+    generation_dist = generation_dist, R = R,
+    seeding = seeding, infection_noise = infection_noise
+  )))
 }
 
 #' Assume a generation time distribution
@@ -58,8 +61,7 @@ model_infections <- function(
 #'   time distribution, starting with the probability for a generation time of 1
 #'   day, 2 days, 3 days, and so on (a generation time of 0 days is excluded).
 #'
-#' @inheritParams template_model_helpers
-#' @inherit modeldata_init return
+#' @inherit template_model_helpers return
 #' @export
 #'
 #' @seealso Helpers to discretize continuous probability distributions:
@@ -67,24 +69,21 @@ model_infections <- function(
 #'   [get_discrete_gamma_shifted()],
 #'   [get_discrete_lognormal()]
 generation_dist_assume <-
-  function(generation_dist = NULL, modeldata = modeldata_init()) {
-    modeldata <- tbp("generation_dist_assume",
+  function(generation_dist = NULL) {
+    model_component("generation_dist_assume", "generation_dist",
       {
+        generation_dist <- md_get_assumptions(
+          "generation_dist", "generation_dist"
+        )
         generation_dist <- check_dist(
           generation_dist, "generation time distribution", min_length = 2
         )
-        modeldata$G <- length(generation_dist)
-        modeldata$generation_dist <- generation_dist
+        md_set("G", length(generation_dist))
+        md_set("generation_dist", generation_dist)
+        return(modeldata)
       },
-      required_assumptions = "generation_dist",
-      modeldata = modeldata
+      requires_assumptions = "generation_dist"
     )
-
-    modeldata$.str$infections[["generation_dist"]] <- list(
-      generation_dist_assume = c()
-    )
-
-    return(modeldata)
   }
 
 #'Estimate Rt via exponential smoothing
@@ -203,8 +202,7 @@ generation_dist_assume <-
 #' - trend smoothing parameter: `Beta`
 #' - damping parameter: `Beta`
 #'
-#'@inheritParams template_model_helpers
-#'@inherit modeldata_init return
+#'@inherit template_model_helpers return
 #'@export
 #'@family Rt models
 R_estimate_ets <- function(
@@ -226,8 +224,9 @@ R_estimate_ets <- function(
     dampen_prior_mu = 0.9,
     dampen_prior_sigma = 0,
     differenced = FALSE,
-    noncentered = TRUE,
-    modeldata = modeldata_init()) {
+    noncentered = TRUE
+    ) {
+  model_component("R_estimate_ets", "R", {
 
   modeldata <- configure_R_model(
     name_approach = "ets",
@@ -236,90 +235,84 @@ R_estimate_ets <- function(
     modeldata = modeldata
   )
 
-  modeldata$R_intercept_prior <- set_prior(
+  md_set_prior(
     "R_intercept", "normal",
     mu = R_start_prior_mu, sigma = R_start_prior_sigma
   )
 
-  modeldata$ets_trend_start_prior <- set_prior(
+  md_set_prior(
     "ets_trend_start", "normal",
     mu = trend_prior_mu, sigma = trend_prior_sigma
   )
 
-  modeldata$R_sd_baseline_prior <- set_prior("R_sd_baseline",
+  md_set_prior("R_sd_baseline",
      "normal",
      mu = sd_base_prior_mu,
      sigma = sd_base_prior_sd
   )
-  modeldata$R_sd_change_prior <- set_prior("R_sd_change",
+  md_set_prior("R_sd_change",
     "lomax",
     shape = sd_change_prior_shape,
     scale = sd_change_prior_scale
   )
 
-  modeldata$.init$R_intercept <-
-    modeldata$R_intercept_prior$R_intercept_prior[1]
-  modeldata$.init$ets_trend_start <- 1e-4
+  md_set_init("R_intercept", md_get_prior("R_intercept")[1])
+  md_set_init("ets_trend_start", 1e-4)
 
-  modeldata <- tbc(
-    "R_ets_noise",
-    {
-      modeldata$ets_length <- modeldata$.metainfo$length_R_modeled
-      modeldata$.init$ets_noise <- rep(0, modeldata$.metainfo$length_R_modeled - 1)
+  {
+      # model dimensions from other components and derivations
+      length_R_modeled <- md_get_metainfo("length_R_modeled")
+      length_seeding <- md_get_metainfo("length_seeding")
+      partial_window <- md_get_metainfo("partial_window")
+      partial_generation <- md_get_metainfo("partial_generation")
+      forecast_horizon <- md_get_metainfo("forecast_horizon")
+      md_set("ets_length", length_R_modeled)
+      md_set_init("ets_noise", rep(0, length_R_modeled - 1))
       modeldata <- add_R_variability(
-        length_R = modeldata$.metainfo$length_R_modeled,
-        length_seeding = modeldata$.metainfo$length_seeding,
-        partial_window = modeldata$.metainfo$partial_window,
-        partial_generation = modeldata$.metainfo$partial_generation,
-        h = modeldata$.metainfo$forecast_horizon,
+        length_R = length_R_modeled,
+        length_seeding = length_seeding,
+        partial_window = partial_window,
+        partial_generation = partial_generation,
+        h = forecast_horizon,
         changepoint_dist = sd_change_distance,
         modeldata = modeldata
       )
-      modeldata$.init$R_sd_baseline <- 1e-2
+      md_set_init("R_sd_baseline", 1e-2)
       if (modeldata$R_vari_ncol > 2) {
-        modeldata$.init$R_sd_changepoints <- rep(1e-2, modeldata$R_vari_ncol - 2)
+        md_set_init("R_sd_changepoints", rep(1e-2, modeldata$R_vari_ncol - 2))
       } else {
-        modeldata$.init$R_sd_changepoints <- rep(1e-2, modeldata$R_vari_ncol)
+        md_set_init("R_sd_changepoints", rep(1e-2, modeldata$R_vari_ncol))
       }
-    },
-    required = c(
-      ".metainfo$length_R_modeled",
-      ".metainfo$length_seeding",
-      ".metainfo$partial_window",
-      ".metainfo$partial_generation",
-      ".metainfo$forecast_horizon"
-    ),
-    modeldata = modeldata
-  )
+  }
 
   check_beta_alternative(smooth_prior_mu, smooth_prior_sigma)
-  modeldata$ets_alpha_prior <- set_prior("ets_alpha", "beta",
+  md_set_prior("ets_alpha", "beta",
     mu = smooth_prior_mu, sigma = smooth_prior_sigma
   )
-  modeldata$.init$ets_alpha <- init_from_location_scale_prior(
-    modeldata$ets_alpha_prior, enforce_positive = TRUE
-  )
+  md_set_init("ets_alpha", init_from_location_scale_prior(
+    md_get_prior("ets_alpha"), enforce_positive = TRUE
+  ))
 
   check_beta_alternative(trend_smooth_prior_mu, trend_smooth_prior_sigma)
-  modeldata$ets_beta_prior <- set_prior("ets_beta", "beta",
+  md_set_prior("ets_beta", "beta",
     mu = trend_smooth_prior_mu, sigma = trend_smooth_prior_sigma
   )
-  modeldata$.init$ets_beta <- init_from_location_scale_prior(
-    modeldata$ets_beta_prior, enforce_positive = TRUE
-  )
+  md_set_init("ets_beta", init_from_location_scale_prior(
+    md_get_prior("ets_beta"), enforce_positive = TRUE
+  ))
 
   check_beta_alternative(dampen_prior_mu, dampen_prior_sigma)
-  modeldata$ets_phi_prior <- set_prior("ets_phi", "beta",
+  md_set_prior("ets_phi", "beta",
     mu = dampen_prior_mu, beta = dampen_prior_sigma
   )
-  modeldata$.init$ets_phi <- init_from_location_scale_prior(
-    modeldata$ets_phi_prior, enforce_positive = TRUE
-  )
+  md_set_init("ets_phi", init_from_location_scale_prior(
+    md_get_prior("ets_phi"), enforce_positive = TRUE
+  ))
 
   modeldata <- add_link_function(link, R_max, modeldata)
 
-  modeldata$ets_diff <- differenced
-  modeldata$ets_noncentered <- noncentered
+  md_set("ets_diff", differenced)
+  md_set("ets_noncentered", noncentered)
 
   # dummies
   modeldata <- add_dummies_basis_splines(modeldata)
@@ -329,11 +322,8 @@ R_estimate_ets <- function(
   modeldata <- add_dummies_smooth_derivative(modeldata)
   modeldata <- add_dummies_gp(modeldata)
 
-  modeldata$.str$infections[["R"]] <- list(
-    R_estimate_ets = c()
-  )
-
   return(modeldata)
+  })
 }
 
 #'Estimate Rt via a random walk
@@ -401,8 +391,7 @@ R_estimate_ets <- function(
 #' - baseline standard deviation of the random walk: `Half-normal`
 #' - additional standard deviation at changepoints: `Exponential-Gamma`
 #'
-#'@inheritParams template_model_helpers
-#'@inherit modeldata_init return
+#'@inherit template_model_helpers return
 #'@export
 #'@family Rt models
 R_estimate_rw <- function(
@@ -416,9 +405,8 @@ R_estimate_rw <- function(
     link = "inv_softplus",
     R_max = 6,
     differenced = FALSE,
-    noncentered = TRUE,
-    modeldata = modeldata_init()) {
-  modeldata <- R_estimate_ets(
+    noncentered = TRUE) {
+  component <- R_estimate_ets(
     R_start_prior_mu = R_start_prior_mu,
     R_start_prior_sigma = R_start_prior_sigma,
     sd_base_prior_mu = sd_base_prior_mu,
@@ -435,15 +423,10 @@ R_estimate_rw <- function(
     dampen_prior_mu = 0,
     dampen_prior_sigma = 0,
     differenced = differenced,
-    noncentered = noncentered,
-    modeldata = modeldata
+    noncentered = noncentered
   )
-
-  modeldata$.str$infections[["R"]] <- list(
-    R_estimate_rw = c()
-  )
-
-  return(modeldata)
+  component$name <- "R_estimate_rw"
+  return(component)
 }
 
 #'Estimate Rt via smoothing splines
@@ -558,8 +541,7 @@ R_estimate_rw <- function(
 #'- daily standard deviation of the random walk over global spline coefficients:
 #'  `Exponential-Gamma`
 #'
-#'@inheritParams template_model_helpers
-#'@inherit modeldata_init return
+#'@inherit template_model_helpers return
 #'@export
 #'@family Rt models
 R_estimate_splines <- function(
@@ -573,8 +555,9 @@ R_estimate_splines <- function(
     R_sd_global_prior_scale = 1e-2,
     R_sd_global_change_distance = knot_distance_global,
     link = "inv_softplus",
-    R_max = 6,
-    modeldata = modeldata_init()) {
+    R_max = 6
+    ) {
+  model_component("R_estimate_splines", "R", {
 
   modeldata <- configure_R_model(
     name_approach = "splines",
@@ -586,23 +569,27 @@ R_estimate_splines <- function(
 
   spline_degree <- 3 # fixed to cubic splines
 
-  modeldata <- tbc(
-    "spline_definition",
-    {
-      modeldata$.init$R_intercept <- 1
+  {
+      # model dimensions from other components and derivations
+      length_R_modeled <- md_get_metainfo("length_R_modeled")
+      length_seeding <- md_get_metainfo("length_seeding")
+      partial_window <- md_get_metainfo("partial_window")
+      partial_generation <- md_get_metainfo("partial_generation")
+      forecast_horizon <- md_get_metainfo("forecast_horizon")
+      md_set_init("R_intercept", 1)
 
       # Global spline model for Rt
       knots_global <- place_knots(
-        length_R = modeldata$.metainfo$length_R_modeled,
-        forecast_horizon = modeldata$.metainfo$forecast_horizon,
+        length_R = length_R_modeled,
+        forecast_horizon = forecast_horizon,
         knot_distance = knot_distance_global,
-        partial_window = modeldata$.metainfo$partial_window,
-        partial_generation = modeldata$.metainfo$partial_generation,
+        partial_window = partial_window,
+        partial_generation = partial_generation,
         fix_forecast = TRUE
         )
-      modeldata$.metainfo$R_knots_global <- knots_global
+      md_set_metainfo("R_knots_global", knots_global)
       modeldata <- use_basis_splines(
-        spline_length = with(modeldata$.metainfo, length_R_modeled + forecast_horizon),
+        spline_length = length_R_modeled + forecast_horizon,
         knots = knots_global,
         degree = spline_degree,
         modeldata = modeldata
@@ -610,16 +597,16 @@ R_estimate_splines <- function(
 
       # Local spline model for Rt
       knots_local <- place_knots(
-        length_R = modeldata$.metainfo$length_R_modeled,
-        forecast_horizon = modeldata$.metainfo$forecast_horizon,
+        length_R = length_R_modeled,
+        forecast_horizon = forecast_horizon,
         knot_distance = knot_distance_local,
-        partial_window = modeldata$.metainfo$partial_window,
-        partial_generation = modeldata$.metainfo$partial_generation,
+        partial_window = partial_window,
+        partial_generation = partial_generation,
         fix_forecast = FALSE
       )
-      modeldata$.metainfo$R_knots_local <- knots_local
+      md_set_metainfo("R_knots_local", knots_local)
       modeldata <- use_basis_splines2(
-        spline_length = with(modeldata$.metainfo, length_R_modeled + forecast_horizon),
+        spline_length = length_R_modeled + forecast_horizon,
         knots = knots_local,
         degree = spline_degree,
         modeldata = modeldata
@@ -627,19 +614,19 @@ R_estimate_splines <- function(
 
       # Changepoint model for variability of Rt
       modeldata <- add_R_variability(
-        length_R = modeldata$.metainfo$length_R_modeled,
-        length_seeding = modeldata$.metainfo$length_seeding,
-        partial_window = modeldata$.metainfo$partial_window,
-        partial_generation = modeldata$.metainfo$partial_generation,
-        h = modeldata$.metainfo$forecast_horizon,
+        length_R = length_R_modeled,
+        length_seeding = length_seeding,
+        partial_window = partial_window,
+        partial_generation = partial_generation,
+        h = forecast_horizon,
         changepoint_dist = R_sd_global_change_distance,
         modeldata = modeldata
         )
-      modeldata$.init$R_sd_baseline <- 1e-2
+      md_set_init("R_sd_baseline", 1e-2)
       if (modeldata$R_vari_ncol > 2) {
-        modeldata$.init$R_sd_changepoints <- rep(1e-2, modeldata$R_vari_ncol - 2)
+        md_set_init("R_sd_changepoints", rep(1e-2, modeldata$R_vari_ncol - 2))
       } else {
-        modeldata$.init$R_sd_changepoints <- rep(1e-2, modeldata$R_vari_ncol)
+        md_set_init("R_sd_changepoints", rep(1e-2, modeldata$R_vari_ncol))
       }
 
       # build sparse matrix that represents which days need to be summed up
@@ -679,28 +666,19 @@ R_estimate_splines <- function(
         R_vari_selection_local, "R_vari_sel_local", modeldata
         )
 
-    },
-    required = c(
-      ".metainfo$length_R_modeled",
-      ".metainfo$length_seeding",
-      ".metainfo$partial_window",
-      ".metainfo$partial_generation",
-      ".metainfo$forecast_horizon"
-      ),
-    modeldata = modeldata
-  )
+  }
 
-  modeldata$R_intercept_prior <- set_prior("R_intercept",
+  md_set_prior("R_intercept",
     "normal",
     mu = R_start_prior_mu,
     sigma = R_start_prior_sigma
   )
-  modeldata$R_sd_baseline_prior <- set_prior("R_sd_baseline",
+  md_set_prior("R_sd_baseline",
     "normal",
     mu = R_sd_local_prior_mu,
     sigma = R_sd_local_prior_sd
     )
-  modeldata$R_sd_change_prior <- set_prior("R_sd_change",
+  md_set_prior("R_sd_change",
     "lomax",
     shape = R_sd_global_prior_shape,
     scale = R_sd_global_prior_scale
@@ -714,11 +692,8 @@ R_estimate_splines <- function(
   modeldata <- add_dummies_smooth_derivative(modeldata)
   modeldata <- add_dummies_gp(modeldata)
 
-  modeldata$.str$infections[["R"]] <- list(
-    R_estimate_splines = c()
-  )
-
   return(modeldata)
+  })
 }
 
 #' Estimate Rt using an approximation of the generative renewal model
@@ -828,8 +803,7 @@ R_estimate_splines <- function(
 #'   [R_estimate_splines()] for a pathogen of interest and to carefully adjust
 #'   the smoothing hyperparameters if needed.
 #'
-#' @inheritParams template_model_helpers
-#' @inherit modeldata_init return
+#' @inherit template_model_helpers return
 #' @export
 #' @family Rt models
 R_estimate_approx <- function(
@@ -840,8 +814,7 @@ R_estimate_approx <- function(
     inf_trend_dampen = 0.9,
     knot_distance = 7,
     spline_degree = 3,
-    R_window = 1,
-    modeldata = modeldata_init()) {
+    R_window = 1) {
   lifecycle::deprecate_stop(
     when = "v0.0.4",
     what = "R_estimate_approx()",
@@ -911,8 +884,7 @@ R_estimate_approx <- function(
 #'
 #' @inheritParams R_estimate_splines
 #'
-#' @inheritParams template_model_helpers
-#' @inherit modeldata_init return
+#' @inherit template_model_helpers return
 #' @export
 #' @family Rt models
 R_estimate_piecewise <- function(
@@ -925,9 +897,9 @@ R_estimate_piecewise <- function(
     change_tolerance = 0.05,
     link = "inv_softplus",
     R_max = 6,
-    strictness_alpha = 1,
-    modeldata = modeldata_init()
+    strictness_alpha = 1
     ) {
+  model_component("R_estimate_piecewise", "R", {
 
   modeldata <-  configure_R_model(
     name_approach = "piecewise",
@@ -949,26 +921,24 @@ R_estimate_piecewise <- function(
   sharpness_boltzmann <- 25
   strictness_tol_k <- 4
 
-  modeldata$R_intercept_prior <- set_prior(
+  md_set_prior(
     "R_intercept", "normal",
     mu = R_start_prior_mu, sigma = R_start_prior_sigma
   )
-  modeldata$.init$R_intercept <-
-    modeldata$R_intercept_prior$R_intercept_prior[1]
+  md_set_init("R_intercept", md_get_prior("R_intercept")[1])
 
-  modeldata$R_sd_change_prior <- set_prior("R_sd_change",
+  md_set_prior("R_sd_change",
     "lomax",
     shape = change_prior_shape,
     scale = change_prior_scale
   )
 
-  modeldata <- tbc(
-    "R_piecewise",
-    {
-      modeldata$.metainfo$R_knots <- knots
+  {
+      # model dimensions from other components and derivations
+      length_R_modeled <- md_get_metainfo("length_R_modeled")
       modeldata <- use_soft_changepoints(
-        scp_length = modeldata$.metainfo$length_R_modeled,
-        last_knot = modeldata$.metainfo$length_R_modeled - changepoint_min_distance,
+        scp_length = length_R_modeled,
+        last_knot = length_R_modeled - changepoint_min_distance,
         distance = changepoint_max_distance,
         min_distance = changepoint_min_distance,
         min_distance_tolerance = change_tolerance,
@@ -977,14 +947,7 @@ R_estimate_piecewise <- function(
         strictness_alpha = strictness_alpha,
         modeldata
         )
-    },
-    required = c(
-      ".metainfo$length_R_modeled",
-      ".metainfo$partial_window",
-      ".metainfo$partial_generation"
-    ),
-    modeldata = modeldata
-  )
+  }
 
   modeldata <- add_link_function(link, R_max, modeldata)
 
@@ -997,11 +960,8 @@ R_estimate_piecewise <- function(
   modeldata <- add_dummies_smooth_derivative(modeldata)
   modeldata <- add_dummies_gp(modeldata)
 
-  modeldata$.str$infections[["R"]] <- list(
-    R_estimate_piecewise = c()
-  )
-
   return(modeldata)
+  })
 }
 
 #' Estimate Rt via a changepoint spline model
@@ -1070,8 +1030,7 @@ R_estimate_piecewise <- function(
 #'
 #' @inheritParams R_estimate_splines
 #'
-#' @inheritParams template_model_helpers
-#' @inherit modeldata_init return
+#' @inherit template_model_helpers return
 #' @export
 #' @family Rt models
 R_estimate_changepoint_splines <- function(
@@ -1085,9 +1044,9 @@ R_estimate_changepoint_splines <- function(
     spline_knot_distance = 3,
     link = "inv_softplus",
     R_max = 6,
-    strictness_alpha = 0.5,
-    modeldata = modeldata_init()
-) {
+    strictness_alpha = 0.5
+    ) {
+  model_component("R_estimate_changepoint_splines", "R", {
 
   modeldata <-  configure_R_model(
     name_approach = "changepoint_splines",
@@ -1110,40 +1069,39 @@ R_estimate_changepoint_splines <- function(
   sharpness_boltzmann <- 25
   strictness_tol_k <- 4
 
-  modeldata$R_intercept_prior <- set_prior(
+  md_set_prior(
     "R_intercept", "normal",
     mu = R_start_prior_mu, sigma = R_start_prior_sigma
   )
-  modeldata$.init$R_intercept <-
-    modeldata$R_intercept_prior$R_intercept_prior[1]
+  md_set_init("R_intercept", md_get_prior("R_intercept")[1])
 
-  modeldata$R_sd_change_prior <- set_prior("R_sd_change",
+  md_set_prior("R_sd_change",
                                            "lomax",
                                            shape = trend_prior_shape,
                                            scale = trend_prior_scale
   )
 
-  modeldata <- tbc(
-    "R_changepoint_splines",
-    {
+  {
+      # model dimensions from other components and derivations
+      length_R_modeled <- md_get_metainfo("length_R_modeled")
       # Spline model
       spline_knots <- list(
         interior = rev(seq(
-          modeldata$.metainfo$length_R_modeled - spline_knot_distance,
+          length_R_modeled - spline_knot_distance,
           1, by = -spline_knot_distance
         )),
-        boundary = c(-3, modeldata$.metainfo$length_R_modeled)
+        boundary = c(-3, length_R_modeled)
       )
-      modeldata$.metainfo$R_knots <- spline_knots
+      md_set_metainfo("R_knots", spline_knots)
       modeldata <- use_basis_splines(
-        spline_length = modeldata$.metainfo$length_R_modeled,
+        spline_length = length_R_modeled,
         knots = spline_knots,
         degree = 3,
         modeldata = modeldata
       )
 
       # Changepoint model
-      last_change <- with(modeldata$.metainfo, length_R_modeled - changepoint_min_distance)
+      last_change <- length_R_modeled - changepoint_min_distance
       distance = as.integer(floor(changepoint_max_distance/spline_knot_distance))
       changepoint_min_distance = as.integer(ceiling(changepoint_min_distance/spline_knot_distance))
       if (distance < 2 || changepoint_min_distance < 1) {
@@ -1166,12 +1124,7 @@ R_estimate_changepoint_splines <- function(
         strictness_alpha = strictness_alpha,
         modeldata
       )
-    },
-    required = c(
-      ".metainfo$length_R_modeled"
-    ),
-    modeldata = modeldata
-  )
+  }
 
   modeldata <- add_link_function(link, R_max, modeldata)
 
@@ -1183,11 +1136,8 @@ R_estimate_changepoint_splines <- function(
   modeldata <- add_dummies_smooth_derivative(modeldata)
   modeldata <- add_dummies_gp(modeldata)
 
-  modeldata$.str$infections[["R"]] <- list(
-    R_estimate_changepoint_splines = c()
-  )
-
   return(modeldata)
+  })
 }
 
 #'@title Estimate Rt with a smooth derivative
@@ -1217,8 +1167,7 @@ R_estimate_changepoint_splines <- function(
 #'
 #'@inheritParams R_estimate_splines
 #'
-#'@inheritParams template_model_helpers
-#'@inherit modeldata_init return
+#'@inherit template_model_helpers return
 #'@export
 #'@family Rt models
 R_estimate_smooth_derivative <- function(
@@ -1228,9 +1177,9 @@ R_estimate_smooth_derivative <- function(
     trend_prior_shape = 5,
     trend_prior_scale = 5e-3,
     link = "inv_softplus",
-    R_max = 6,
-    modeldata = modeldata_init()
-) {
+    R_max = 6
+    ) {
+  model_component("R_estimate_smooth_derivative", "R", {
 
   modeldata <-  configure_R_model(
     name_approach = "smooth_derivative",
@@ -1239,45 +1188,39 @@ R_estimate_smooth_derivative <- function(
     modeldata = modeldata
   )
 
-  modeldata$R_intercept_prior <- set_prior(
+  md_set_prior(
     "R_intercept", "normal",
     mu = R_start_prior_mu, sigma = R_start_prior_sigma
   )
-  modeldata$.init$R_intercept <-
-    modeldata$R_intercept_prior$R_intercept_prior[1]
+  md_set_init("R_intercept", md_get_prior("R_intercept")[1])
 
-  modeldata$R_sd_change_prior <- set_prior("R_sd_change",
+  md_set_prior("R_sd_change",
      "lomax",
      shape = trend_prior_shape,
      scale = trend_prior_scale
   )
 
-  modeldata <- tbc(
-    "R_smooth_derivative",
-    {
+  {
+      # model dimensions from other components and derivations
+      length_R_modeled <- md_get_metainfo("length_R_modeled")
       # Spline model
       spline_knots <- list(
         interior = rev(seq(
-          modeldata$.metainfo$length_R_modeled - spline_knot_distance,
+          length_R_modeled - spline_knot_distance,
           1, by = -spline_knot_distance
         )),
-        boundary = c(-1, modeldata$.metainfo$length_R_modeled)
+        boundary = c(-1, length_R_modeled)
       )
-      modeldata$.metainfo$R_knots <- spline_knots
+      md_set_metainfo("R_knots", spline_knots)
       modeldata <- use_basis_splines(
-        spline_length = modeldata$.metainfo$length_R_modeled,
+        spline_length = length_R_modeled,
         knots = spline_knots,
         degree = 3,
         modeldata = modeldata
       )
-      modeldata$.init$bs_coeff_noise_raw <- rep(1e-4, modeldata$bs_ncol - 2)
-      modeldata$.init$bs_coeff_noise_lomax <- rep(1e-4, modeldata$bs_ncol - 2)
-    },
-    required = c(
-      ".metainfo$length_R_modeled"
-    ),
-    modeldata = modeldata
-  )
+      md_set_init("bs_coeff_noise_raw", rep(1e-4, modeldata$bs_ncol - 2))
+      md_set_init("bs_coeff_noise_lomax", rep(1e-4, modeldata$bs_ncol - 2))
+  }
 
   modeldata <- add_link_function(link, R_max, modeldata)
 
@@ -1289,11 +1232,8 @@ R_estimate_smooth_derivative <- function(
   modeldata <- add_dummies_soft_changepoints(modeldata)
   modeldata <- add_dummies_gp(modeldata)
 
-  modeldata$.str$infections[["R"]] <- list(
-    R_estimate_smooth_derivative = c()
-  )
-
   return(modeldata)
+  })
 }
 
 #' @title Estimate Rt using Gaussian processes
@@ -1404,8 +1344,7 @@ R_estimate_smooth_derivative <- function(
 #'
 #' @inheritParams R_estimate_splines
 #'
-#' @inheritParams template_model_helpers
-#' @inherit modeldata_init return
+#' @inherit template_model_helpers return
 #' @export
 #' @family Rt models
 R_estimate_gp <- function(
@@ -1423,9 +1362,9 @@ R_estimate_gp <- function(
     boundary_factor = 3,
     n_basis_factor = 3.42,
     link = "inv_softplus",
-    R_max = 6,
-    modeldata = modeldata_init()
-) {
+    R_max = 6
+    ) {
+  model_component("R_estimate_gp", "R", {
 
   modeldata <- configure_R_model(
     name_approach = "gp",
@@ -1435,77 +1374,70 @@ R_estimate_gp <- function(
   )
 
   # intercept
-  modeldata$R_intercept_prior <- set_prior(
+  md_set_prior(
     "R_intercept", "normal",
     mu = R_intercept_prior_mu, sigma = R_intercept_prior_sigma
   )
-  modeldata$.init$R_intercept <- init_from_location_scale_prior(
-    modeldata$R_intercept_prior
-  )
+  md_set_init("R_intercept", init_from_location_scale_prior(
+    md_get_prior("R_intercept")
+  ))
 
   # magnitude
-  modeldata$gp_sigma_prior <- set_prior("gp_sigma",
+  md_set_prior("gp_sigma",
     mu = long_magnitude_prior_mu, sigma = long_magnitude_prior_sigma
   )
-  modeldata$.init$gp_sigma <- init_from_location_scale_prior(
-    modeldata$gp_sigma_prior
-  )
-  modeldata$gp2_sigma_prior <- set_prior("gp2_sigma",
+  md_set_init("gp_sigma", init_from_location_scale_prior(
+    md_get_prior("gp_sigma")
+  ))
+  md_set_prior("gp2_sigma",
     mu = magnitude_prior_mu, sigma = magnitude_prior_sigma
   )
-  modeldata$.init$gp2_sigma <- init_from_location_scale_prior(
-    modeldata$gp2_sigma_prior
-  )
+  md_set_init("gp2_sigma", init_from_location_scale_prior(
+    md_get_prior("gp2_sigma")
+  ))
 
   # length scale
-  modeldata$gp_length_prior <- set_prior("gp_length",
+  md_set_prior("gp_length",
     mu = long_length_scale_prior_mu, sigma = long_length_scale_prior_sigma
   )
-  modeldata$.init$gp_length <- init_from_location_scale_prior(
-    modeldata$gp_length_prior
-  )
-  modeldata$gp_length_max <- long_length_scale_prior_mu + 3 * long_length_scale_prior_sigma
-  modeldata$gp2_length_prior <- set_prior("gp2_length",
+  md_set_init("gp_length", init_from_location_scale_prior(
+    md_get_prior("gp_length")
+  ))
+  md_set("gp_length_max", long_length_scale_prior_mu + 3 * long_length_scale_prior_sigma)
+  md_set_prior("gp2_length",
     mu = length_scale_prior_mu, sigma = length_scale_prior_sigma
   )
-  modeldata$.init$gp2_length <- init_from_location_scale_prior(
-    modeldata$gp2_length_prior
-  )
-  modeldata$gp2_length_max <- length_scale_prior_mu + 3 * length_scale_prior_sigma
+  md_set_init("gp2_length", init_from_location_scale_prior(
+    md_get_prior("gp2_length")
+  ))
+  md_set("gp2_length_max", length_scale_prior_mu + 3 * length_scale_prior_sigma)
 
   # further settings
   if (identical(matern_nu,c(3/2, 5/2, 1/2))) matern_nu <- 3/2
   if (matern_nu %in% c(3/2, 5/2, 1/2)) {
-    modeldata$gp_matern_nu <- matern_nu
+    md_set("gp_matern_nu", matern_nu)
   } else {
     cli::cli_abort(
       "The Matern kernel parameter `nu` must be one of 3/2, 5/2, 1/2."
     )
   }
-  modeldata$gp_c <- boundary_factor
+  md_set("gp_c", boundary_factor)
 
-  modeldata <- tbc(
-    "R_gp",
-    {
-      modeldata$gp_n <- with(
-        modeldata$.metainfo, length_R_modeled + forecast_horizon
-        )
+  {
+      # model dimensions from other components and derivations
+      length_R_modeled <- md_get_metainfo("length_R_modeled")
+      forecast_horizon <- md_get_metainfo("forecast_horizon")
+      md_set("gp_n", length_R_modeled + forecast_horizon)
       S <- (modeldata$gp_n - 1) / 2.0 # maximum absolute value of input space
 
       l = max(1, long_length_scale_prior_mu - 2 * long_length_scale_prior_sigma) # length scale (5% quantile of prior)
-      modeldata$gp_m <- ceiling(n_basis_factor * modeldata$gp_c / (l / S)) # number of basis functions
-      modeldata$.init$gp_noise_raw <- rep(1e-4, modeldata$gp_m)
+      md_set("gp_m", ceiling(n_basis_factor * modeldata$gp_c / (l / S))) # number of basis functions
+      md_set_init("gp_noise_raw", rep(1e-4, modeldata$gp_m))
 
       l2 = max(1, length_scale_prior_mu - 2 * length_scale_prior_sigma) # length scale (5% quantile of prior)
-      modeldata$gp2_m <- ceiling(n_basis_factor * modeldata$gp_c / (l2 / S)) # number of basis functions
-      modeldata$.init$gp2_noise_raw <- rep(1e-4, modeldata$gp2_m)
-    },
-    required = c(
-      ".metainfo$length_R_modeled",
-      ".metainfo$forecast_horizon"
-    ),
-    modeldata = modeldata
-  )
+      md_set("gp2_m", ceiling(n_basis_factor * modeldata$gp_c / (l2 / S))) # number of basis functions
+      md_set_init("gp2_noise_raw", rep(1e-4, modeldata$gp2_m))
+  }
 
   modeldata <- add_link_function(link, R_max, modeldata)
 
@@ -1517,13 +1449,10 @@ R_estimate_gp <- function(
   modeldata <- add_dummies_R_vari(modeldata)
   modeldata <- add_dummies_soft_changepoints(modeldata)
   modeldata <- add_dummies_smooth_derivative(modeldata)
-  modeldata$R_sd_change_prior <- c(-1, -1)
-
-  modeldata$.str$infections[["R"]] <- list(
-    R_estimate_gp = c()
-  )
+  md_set_prior_none("R_sd_change", placeholder = c(-1, -1))
 
   return(modeldata)
+  })
 }
 
 #' Add change point model for the variability of Rt
@@ -1531,7 +1460,6 @@ R_estimate_gp <- function(
 #' @param length_R Length of the modeled Rt time series
 #' @param changepoint_dist How many days should the change points be apart? If
 #'   zero, no change points are modeled (fixed R variability).
-#' @inheritParams template_model_helpers
 #'
 #' @details The change points are placed going backwards from the end of the
 #'   time series, i.e. on the last day, then `changepoint_dist` days before
@@ -1539,7 +1467,7 @@ R_estimate_gp <- function(
 #'   the start of the time series (partly falls into the seeding phase) varies
 #'   between half and double the `changepoint_dist`.
 #'
-#' @inherit modeldata_init return
+#' @inherit template_model_helpers return
 #' @keywords internal
 add_R_variability <- function(length_R, h, length_seeding, partial_window,
                               partial_generation,
@@ -1569,12 +1497,12 @@ add_R_variability <- function(length_R, h, length_seeding, partial_window,
       B <- B[,-ncol(B)]
     }
   }
-  modeldata$R_vari_ncol <- ncol(B)
+  md_set("R_vari_ncol", ncol(B))
   B_sparse <- extract_sparse_parts(B)
-  modeldata$R_vari_n_w <- length(B_sparse$w)
-  modeldata$R_vari_w <- B_sparse$w
-  modeldata$R_vari_v <- B_sparse$v
-  modeldata$R_vari_u <- B_sparse$u
+  md_set("R_vari_n_w", length(B_sparse$w))
+  md_set("R_vari_w", B_sparse$w)
+  md_set("R_vari_v", B_sparse$v)
+  md_set("R_vari_u", B_sparse$u)
   return(modeldata)
 }
 
@@ -1608,16 +1536,15 @@ add_R_variability <- function(length_R, h, length_seeding, partial_window,
 #' @details The priors of this component have the following functional form:
 #' - initial number of infections (log scale): `Normal`
 #'
-#' @inheritParams template_model_helpers
-#' @inherit modeldata_init return
+#' @inherit template_model_helpers return
 #' @export
 seeding_estimate_constant <- function(
     intercept_prior_q5 = NULL,
     intercept_prior_q95 = NULL,
-    extend = TRUE,
-    modeldata = modeldata_init()) {
+    extend = TRUE) {
+  model_component("seeding_estimate_constant", "seeding", {
 
-  modeldata$seeding_model <- 0
+  md_set("seeding_model", 0)
 
   modeldata <- add_seeding_intercept_prior(
     intercept_prior_q5 = intercept_prior_q5,
@@ -1626,22 +1553,15 @@ seeding_estimate_constant <- function(
     modeldata = modeldata
   )
 
-  modeldata$iota_log_seed_sd_prior <- numeric(0)
-  modeldata$.init$iota_log_seed_sd <- numeric(0)
-  modeldata$.init$iota_log_ar_noise <- numeric(0)
+  md_set_prior_none("iota_log_seed_sd")
+  md_set_init_none("iota_log_seed_sd")
+  md_set_init_none("iota_log_ar_noise")
 
-  modeldata$iota_log_seed_trend_reg <- tbe(
-    rep(0, modeldata$.metainfo$length_seeding),
-    ".metainfo$length_seeding"
-  )
-
-  modeldata$.metainfo$extend_seeding <- extend
-
-  modeldata$.str$infections[["seeding"]] <- list(
-    seeding_estimate_constant = c()
-  )
+  length_seeding <- md_get_metainfo("length_seeding")
+  md_set("iota_log_seed_trend_reg", rep(0, length_seeding))
 
   return(modeldata)
+  })
 }
 
 #' Estimate seeding infections using a random walk model
@@ -1705,18 +1625,17 @@ seeding_estimate_constant <- function(
 #'   thumb.
 #'
 #'
-#' @inheritParams template_model_helpers
-#' @inherit modeldata_init return
+#' @inherit template_model_helpers return
 #' @export
 seeding_estimate_rw <- function(
     intercept_prior_q5 = NULL,
     intercept_prior_q95 = NULL,
     rel_change_prior_mu = 0.05,
     rel_change_prior_sigma = 0.025,
-    extend = TRUE,
-    modeldata = modeldata_init()) {
+    extend = TRUE) {
+  model_component("seeding_estimate_rw", "seeding", {
 
-  modeldata$seeding_model <- 1
+  md_set("seeding_model", 1)
 
   modeldata <- add_seeding_intercept_prior(
     intercept_prior_q5 = intercept_prior_q5,
@@ -1725,35 +1644,25 @@ seeding_estimate_rw <- function(
     modeldata = modeldata
     )
 
-  modeldata$iota_log_seed_sd_prior <- set_prior(
+  md_set_prior(
     "iota_log_seed_sd",
     "truncated normal",
     mu = rel_change_prior_mu,
     sigma = rel_change_prior_sigma
   )
 
-  modeldata$.init$iota_log_seed_sd <- 1
-  modeldata$.init$iota_log_ar_noise <- tbe(
-    rep(0, modeldata$.metainfo$length_seeding - 1),
-    ".metainfo$length_seeding"
-  )
+  md_set_init("iota_log_seed_sd", 1)
+  length_seeding <- md_get_metainfo("length_seeding")
+  md_set_init("iota_log_ar_noise", rep(0, length_seeding - 1))
 
   # compute regression vector for estimating log-linear trend of seeding phase
-  modeldata$iota_log_seed_trend_reg <- tbe(
-    get_regression_linear_trend(
-      1:modeldata$.metainfo$length_seeding,
-      weights = c(rep(0,modeldata$se), rev(modeldata$generation_dist))
-      ),
-    c(".metainfo$length_seeding", "generation_dist")
-  )
-
-  modeldata$.metainfo$extend_seeding <- extend
-
-  modeldata$.str$infections[["seeding"]] <- list(
-    seeding_estimate_rw = c()
-  )
+  md_set("iota_log_seed_trend_reg", get_regression_linear_trend(
+    1:length_seeding,
+    weights = c(rep(0, md_get("se")), rev(md_get("generation_dist")))
+  ))
 
   return(modeldata)
+  })
 }
 
 #' Estimate seeding infections with a time-varying growth rate
@@ -1802,18 +1711,17 @@ seeding_estimate_rw <- function(
 #'   the idea to back-calculate the growth rate of the seeding phase from the
 #'   initial reproduction number.
 #'
-#' @inheritParams template_model_helpers
-#' @inherit modeldata_init return
+#' @inherit template_model_helpers return
 #' @export
 seeding_estimate_growth <- function(
     intercept_prior_q5 = NULL,
     intercept_prior_q95 = NULL,
     growth_change_prior_mu = 0,
     growth_change_prior_sigma = 0.01,
-    extend = TRUE,
-    modeldata = modeldata_init()) {
+    extend = TRUE) {
+  model_component("seeding_estimate_growth", "seeding", {
 
-  modeldata$seeding_model <- 2
+  md_set("seeding_model", 2)
 
   modeldata <- add_seeding_intercept_prior(
     intercept_prior_q5 = intercept_prior_q5,
@@ -1822,41 +1730,31 @@ seeding_estimate_growth <- function(
     modeldata = modeldata
   )
 
-  modeldata$iota_log_seed_sd_prior <- set_prior(
+  md_set_prior(
     "iota_log_seed_sd",
     "truncated normal",
     mu = growth_change_prior_mu,
     sigma = growth_change_prior_sigma
   )
 
-  modeldata$.init$iota_log_seed_sd <- 1e-4
-  modeldata$.init$iota_log_ar_noise <- tbe(
-    rep(0, modeldata$.metainfo$length_seeding - 1),
-    ".metainfo$length_seeding"
-  )
+  md_set_init("iota_log_seed_sd", 1e-4)
+  length_seeding <- md_get_metainfo("length_seeding")
+  md_set_init("iota_log_ar_noise", rep(0, length_seeding - 1))
 
   # compute regression vector for estimating log-linear trend of seeding phase
-  modeldata$iota_log_seed_trend_reg <- tbe(
-    get_regression_linear_trend(
-      1:modeldata$.metainfo$length_seeding,
-      weights = c(rep(0,modeldata$se), rev(modeldata$generation_dist))
-    ),
-    c(".metainfo$length_seeding", "generation_dist")
-  )
-
-  modeldata$.metainfo$extend_seeding <- extend
-
-  modeldata$.str$infections[["seeding"]] <- list(
-    seeding_estimate_growth = c()
-  )
+  md_set("iota_log_seed_trend_reg", get_regression_linear_trend(
+    1:length_seeding,
+    weights = c(rep(0, md_get("se")), rev(md_get("generation_dist")))
+  ))
 
   return(modeldata)
+  })
 }
 
 add_seeding_intercept_prior <- function(
     intercept_prior_q5, intercept_prior_q95,
     calling_f_name,
-    modeldata = modeldata_init()) {
+    modeldata) {
 
   help_seeding_f <- cli_help(calling_f_name)
 
@@ -1879,19 +1777,17 @@ add_seeding_intercept_prior <- function(
   }
 
   if (!is.null(intercept_prior_q5) && !is.null(intercept_prior_q95)) {
-    modeldata$iota_log_seed_intercept_prior <- set_prior_normal_log(
+    md_set_prior(
       "iota_log_seed_intercept",
       unit_q5 = intercept_prior_q5,
       unit_q95 = intercept_prior_q95
     )
-    modeldata$.init$iota_log_seed_intercept <- init_from_location_scale_prior(
-      modeldata$iota_log_seed_intercept_prior
-    )
+    md_set_init("iota_log_seed_intercept", init_from_location_scale_prior(
+      md_get_prior("iota_log_seed_intercept")
+    ))
   } else {
-    modeldata <- tbc(
-      "seeding_prior",
-      {
-        cases_crude <- modeldata$.metainfo$initial_cases_crude
+    {
+        cases_crude <- md_get_metainfo("initial_cases_crude")
         if (!is.null(intercept_prior_q5) && intercept_prior_q5 > cases_crude) {
           cli::cli_warn(paste0(
             "Warning from ",
@@ -1926,7 +1822,7 @@ add_seeding_intercept_prior <- function(
           ))
           cases_crude <- intercept_prior_q95 / 2
         }
-        modeldata$iota_log_seed_intercept_prior <- set_prior_normal_log(
+        md_set_prior(
           "iota_log_seed_intercept",
           unit_median = cases_crude,
           unit_q5 = intercept_prior_q5,
@@ -1934,13 +1830,10 @@ add_seeding_intercept_prior <- function(
           unit_factor = 10,
           paste_dist = ", (mu based on crude empirical estimate of cases)"
         )
-        modeldata$.init$iota_log_seed_intercept <- init_from_location_scale_prior(
-          modeldata$iota_log_seed_intercept_prior
-        )
-      },
-      required = ".metainfo$initial_cases_crude",
-      modeldata = modeldata
-    )
+        md_set_init("iota_log_seed_intercept", init_from_location_scale_prior(
+          md_get_prior("iota_log_seed_intercept")
+        ))
+    }
   }
   return(modeldata)
 }
@@ -1950,23 +1843,20 @@ add_seeding_intercept_prior <- function(
 #' This option does not model noise in the infection process and instead
 #' implements a deterministic renewal model.
 #'
-#' @inheritParams template_model_helpers
-#' @inherit modeldata_init return
+#' @inherit template_model_helpers return
 #' @export
 #' @family infection noise models
-infection_noise_none <- function(modeldata = modeldata_init()) {
-  modeldata$I_sample <- FALSE
-  modeldata$I_overdispersion <- FALSE
-  modeldata$I_xi_prior <- numeric(0)
-  modeldata$.init$I_xi <- numeric(0)
-  modeldata$.init$I <- numeric(0)
-  modeldata$.init$I_log <- numeric(0)
+infection_noise_none <- function() {
+  model_component("infection_noise_none", "infection_noise", {
+    md_set("I_sample", FALSE)
+    md_set("I_overdispersion", FALSE)
+    md_set_prior_none("I_xi")
+    md_set_init_none("I_xi")
+    md_set_init_none("I")
+    md_set_init_none("I_log")
 
-  modeldata$.str$infections[["infection_noise"]] <- list(
-    infection_noise_none = c()
-  )
-
-  return(modeldata)
+    return(modeldata)
+  })
 }
 
 #' Estimate infection noise
@@ -2001,57 +1891,42 @@ infection_noise_none <- function(modeldata = modeldata_init()) {
 #' @details The priors of this component have the following functional form:
 #' - overdispersion parameter of the Negative Binomial: `Truncated normal`
 #'
-#' @inheritParams template_model_helpers
-#' @inherit modeldata_init return
+#' @inherit template_model_helpers return
 #' @export
 #' @family infection noise models
 infection_noise_estimate <-
   function(overdispersion = TRUE,
            overdispersion_prior_mu = 0.1,
-           overdispersion_prior_sigma = 0,
-           modeldata = modeldata_init()) {
+           overdispersion_prior_sigma = 0) {
+    model_component("infection_noise_estimate", "infection_noise", {
 
     if (overdispersion_prior_mu == 0 && overdispersion_prior_sigma == 0) {
-      modeldata$I_overdispersion <- FALSE
+      md_set("I_overdispersion", FALSE)
     } else {
-      modeldata$I_overdispersion <- overdispersion
+      md_set("I_overdispersion", overdispersion)
     }
 
     if (modeldata$I_overdispersion) {
-      modeldata$I_xi_prior <- set_prior(
+      md_set_prior(
         "I_xi", "normal",
         mu = overdispersion_prior_mu, sigma = overdispersion_prior_sigma
       )
-      modeldata$.init$I_xi <- init_from_location_scale_prior(
-        modeldata$I_xi_prior, enforce_positive = TRUE
-        )
+      md_set_init("I_xi", init_from_location_scale_prior(
+        md_get_prior("I_xi"), enforce_positive = TRUE
+        ))
     } else {
-      modeldata$I_xi_prior <- numeric(0)
-      modeldata$.init$I_xi <- numeric(0)
+      md_set_prior_none("I_xi")
+      md_set_init_none("I_xi")
     }
 
-    modeldata$I_sample <- TRUE
-    modeldata$.init$I <- tbe(
-      modeldata$.metainfo$infection_curve_crude$infections,
-      ".metainfo$infection_curve_crude"
-    )
-    modeldata$.init$I_log <- tbe(
-      log(modeldata$.metainfo$infection_curve_crude$infections),
-      ".metainfo$infection_curve_crude"
-    )
-    modeldata$.init$I_raw <- tbe(
-      rep(
-        0,
-        modeldata$.metainfo$length_I
-      ),
-      c(".metainfo$length_I")
-    )
-
-    modeldata$.str$infections[["infection_noise"]] <- list(
-      infection_noise_estimate = c(overdispersion = overdispersion)
-    )
+    md_set("I_sample", TRUE)
+    infection_curve_crude <- md_get_metainfo("infection_curve_crude")
+    md_set_init("I", infection_curve_crude$infections)
+    md_set_init("I_log", log(infection_curve_crude$infections))
+    md_set_init("I_raw", rep(0, md_get_metainfo("length_I")))
 
     return(modeldata)
+    })
   }
 
 add_link_function <- function(link, R_max, modeldata) {
@@ -2061,18 +1936,18 @@ add_link_function <- function(link, R_max, modeldata) {
     # second element: sharpness of softplus function
     # the last two entries are just placeholders for hyperparameters of
     # other link functions
-    modeldata$R_link = c(0, 4, 0, 0)
+    md_set("R_link", c(0, 4, 0, 0))
   } else if (link == "scaled_logit") {
     # logistic function for scaled logit link
     if (R_max < 3) {
       cli::cli_abort("Please chose a maximum R value greater or equal to 3.")
     }
-    modeldata$.metainfo$R_max <- R_max
+    md_set_metainfo("R_max", R_max)
     a_k <- logistic_find_a_k(R_max)
     # first element: 1 = scaled_logit
     # hyperparameters are chosen such that R=1 at x=1, and is roughly
     # linear with slope 1 around R=1
-    modeldata$R_link <- c(1, R_max, a_k$a, a_k$k)
+    md_set("R_link", c(1, R_max, a_k$a, a_k$k))
   } else {
     cli::cli_abort(c(
       paste0("'", link, "' is not a valid link function. ",
