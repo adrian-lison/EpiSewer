@@ -267,6 +267,11 @@ md_get_init <- function(param, ..., default,
 #'   - `md_set("outliers", TRUE)` sets a top-level (Stan data) variable.
 #'   - `md_set_metainfo("length_I", 20)` sets `.metainfo$length_I`.
 #'   - `md_set_init("epsilon", 0)` sets the init value `.init$epsilon`.
+#'   - `md_set_init_none("epsilon")` marks a parameter that is not sampled in
+#'     the current model specification, e.g. because it is not used or fixed
+#'     by its prior. Stan then receives an init with length zero, or the
+#'     `placeholder` if the Stan model declares the parameter with a minimum
+#'     size.
 #'   - `md_set_prior("epsilon", dist = "gev", mu = 0, sigma = 1, xi = 4)`
 #'     sets `.priors$epsilon` to the prior specification built by
 #'     [set_prior()]. See there for alternative parameterizations (e.g. via
@@ -295,7 +300,8 @@ md_get_init <- function(param, ..., default,
 #'   `.init$` prefix.
 #' @param value The value to set.
 #' @param dist Name of the prior distribution (see [set_prior()]).
-#' @param placeholder The value passed to Stan for an unused prior.
+#' @param placeholder The value passed to Stan for an unused prior or for the
+#'   init of a parameter that is not sampled.
 #' @param ... For `md_set_prior()`, the named prior parameters (see
 #'   [set_prior()]). For the other functions, `...` is not used and forces
 #'   `modeldata` to be passed by name.
@@ -334,6 +340,15 @@ md_set_init <- function(param, value, ...,
   force(modeldata)
   md_check_name(param)
   md_set_path(modeldata, paste0(".init$", param), value)
+}
+
+#' @rdname md_set
+md_set_init_none <- function(param, ..., placeholder = numeric(0),
+                             modeldata = md_caller_modeldata(parent.frame())) {
+  rlang::check_dots_empty()
+  force(modeldata)
+  md_check_name(param)
+  md_set_path(modeldata, paste0(".init$", param), placeholder)
 }
 
 #' @rdname md_set

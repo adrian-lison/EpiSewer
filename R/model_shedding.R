@@ -159,7 +159,7 @@ shedding_dist_assume <-
         modeldata <- add_dummy_inits(modeldata, c(
           "shedding_dist_mean", "shedding_dist_cv"
         ))
-        md_set_init("shedding_dist_weights", 1)
+        md_set_init_none("shedding_dist_weights", placeholder = 1)
 
         return(modeldata)
       },
@@ -339,7 +339,7 @@ shedding_dist_estimate <-
          ))
        } else {
          md_set_prior_none("shedding_dist_weights")
-         md_set_init("shedding_dist_weights", 1)
+         md_set_init_none("shedding_dist_weights", placeholder = 1)
        }
 
        md_set_prior(
@@ -361,7 +361,7 @@ shedding_dist_estimate <-
          md_set_init("shedding_dist_cv", shedding_dist_cv_prior_mean + 0.1)
        } else {
          md_set_prior_none("shedding_dist_cv")
-         md_set_init("shedding_dist_cv", numeric(0))
+         md_set_init_none("shedding_dist_cv")
        }
 
        return(modeldata)
@@ -590,15 +590,15 @@ load_variation_none <- function() {
   model_component("load_variation_none", "load_variation", {
   md_set("load_vari", 0)
   md_set_prior_none("nu_zeta")
-  md_set_init("nu_zeta", numeric(0))
+  md_set_init_none("nu_zeta")
 
   md_set("zeta_normal_approx", numeric(0))
   md_set("n_zeta_normal_approx", 0)
   md_set("zeta_exact", numeric(0))
   md_set("n_zeta_exact", 0)
 
-  md_set_init("zeta_log_exact", numeric(0))
-  md_set_init("zeta_raw_approx", numeric(0))
+  md_set_init_none("zeta_log_exact")
+  md_set_init_none("zeta_raw_approx")
 
   return(modeldata)
   })

@@ -577,15 +577,15 @@ noise_estimate_ <-
       md_set_prior_none("partition_loss_mu")
       md_set_prior_none("partition_loss_sigma")
       md_set("partition_loss_max", numeric(0))
-      md_set_init("max_partitions", numeric(0))
-      md_set_init("partition_loss_mu", numeric(0))
-      md_set_init("partition_loss_sigma", numeric(0))
-      md_set_init("partition_loss_raw", numeric(0))
+      md_set_init_none("max_partitions")
+      md_set_init_none("partition_loss_mu")
+      md_set_init_none("partition_loss_sigma")
+      md_set_init_none("partition_loss_raw")
       md_set_prior_none("nu_upsilon_c")
-      md_set_init("nu_upsilon_c", numeric(0))
+      md_set_init_none("nu_upsilon_c")
       md_set("cv_pre_type", numeric(0))
       md_set("cv_pre_approx_taylor", numeric(0))
-      md_set_init("concentration_with_noise_raw", numeric(0))
+      md_set_init_none("concentration_with_noise_raw")
     } else if (cv_type == "dPCR") {
       md_set("cv_type", 1)
       if (modeldata$total_partitions_observe) {
@@ -593,10 +593,10 @@ noise_estimate_ <-
         md_set_prior_none("partition_loss_mu")
         md_set("partition_loss_max", numeric(0))
         md_set_prior_none("partition_loss_sigma")
-        md_set_init("max_partitions", numeric(0))
-        md_set_init("partition_loss_mu", numeric(0))
-        md_set_init("partition_loss_sigma", numeric(0))
-        md_set_init("partition_loss_raw", numeric(0))
+        md_set_init_none("max_partitions")
+        md_set_init_none("partition_loss_mu")
+        md_set_init_none("partition_loss_sigma")
+        md_set_init_none("partition_loss_raw")
       } else {
         # maximum number of partitions
         md_set_prior(
@@ -609,7 +609,7 @@ noise_estimate_ <-
             max_partitions_prior_lower + max_partitions_prior_upper
           ))
         } else {
-          md_set_init("max_partitions", numeric(0))
+          md_set_init_none("max_partitions")
         }
 
         # mean partition loss
@@ -652,7 +652,7 @@ noise_estimate_ <-
           volume_scaled_prior_lower+volume_scaled_prior_upper
         ))
       } else {
-        md_set_init("nu_upsilon_c", numeric(0))
+        md_set_init_none("nu_upsilon_c")
       }
 
       # pre-PCR noise
@@ -703,7 +703,7 @@ noise_estimate_ <-
         } else {
           # continuous model of concentrations
           md_set("obs_dist", match_obs_dist("gamma")) # approximation
-          md_set_init("concentration_with_noise_raw", numeric(0))
+          md_set_init_none("concentration_with_noise_raw")
         }
       }
     } else if (cv_type == "constant_var") {
@@ -713,15 +713,15 @@ noise_estimate_ <-
       md_set_prior_none("partition_loss_mu")
       md_set_prior_none("partition_loss_sigma")
       md_set("partition_loss_max", numeric(0))
-      md_set_init("max_partitions", numeric(0))
-      md_set_init("partition_loss_mu", numeric(0))
-      md_set_init("partition_loss_sigma", numeric(0))
-      md_set_init("partition_loss_raw", numeric(0))
+      md_set_init_none("max_partitions")
+      md_set_init_none("partition_loss_mu")
+      md_set_init_none("partition_loss_sigma")
+      md_set_init_none("partition_loss_raw")
       md_set_prior_none("nu_upsilon_c")
-      md_set_init("nu_upsilon_c", numeric(0))
+      md_set_init_none("nu_upsilon_c")
       md_set("cv_pre_type", numeric(0))
       md_set("cv_pre_approx_taylor", numeric(0))
-      md_set_init("concentration_with_noise_raw", numeric(0))
+      md_set_init_none("concentration_with_noise_raw")
     } else {
       cli::cli_abort(
         paste0(
@@ -751,8 +751,8 @@ noise_estimate_ <-
       })
     } else {
       md_set_prior_none("nu_psi")
-      md_set_init("nu_psi", numeric(0))
-      md_set_init("psi", numeric(0))
+      md_set_init_none("nu_psi")
+      md_set_init_none("psi")
     }
 
     # total valid partitions in PCR run, as staged by the concentrations

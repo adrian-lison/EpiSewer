@@ -337,6 +337,17 @@ test_that("md_set and friends write to the calling component's modeldata", {
   expect_null(md_get_init("absent", default = NULL, modeldata = md))
 })
 
+test_that("inits of parameters that are not sampled are placeholders", {
+  md <- md_new()
+  md_set_init_none("epsilon", modeldata = md)
+  md_set_init_none(
+    "scp_break_delays", placeholder = matrix(1), modeldata = md
+  )
+  expect_equal(md_get_init("epsilon", modeldata = md), numeric(0))
+  expect_equal(md_get_init("scp_break_delays", modeldata = md), matrix(1))
+  expect_error(md_set_init_none("a$b", modeldata = md), "without")
+})
+
 test_that("unused priors are passed to Stan as placeholders", {
   md <- md_new()
   md_set_prior_none("eta", modeldata = md)

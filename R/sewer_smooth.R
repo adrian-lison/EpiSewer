@@ -184,8 +184,8 @@ add_dummies_soft_changepoints <- function(modeldata) {
   modeldata <- add_dummy_inits(modeldata, c(
     "scp_noise", "scp_sd"
   ))
-  md_set_init("scp_break_delays", matrix(1))
-  md_set_init("scp_break_delays_raw", matrix(1))
+  md_set_init_none("scp_break_delays", placeholder = matrix(1))
+  md_set_init_none("scp_break_delays_raw", placeholder = matrix(1))
   return(modeldata)
 }
 

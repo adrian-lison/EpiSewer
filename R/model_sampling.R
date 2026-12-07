@@ -48,7 +48,7 @@ sample_effects_none <- function() {
     md_set("K", 0)
     md_set("X", numeric(0))
     md_set_prior_none("eta")
-    md_set_init("eta", numeric(0))
+    md_set_init_none("eta")
 
     return(modeldata)
   })
@@ -188,7 +188,7 @@ outliers_none <- function() {
   model_component("outliers_none", "outliers", {
     md_set("outliers", FALSE)
     md_set_prior_none("epsilon")
-    md_set_init("epsilon", numeric(0))
+    md_set_init_none("epsilon")
 
     return(modeldata)
   })

@@ -95,6 +95,10 @@ computed on demand.
   Stan model declares the prior with a fixed length.
 - `md_set_init("epsilon", 0)` and `md_get_init("epsilon")`: set and get the
   init values of model parameters.
+- `md_set_init_none("epsilon")`: mark a parameter that is not sampled in the
+  current model specification, e.g. because it is not used or fixed by its
+  prior. As for priors, use the `placeholder` argument if the Stan model
+  declares the parameter with a minimum size.
 - `md_get_data("concentrations", "measurements")` and
   `md_get_assumptions("residence_dist", "residence_dist")`: get user inputs
   that can be supplied either directly to the helper function or centrally via

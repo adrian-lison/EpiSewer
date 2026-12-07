@@ -4,6 +4,7 @@
 \alias{md_set}
 \alias{md_set_metainfo}
 \alias{md_set_init}
+\alias{md_set_init_none}
 \alias{md_set_prior}
 \alias{md_set_prior_none}
 \title{Set a modeldata variable}
@@ -18,6 +19,13 @@ md_set_metainfo(
 )
 
 md_set_init(param, value, ..., modeldata = md_caller_modeldata(parent.frame()))
+
+md_set_init_none(
+  param,
+  ...,
+  placeholder = numeric(0),
+  modeldata = md_caller_modeldata(parent.frame())
+)
 
 md_set_prior(
   param,
@@ -52,9 +60,10 @@ be passed by name.}
 \item{param}{Name of the parameter, without the \verb{_prior} suffix or the
 \verb{.init$} prefix.}
 
-\item{dist}{Name of the prior distribution (see \code{\link[=set_prior]{set_prior()}}).}
+\item{placeholder}{The value passed to Stan for an unused prior or for the
+init of a parameter that is not sampled.}
 
-\item{placeholder}{The value passed to Stan for an unused prior.}
+\item{dist}{Name of the prior distribution (see \code{\link[=set_prior]{set_prior()}}).}
 }
 \value{
 The modeldata, invisibly.
@@ -66,6 +75,11 @@ counterparts of \code{\link[=md_get]{md_get()}} and friends:
 \item \code{md_set("outliers", TRUE)} sets a top-level (Stan data) variable.
 \item \code{md_set_metainfo("length_I", 20)} sets \code{.metainfo$length_I}.
 \item \code{md_set_init("epsilon", 0)} sets the init value \code{.init$epsilon}.
+\item \code{md_set_init_none("epsilon")} marks a parameter that is not sampled in
+the current model specification, e.g. because it is not used or fixed
+by its prior. Stan then receives an init with length zero, or the
+\code{placeholder} if the Stan model declares the parameter with a minimum
+size.
 \item \code{md_set_prior("epsilon", dist = "gev", mu = 0, sigma = 1, xi = 4)}
 sets \code{.priors$epsilon} to the prior specification built by
 \code{\link[=set_prior]{set_prior()}}. See there for alternative parameterizations (e.g. via

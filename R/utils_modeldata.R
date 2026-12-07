@@ -514,7 +514,7 @@ add_dummy_priors <- function(modeldata, params) {
 
 add_dummy_inits <- function(modeldata, dummies) {
   for (param in dummies) {
-    md_set_init(param, numeric(0))
+    md_set_init_none(param)
   }
   return(modeldata)
 }

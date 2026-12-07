@@ -1554,8 +1554,8 @@ seeding_estimate_constant <- function(
   )
 
   md_set_prior_none("iota_log_seed_sd")
-  md_set_init("iota_log_seed_sd", numeric(0))
-  md_set_init("iota_log_ar_noise", numeric(0))
+  md_set_init_none("iota_log_seed_sd")
+  md_set_init_none("iota_log_ar_noise")
 
   length_seeding <- md_get_metainfo("length_seeding")
   md_set("iota_log_seed_trend_reg", rep(0, length_seeding))
@@ -1851,9 +1851,9 @@ infection_noise_none <- function() {
     md_set("I_sample", FALSE)
     md_set("I_overdispersion", FALSE)
     md_set_prior_none("I_xi")
-    md_set_init("I_xi", numeric(0))
-    md_set_init("I", numeric(0))
-    md_set_init("I_log", numeric(0))
+    md_set_init_none("I_xi")
+    md_set_init_none("I")
+    md_set_init_none("I_log")
 
     return(modeldata)
   })
@@ -1916,7 +1916,7 @@ infection_noise_estimate <-
         ))
     } else {
       md_set_prior_none("I_xi")
-      md_set_init("I_xi", numeric(0))
+      md_set_init_none("I_xi")
     }
 
     md_set("I_sample", TRUE)
