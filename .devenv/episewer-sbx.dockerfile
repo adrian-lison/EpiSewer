@@ -48,6 +48,7 @@ RUN set -e; \
     install -m 0755 episewer-check-deps episewer-site "$PREFIX/bin/"; \
     # smoke test
     Rscript -e 'cat("CmdStan", as.character(cmdstanr::cmdstan_version()), "\n")'; \
+    TZ=Europe/Zurich TZDIR="$PREFIX/share/zoneinfo" Rscript -e 'options(warn = 2); stopifnot(Sys.timezone() == "Europe/Zurich", "Europe/Zurich" %in% OlsonNames()); invisible(lubridate::now()); x <- as.POSIXct(c("2026-01-15 12:00:00", "2026-07-15 12:00:00"), tz = "UTC"); stopifnot(identical(format(x, tz = Sys.timezone(), format = "%z"), c("+0100", "+0200")))'; \
     chown -R 1000:1000 "$PREFIX"
 
 # ── overlay: only the env lands on the Claude sandbox image ───────────────────
@@ -55,6 +56,6 @@ FROM scratch
 COPY --from=build /opt/episewer-env /opt/episewer-env
 ENV PATH=/opt/episewer-env/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     CMDSTAN=/opt/episewer-env/bin/cmdstan \
-    TZ=UTC \
+    TZ=Europe/Zurich \
     TZDIR=/opt/episewer-env/share/zoneinfo
 # No ENTRYPOINT/CMD/USER: the claude workload's launch command stays.

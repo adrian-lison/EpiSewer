@@ -30,12 +30,14 @@ sbx login                      # once
 .devenv/sbx/sbx-run
 ```
 
-This runs `sbx run claude --clone --name episewer --kit ~/.cache/sbx-kits/episewer-sbx --kit ~/Documents/dev/sbx-kit-global-v3 --cpus 6 -m 12g -p 8000:8000 <repo>`. Extra `sbx run` options are passed through. Set `EPISEWER_SBX_NAME` to use another sandbox name, and `EPISEWER_SBX_GLOBAL_KIT` for another global kit. For a custom `sbx` command, `.devenv/sbx/sbx-run --stage-only` refreshes the staged kit and prints its path.
+This runs `sbx run claude --clone --name episewer --kit ~/.cache/sbx-kits/episewer-sbx --kit ~/Documents/dev/sbx-kit-global-v3 --env TZ=Europe/Zurich --cpus 6 -m 12g -p 8000:8000 <repo>`. Extra `sbx run` options are passed through. Set `EPISEWER_SBX_NAME` to use another sandbox name, and `EPISEWER_SBX_GLOBAL_KIT` for another global kit. For a custom `sbx` command, `.devenv/sbx/sbx-run --stage-only` refreshes the staged kit and prints its path; include `--env TZ=Europe/Zurich` in the command.
+
+The sandbox uses the named `Europe/Zurich` timezone, including daylight saving time. The launcher passes it explicitly because sbx can otherwise override the image's timezone for the agent session. For tests that require timezone-independent output, set `TZ=UTC` for that test command.
 
 - The first run builds the kit image. The conda solve, the R packages and `emo` take about 10 minutes. Later runs use the cache.
 - `--clone` runs Claude on an in-container clone of the repo. Your macOS build artifacts (`.conda/`, `inst/stan/EpiSewer_main`) never enter the sandbox, and the sandbox's Linux binaries never overwrite yours.
   - **Commit or stash local changes first.** Only committed state is cloned.
-- Re-attach later with `sbx run --name episewer`.
+- Re-attach later with `sbx run --name episewer --env TZ=Europe/Zurich`.
 - Stop or remove the sandbox with `sbx stop episewer` or `sbx rm episewer`.
 
 ## View the pkgdown site (README, vignettes) in your browser

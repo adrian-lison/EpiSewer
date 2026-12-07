@@ -3,5 +3,6 @@ name: episewer-sbx-extra
 channels:
   - conda-forge
 dependencies:
+  - tzdata
   - r-lintr
   - r-styler

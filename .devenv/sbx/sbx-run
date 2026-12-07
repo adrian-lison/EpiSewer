@@ -27,4 +27,4 @@ global="${EPISEWER_SBX_GLOBAL_KIT:-$HOME/Documents/dev/sbx-kit-global-v3}"
 [ -d "$global" ] && kits+=(--kit "$global")
 
 exec sbx run claude --clone --name "${EPISEWER_SBX_NAME:-episewer}" "${kits[@]}" \
-  --cpus 6 -m 12g -p 8000:8000 "$@" "$repo"
+  --env TZ=Europe/Zurich --cpus 6 -m 12g -p 8000:8000 "$@" "$repo"
