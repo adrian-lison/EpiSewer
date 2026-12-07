@@ -97,10 +97,12 @@ component_functions <- function(component) {
 #' Define a prior in modeldata
 #'
 #' @description Constructs the prior specification for the parameter `param`,
-#'   which is stored in modeldata as `<param>_prior` (see [md_set_prior()]).
-#'   The specification is a list with a human-readable description
-#'   (`<param>_prior_text`) and the numeric prior parameters passed to Stan
-#'   (`<param>_prior`).
+#'   which is stored in the `.priors` section of modeldata (see
+#'   [md_set_prior()]). The specification is a list with the name of the
+#'   parameter (`param`), the name of the distribution (`dist`), and the
+#'   parameters of the distribution (`params`). When the job is created, the
+#'   specification is translated into the Stan data variable `<param>_prior`
+#'   and a human-readable description (see [prior_stan_data()]).
 #'
 #'   Usually, you specify the parameters of `dist` directly (e.g. `mu` and
 #'   `sigma` for a normal prior). For convenience, the following alternative
@@ -116,10 +118,16 @@ component_functions <- function(component) {
 #'
 #' @param param Name of the parameter for which the prior is defined.
 #' @param dist Name of the prior distribution.
-#' @param ... Named prior parameters.
+#' @param ... Named prior parameters. Stan reads them by position, so they
+#'   must be given in the order expected by the Stan model.
+#' @param vectorized If `TRUE`, the parameter has several components (e.g.
+#'   the components of a mixture), and each prior parameter is a vector with
+#'   one element per component. The prior is then passed to Stan as a matrix
+#'   with one row per component and one column per prior parameter, even if
+#'   there is only one component.
 #' @return Prior specification for modeldata.
 #' @keywords internal
-set_prior <- function(param, dist = "normal", ...) {
+set_prior <- function(param, dist = "normal", ..., vectorized = FALSE) {
   args <- list(...)
   arg_names <- names(args)
   log_params <- c("unit_median", "unit_q5", "unit_q95", "unit_factor")
@@ -144,18 +152,93 @@ set_prior <- function(param, dist = "normal", ...) {
       dist, "\"`."
     ), .internal = TRUE)
   }
+  if (length(args) == 0 || is.null(arg_names) || any(arg_names == "")) {
+    cli::cli_abort(
+      "All parameters of the prior for `{param}` must be named.",
+      .internal = TRUE
+    )
+  }
+  if (vectorized && length(unique(lengths(args))) != 1) {
+    cli::cli_abort(paste(
+      "All parameters of the vectorized prior for `{param}` must have the",
+      "same length."
+    ), .internal = TRUE)
+  }
 
-  prior <- c(list(param = param, dist = dist), args)
-  prior_data <- list()
-  prior_data[[paste0(param, "_prior_text")]] <- paste(
-    names(prior), "=", prior,
-    collapse = ", "
-  )
-  prior$param <- NULL
-  prior$dist <- NULL
-  names(prior) <- NULL
-  prior_data[[paste0(param, "_prior")]] <- unlist(prior)
-  return(prior_data)
+  list(param = param, dist = dist, params = args, vectorized = vectorized)
+}
+
+#' Define an unused prior in modeldata
+#'
+#' @description Some parameters of the Stan model are not used in every model
+#'   specification. Their prior is still passed to Stan, but with length zero
+#'   (`numeric(0)`), or with a fixed placeholder if the Stan model declares
+#'   the prior with a fixed length.
+#'
+#' @param param Name of the parameter.
+#' @param placeholder The value passed to Stan as `<param>_prior`.
+#' @return Prior specification for modeldata, with `dist = "none"`.
+#' @keywords internal
+set_prior_none <- function(param, placeholder = numeric(0)) {
+  list(param = param, dist = "none", params = list(), placeholder = placeholder)
+}
+
+#' Translate prior specifications for Stan
+#'
+#' @description `prior_stan_data()` returns the numeric prior parameters that
+#'   are passed to Stan as `<param>_prior`. The parameters are concatenated in
+#'   the order in which they were specified, or combined into a matrix with
+#'   one column per parameter if the prior is vectorized. For an unused prior,
+#'   the placeholder is returned.
+#'
+#'   `prior_text()` returns a human-readable description of the prior, or
+#'   `NULL` for an unused prior.
+#'
+#'   `modeldata_prior_data()` and `modeldata_prior_text()` apply these
+#'   functions to all priors in the `.priors` section of modeldata and name
+#'   the results `<param>_prior` and `<param>_prior_text`, respectively.
+#'
+#' @param prior A prior specification, as returned by [set_prior()] or
+#'   [set_prior_none()].
+#' @param priors The `.priors` section of modeldata.
+#' @keywords internal
+prior_stan_data <- function(prior) {
+  if (prior$dist == "none") {
+    return(prior$placeholder)
+  }
+  params <- prior$params
+  names(params) <- NULL
+  if (isTRUE(prior$vectorized)) {
+    return(do.call(cbind, params))
+  }
+  unlist(params)
+}
+
+#' @rdname prior_stan_data
+prior_text <- function(prior) {
+  if (prior$dist == "none") {
+    return(NULL)
+  }
+  text_parts <- c(list(param = prior$param, dist = prior$dist), prior$params)
+  paste(names(text_parts), "=", text_parts, collapse = ", ")
+}
+
+#' @rdname prior_stan_data
+modeldata_prior_data <- function(priors) {
+  if (length(priors) == 0) {
+    return(list())
+  }
+  setNames(lapply(priors, prior_stan_data), paste0(names(priors), "_prior"))
+}
+
+#' @rdname prior_stan_data
+modeldata_prior_text <- function(priors) {
+  if (length(priors) == 0) {
+    return(list())
+  }
+  texts <- lapply(priors, prior_text)
+  texts <- texts[!vapply(texts, is.null, logical(1))]
+  setNames(texts, paste0(names(texts), "_prior_text"))
 }
 
 #' Define a normal prior in modeldata
@@ -388,9 +471,10 @@ find_mu_sigma_truncnorm <- function(q5_target, q95_target) {
 #'   plus 1/4 of the scale. This ensure a positive init even if the
 #'   mean is zero (useful for truncated normal priors for example.)
 #'
-#' @param prior Prior for the parameter, either as provided by [set_prior()]
-#'   or as numeric prior parameters returned by [md_get_prior()]. Should be a
-#'   location and scale prior (first element location, second element scale).
+#' @param prior Prior for the parameter, either as a specification returned by
+#'   [set_prior()] or as the numeric prior parameters returned by
+#'   [md_get_prior()]. Should be a location and scale prior (first element
+#'   location, second element scale).
 #'
 #' @details If the provided prior has zero variance, it is assumed that the
 #'   parameter will not be sampled and an empty init is returned.
@@ -399,14 +483,7 @@ find_mu_sigma_truncnorm <- function(q5_target, q95_target) {
 #' @keywords internal
 init_from_location_scale_prior <- function(prior, enforce_positive = FALSE) {
   if (is.list(prior)) {
-    prior_data_select <- !stringr::str_detect(names(prior), pattern = "_text$")
-    if (length(which(prior_data_select)) != 1) {
-      cli::cli_warn(paste(
-        "Could not init from location scale prior:",
-        "Non-ambiguous prior format. Using 1e-2 as fallback."
-      ), .internal = TRUE)
-    }
-    prior_data <- prior[prior_data_select][[1]]
+    prior_data <- prior_stan_data(prior)
   } else {
     prior_data <- prior
   }
@@ -424,6 +501,13 @@ init_from_location_scale_prior <- function(prior, enforce_positive = FALSE) {
 add_dummy_data <- function(modeldata, dummies) {
   for (dat in dummies) {
     md_set(dat, numeric(0))
+  }
+  return(modeldata)
+}
+
+add_dummy_priors <- function(modeldata, params) {
+  for (param in params) {
+    md_set_prior_none(param)
   }
   return(modeldata)
 }

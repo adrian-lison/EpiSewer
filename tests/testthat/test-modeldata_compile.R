@@ -322,18 +322,83 @@ test_that("md_set and friends write to the calling component's modeldata", {
   expect_true(md$outliers)
   expect_equal(md$.metainfo$length_I, 20)
   expect_equal(md$.init$epsilon, rep(1e-4, 3))
-  expect_equal(md$epsilon_prior, set_prior(
+  expect_equal(md$.priors$epsilon, set_prior(
     "epsilon", dist = "gev", mu = 0, sigma = 2e-8, xi = 4
   ))
   expect_equal(md$.staging$flows, "staged")
 
   # getters
   expect_equal(md_get_prior("epsilon", modeldata = md), c(0, 2e-8, 4))
+  expect_equal(
+    md_get_prior("epsilon", spec = TRUE, modeldata = md), md$.priors$epsilon
+  )
+  expect_null(md_get_prior("absent", default = NULL, modeldata = md))
   expect_equal(md_get_init("epsilon", modeldata = md), rep(1e-4, 3))
   expect_null(md_get_init("absent", default = NULL, modeldata = md))
-  # dummy priors are returned unchanged
-  md_set("eta_prior", numeric(0), modeldata = md)
+})
+
+test_that("unused priors are passed to Stan as placeholders", {
+  md <- md_new()
+  md_set_prior_none("eta", modeldata = md)
+  md_set_prior_none("R_sd_change", placeholder = c(-1, -1), modeldata = md)
   expect_equal(md_get_prior("eta", modeldata = md), numeric(0))
+  expect_equal(md_get_prior("R_sd_change", modeldata = md), c(-1, -1))
+  # unused priors have no description
+  expect_null(prior_text(md$.priors$eta))
+})
+
+test_that("priors can only be set via md_set_prior()", {
+  md <- md_new()
+  expect_error(md_set("eta_prior", numeric(0), modeldata = md), "md_set_prior")
+  expect_error(md_set_prior("x", "normal", 0, 1, modeldata = md), "named")
+})
+
+test_that("priors are translated into Stan data and descriptions", {
+  priors <- list(
+    epsilon = set_prior("epsilon", "gev", mu = 0, sigma = 2e-8, xi = 4),
+    eta = set_prior_none("eta"),
+    shedding_dist_mean = set_prior(
+      "shedding_dist_mean", "truncated normal",
+      mu = c(0.1, 0.12), sigma = c(0.002, 0.001), vectorized = TRUE
+    )
+  )
+  expect_equal(modeldata_prior_data(priors), list(
+    epsilon_prior = c(0, 2e-8, 4),
+    eta_prior = numeric(0),
+    shedding_dist_mean_prior = cbind(c(0.1, 0.12), c(0.002, 0.001))
+  ))
+  expect_equal(modeldata_prior_text(priors), list(
+    epsilon_prior_text = "param = epsilon, dist = gev, mu = 0, sigma = 2e-08, xi = 4",
+    shedding_dist_mean_prior_text = paste(
+      "param = shedding_dist_mean, dist = truncated normal,",
+      "mu = c(0.1, 0.12), sigma = c(0.002, 0.001)"
+    )
+  ))
+
+  # a vectorized prior with a single component is still a matrix
+  single <- set_prior(
+    "shedding_dist_mean", "truncated normal",
+    mu = 0.1, sigma = 0.002, vectorized = TRUE
+  )
+  expect_equal(prior_stan_data(single), matrix(c(0.1, 0.002), nrow = 1))
+  expect_error(
+    set_prior("x", "normal", mu = c(0, 1), sigma = 1, vectorized = TRUE),
+    "same length"
+  )
+})
+
+test_that("the job contains the translated priors", {
+  job <- build_example_job(sampling = model_sampling(
+    outliers = outliers_estimate(
+      gev_prior_mu = 0, gev_prior_sigma = 1e-8, gev_prior_xi = 3
+    )
+  ))
+  expect_equal(job$data$epsilon_prior, c(0, 1e-8, 3))
+  expect_false(any(grepl("_prior_text$", names(job$data))))
+  expect_match(job$priors_text$epsilon_prior_text, "dist = gev", fixed = TRUE)
+  # unused priors are passed to Stan, but have no description
+  expect_length(job$data$eta_prior, 0)
+  expect_null(job$priors_text$eta_prior_text)
 })
 
 test_that("staging and checks have dedicated accessors", {
@@ -394,7 +459,7 @@ test_that("set_prior supports alternative parameterizations", {
   expect_error(set_prior("x", "beta", q5 = 0.1, q95 = 0.9), "not supported")
   # for direct parameterizations, the prior text lists all arguments
   expect_equal(
-    set_prior("x", "beta", mu = 0.5, sigma = 0.1)$x_prior_text,
+    prior_text(set_prior("x", "beta", mu = 0.5, sigma = 0.1)),
     "param = x, dist = beta, mu = 0.5, sigma = 0.1"
   )
 })

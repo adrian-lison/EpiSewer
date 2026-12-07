@@ -190,9 +190,9 @@ add_dummies_soft_changepoints <- function(modeldata) {
 }
 
 add_dummies_exponential_smoothing <- function(modeldata) {
-  modeldata <- add_dummy_data(modeldata, c(
-    "ets_trend_start_prior", "ets_diff", "ets_noncentered",
-    "ets_alpha_prior", "ets_beta_prior", "ets_phi_prior"
+  modeldata <- add_dummy_data(modeldata, c("ets_diff", "ets_noncentered"))
+  modeldata <- add_dummy_priors(modeldata, c(
+    "ets_trend_start", "ets_alpha", "ets_beta", "ets_phi"
   ))
   modeldata <- add_dummy_inits(modeldata, c(
     "ets_trend_start", "ets_noise", "ets_alpha", "ets_beta", "ets_phi"
@@ -210,9 +210,11 @@ add_dummies_smooth_derivative <- function(modeldata) {
 
 add_dummies_gp <- function(modeldata) {
   modeldata <- add_dummy_data(modeldata, c(
-    "gp_n", "gp_matern_nu", "gp_c",
-    "gp_sigma_prior", "gp_length_prior", "gp_length_max", "gp_m",
-    "gp2_sigma_prior", "gp2_length_prior", "gp2_length_max", "gp2_m"
+    "gp_n", "gp_matern_nu", "gp_c", "gp_length_max", "gp_m",
+    "gp2_length_max", "gp2_m"
+  ))
+  modeldata <- add_dummy_priors(modeldata, c(
+    "gp_sigma", "gp_length", "gp2_sigma", "gp2_length"
   ))
   modeldata <- add_dummy_inits(modeldata, c(
     "gp_noise_raw", "gp_sigma", "gp_length",
@@ -242,7 +244,7 @@ add_dummies_R_vari <- function(modeldata, keep_baseline = FALSE) {
   )
   R_vari_dummies_inits <- c("R_sd_changepoints")
   if (!keep_baseline) {
-    R_vari_dummies <- c(R_vari_dummies, "R_sd_baseline_prior")
+    modeldata <- add_dummy_priors(modeldata, "R_sd_baseline")
     R_vari_dummies_inits <- c(R_vari_dummies_inits, "R_sd_baseline")
   }
   modeldata <- add_dummy_data(modeldata, c(R_vari_dummies))

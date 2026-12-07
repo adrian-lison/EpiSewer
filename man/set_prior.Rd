@@ -4,24 +4,33 @@
 \alias{set_prior}
 \title{Define a prior in modeldata}
 \usage{
-set_prior(param, dist = "normal", ...)
+set_prior(param, dist = "normal", ..., vectorized = FALSE)
 }
 \arguments{
 \item{param}{Name of the parameter for which the prior is defined.}
 
 \item{dist}{Name of the prior distribution.}
 
-\item{...}{Named prior parameters.}
+\item{...}{Named prior parameters. Stan reads them by position, so they
+must be given in the order expected by the Stan model.}
+
+\item{vectorized}{If \code{TRUE}, the parameter has several components (e.g.
+the components of a mixture), and each prior parameter is a vector with
+one element per component. The prior is then passed to Stan as a matrix
+with one row per component and one column per prior parameter, even if
+there is only one component.}
 }
 \value{
 Prior specification for modeldata.
 }
 \description{
 Constructs the prior specification for the parameter \code{param},
-which is stored in modeldata as \verb{<param>_prior} (see \code{\link[=md_set_prior]{md_set_prior()}}).
-The specification is a list with a human-readable description
-(\verb{<param>_prior_text}) and the numeric prior parameters passed to Stan
-(\verb{<param>_prior}).
+which is stored in the \code{.priors} section of modeldata (see
+\code{\link[=md_set_prior]{md_set_prior()}}). The specification is a list with the name of the
+parameter (\code{param}), the name of the distribution (\code{dist}), and the
+parameters of the distribution (\code{params}). When the job is created, the
+specification is translated into the Stan data variable \verb{<param>_prior}
+and a human-readable description (see \code{\link[=prior_stan_data]{prior_stan_data()}}).
 
 Usually, you specify the parameters of \code{dist} directly (e.g. \code{mu} and
 \code{sigma} for a normal prior). For convenience, the following alternative

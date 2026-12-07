@@ -5,6 +5,7 @@
 \alias{md_set_metainfo}
 \alias{md_set_init}
 \alias{md_set_prior}
+\alias{md_set_prior_none}
 \title{Set a modeldata variable}
 \usage{
 md_set(path, value, ..., modeldata = md_caller_modeldata(parent.frame()))
@@ -22,6 +23,13 @@ md_set_prior(
   param,
   dist = "normal",
   ...,
+  modeldata = md_caller_modeldata(parent.frame())
+)
+
+md_set_prior_none(
+  param,
+  ...,
+  placeholder = numeric(0),
   modeldata = md_caller_modeldata(parent.frame())
 )
 }
@@ -45,6 +53,8 @@ be passed by name.}
 \verb{.init$} prefix.}
 
 \item{dist}{Name of the prior distribution (see \code{\link[=set_prior]{set_prior()}}).}
+
+\item{placeholder}{The value passed to Stan for an unused prior.}
 }
 \value{
 The modeldata, invisibly.
@@ -57,9 +67,18 @@ counterparts of \code{\link[=md_get]{md_get()}} and friends:
 \item \code{md_set_metainfo("length_I", 20)} sets \code{.metainfo$length_I}.
 \item \code{md_set_init("epsilon", 0)} sets the init value \code{.init$epsilon}.
 \item \code{md_set_prior("epsilon", dist = "gev", mu = 0, sigma = 1, xi = 4)}
-sets \code{epsilon_prior} to the prior specification built by \code{\link[=set_prior]{set_prior()}}.
-See there for alternative parameterizations (e.g. via quantiles).
+sets \code{.priors$epsilon} to the prior specification built by
+\code{\link[=set_prior]{set_prior()}}. See there for alternative parameterizations (e.g. via
+quantiles) and for vectorized priors. The prior is passed to Stan as
+\code{epsilon_prior}.
+\item \code{md_set_prior_none("eta")} marks the prior of a parameter that is not
+used in the current model specification. Stan then receives
+\code{eta_prior} with length zero, or the \code{placeholder} if the Stan model
+declares the prior with a fixed length.
 }
+
+Stan data variables ending in \verb{_prior} cannot be set with \code{md_set()},
+because all priors are kept in the \code{.priors} section.
 
 For the staging area and for checks, use \code{\link[=md_set_staging]{md_set_staging()}} and
 \code{\link[=md_set_check]{md_set_check()}}.

@@ -221,28 +221,33 @@ md_get_metainfo <- function(name, ..., default,
 #' @description These functions are shortcuts for [md_get()] that read priors
 #'   and inits by parameter name:
 #'   - `md_get_prior("R_intercept")` returns the numeric prior parameters of
-#'     `R_intercept` as passed to Stan (e.g. `c(mu, sigma)`), which is the
-#'     `R_intercept_prior` element of the prior specification stored by
-#'     [md_set_prior()]. Priors stored as plain values (e.g. `numeric(0)` for
-#'     parameters that are not used) are returned unchanged.
+#'     `R_intercept` as passed to Stan (e.g. `c(mu, sigma)`). For an unused
+#'     prior (see [md_set_prior_none()]), the placeholder is returned. With
+#'     `spec = TRUE`, the prior specification stored in `.priors` is returned
+#'     instead (see [set_prior()]).
 #'   - `md_get_init("R_intercept")` returns the init value of `R_intercept`.
 #'
 #' @param param Name of the parameter, without the `_prior` suffix or the
 #'   `.init$` prefix.
+#' @param spec If `TRUE`, `md_get_prior()` returns the prior specification
+#'   instead of the numeric prior parameters.
 #' @inheritParams md_get
-#' @return The prior parameters or the init value.
+#' @return The prior parameters, the prior specification, or the init value.
 #' @keywords internal
-md_get_prior <- function(param, ..., default,
+md_get_prior <- function(param, ..., spec = FALSE, default,
                          modeldata = md_caller_modeldata(parent.frame())) {
   rlang::check_dots_empty()
   force(modeldata)
   md_check_name(param)
-  prior_name <- paste0(param, "_prior")
-  prior <- md_get(prior_name, default = default, modeldata = modeldata)
-  if (is.list(prior) && prior_name %in% names(prior)) {
-    prior[[prior_name]]
-  } else {
+  path <- paste0(".priors$", param)
+  if (!missing(default) && !md_has_path(modeldata, path)) {
+    return(default)
+  }
+  prior <- md_get(path, modeldata = modeldata)
+  if (spec) {
     prior
+  } else {
+    prior_stan_data(prior)
   }
 }
 
@@ -263,8 +268,17 @@ md_get_init <- function(param, ..., default,
 #'   - `md_set_metainfo("length_I", 20)` sets `.metainfo$length_I`.
 #'   - `md_set_init("epsilon", 0)` sets the init value `.init$epsilon`.
 #'   - `md_set_prior("epsilon", dist = "gev", mu = 0, sigma = 1, xi = 4)`
-#'     sets `epsilon_prior` to the prior specification built by [set_prior()].
-#'     See there for alternative parameterizations (e.g. via quantiles).
+#'     sets `.priors$epsilon` to the prior specification built by
+#'     [set_prior()]. See there for alternative parameterizations (e.g. via
+#'     quantiles) and for vectorized priors. The prior is passed to Stan as
+#'     `epsilon_prior`.
+#'   - `md_set_prior_none("eta")` marks the prior of a parameter that is not
+#'     used in the current model specification. Stan then receives
+#'     `eta_prior` with length zero, or the `placeholder` if the Stan model
+#'     declares the prior with a fixed length.
+#'
+#'   Stan data variables ending in `_prior` cannot be set with `md_set()`,
+#'   because all priors are kept in the `.priors` section.
 #'
 #'   For the staging area and for checks, use [md_set_staging()] and
 #'   [md_set_check()].
@@ -281,6 +295,7 @@ md_get_init <- function(param, ..., default,
 #'   `.init$` prefix.
 #' @param value The value to set.
 #' @param dist Name of the prior distribution (see [set_prior()]).
+#' @param placeholder The value passed to Stan for an unused prior.
 #' @param ... For `md_set_prior()`, the named prior parameters (see
 #'   [set_prior()]). For the other functions, `...` is not used and forces
 #'   `modeldata` to be passed by name.
@@ -293,6 +308,13 @@ md_set <- function(path, value, ...,
                    modeldata = md_caller_modeldata(parent.frame())) {
   rlang::check_dots_empty()
   force(modeldata)
+  if (grepl("_prior$", path)) {
+    cli::cli_abort(paste(
+      "Priors are kept in the `.priors` section of modeldata.",
+      "Please use `md_set_prior()` or `md_set_prior_none()` to set",
+      "{.code {path}}."
+    ), .internal = TRUE)
+  }
   md_set_path(modeldata, path, value)
 }
 
@@ -319,7 +341,18 @@ md_set_prior <- function(param, dist = "normal", ...,
                          modeldata = md_caller_modeldata(parent.frame())) {
   force(modeldata)
   md_check_name(param)
-  md_set_path(modeldata, paste0(param, "_prior"), set_prior(param, dist, ...))
+  md_set_path(modeldata, paste0(".priors$", param), set_prior(param, dist, ...))
+}
+
+#' @rdname md_set
+md_set_prior_none <- function(param, ..., placeholder = numeric(0),
+                              modeldata = md_caller_modeldata(parent.frame())) {
+  rlang::check_dots_empty()
+  force(modeldata)
+  md_check_name(param)
+  md_set_path(
+    modeldata, paste0(".priors$", param), set_prior_none(param, placeholder)
+  )
 }
 
 #' Stage or retrieve intermediate inputs between components

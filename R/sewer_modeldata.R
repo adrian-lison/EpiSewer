@@ -22,7 +22,7 @@ modeldata_defaults <- function() {
   defaults <- list(
     "K" = 0,
     "X" = numeric(0),
-    "eta_prior" = numeric(0),
+    ".priors$eta" = set_prior_none("eta"),
     ".init$eta" = numeric(0)
   )
   return(defaults)

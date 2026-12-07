@@ -151,9 +151,8 @@ shedding_dist_assume <-
         md_set_metainfo("shedding_reference", shedding_reference)
 
 
-        modeldata <- add_dummy_data(modeldata, c(
-          "shedding_dist_mean_prior", "shedding_dist_cv_prior",
-          "shedding_dist_weights_prior"
+        modeldata <- add_dummy_priors(modeldata, c(
+          "shedding_dist_mean", "shedding_dist_cv", "shedding_dist_weights"
         ))
         md_set("shedding_dist_n", 1)
 
@@ -331,36 +330,37 @@ shedding_dist_estimate <-
 
 
        if (modeldata$shedding_dist_n > 1) {
-         md_set("shedding_dist_weights_prior", weight_alpha * prior_weights)
+         md_set_prior(
+           "shedding_dist_weights", "dirichlet",
+           alpha = weight_alpha * prior_weights
+         )
          md_set_init("shedding_dist_weights", rep(
            1/length(prior_weights), length(prior_weights)
          ))
        } else {
-         md_set("shedding_dist_weights_prior", numeric(0))
+         md_set_prior_none("shedding_dist_weights")
          md_set_init("shedding_dist_weights", 1)
        }
 
-       md_set("shedding_dist_mean_prior", list(
-         shedding_dist_mean_prior_text = "param = shedding_dist_mean, dist = truncated normal",
-         shedding_dist_mean_prior = matrix(
-           c(shedding_dist_mean_prior_mean, shedding_dist_mean_prior_sd),
-           ncol = 2, byrow = FALSE
-         )
-       ))
+       md_set_prior(
+         "shedding_dist_mean", "truncated normal",
+         mu = shedding_dist_mean_prior_mean,
+         sigma = shedding_dist_mean_prior_sd,
+         vectorized = TRUE
+       )
 
        md_set_init("shedding_dist_mean", shedding_dist_mean_prior_mean + 0.1)
 
        if (modeldata$shedding_dist_type > 1) {
-         md_set("shedding_dist_cv_prior", list(
-           shedding_dist_cv_prior_text = "param = shedding_dist_cv, dist = truncated normal",
-           shedding_dist_cv_prior = matrix(
-             c(shedding_dist_cv_prior_mean, shedding_dist_cv_prior_sd),
-             ncol = 2, byrow = FALSE
-           )
-         ))
+         md_set_prior(
+           "shedding_dist_cv", "truncated normal",
+           mu = shedding_dist_cv_prior_mean,
+           sigma = shedding_dist_cv_prior_sd,
+           vectorized = TRUE
+         )
          md_set_init("shedding_dist_cv", shedding_dist_cv_prior_mean + 0.1)
        } else {
-         md_set("shedding_dist_cv_prior", numeric(0))
+         md_set_prior_none("shedding_dist_cv")
          md_set_init("shedding_dist_cv", numeric(0))
        }
 
@@ -589,7 +589,7 @@ load_per_case_calibrate <- function(cases = NULL, min_cases = NULL,
 load_variation_none <- function() {
   model_component("load_variation_none", "load_variation", {
   md_set("load_vari", 0)
-  md_set("nu_zeta_prior", numeric(0))
+  md_set_prior_none("nu_zeta")
   md_set_init("nu_zeta", numeric(0))
 
   md_set("zeta_normal_approx", numeric(0))

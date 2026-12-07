@@ -122,24 +122,27 @@ EpiSewerJob <- function(job_name,
   job[["job_name"]] <- job_name
   job[["jobarray_size"]] <- jobarray_size
 
-  data_arguments <- flatten_one_level(
+  # the priors are translated into Stan data variables named <param>_prior
+  data_arguments <- c(
     modeldata[!(names(modeldata) %in% c(
-      ".init", ".metainfo", ".checks", ".str", ".spec"
-    ))]
+      ".init", ".metainfo", ".checks", ".str", ".spec", ".priors"
+    ))],
+    modeldata_prior_data(modeldata$.priors)
   )
-  data_arguments_raw <- data_arguments[
-    stringr::str_detect(names(data_arguments), c("_prior_text"), negate = TRUE)
-  ]
+  sort_radix <- function(x) {
+    if (length(x) == 0) {
+      return(x)
+    }
+    x[sort(names(x), method = "radix")]
+  }
 
-  job[["data"]] <- data_arguments_raw
+  job[["data"]] <- sort_radix(data_arguments)
   job[["model"]] <- modeldata$.str
   job[["init"]] <- modeldata$.init
   job[["fit_opts"]] <- fit_opts
   job[["results_opts"]] <- results_opts
 
-  job[["priors_text"]] <- data_arguments[
-    stringr::str_detect(names(data_arguments), "_prior_text")
-  ]
+  job[["priors_text"]] <- sort_radix(modeldata_prior_text(modeldata$.priors))
   job[["metainfo"]] <- modeldata$.metainfo
 
   job[["stan_digest"]] <- get_stan_digest()

@@ -84,7 +84,15 @@ computed on demand.
 - `md_set_prior("epsilon", dist = "gev", mu = 0, sigma = 1, xi = 4)` and
   `md_get_prior("epsilon")`: set and get priors. `md_set_prior()` also
   supports alternative parameterizations, for example normal priors defined
-  via quantiles (see `set_prior()`).
+  via quantiles, and vectorized priors for parameters with several
+  components (see `set_prior()`). Priors are stored in the `.priors` section
+  of the modeldata and translated into the Stan data variable
+  `epsilon_prior` when the job is created. Since Stan reads the prior
+  parameters by position, please give them in the order expected by the
+  Stan model.
+- `md_set_prior_none("eta")`: mark the prior of a parameter that is not used
+  in the current model specification. Use the `placeholder` argument if the
+  Stan model declares the prior with a fixed length.
 - `md_set_init("epsilon", 0)` and `md_get_init("epsilon")`: set and get the
   init values of model parameters.
 - `md_get_data("concentrations", "measurements")` and

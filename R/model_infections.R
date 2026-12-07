@@ -1449,7 +1449,7 @@ R_estimate_gp <- function(
   modeldata <- add_dummies_R_vari(modeldata)
   modeldata <- add_dummies_soft_changepoints(modeldata)
   modeldata <- add_dummies_smooth_derivative(modeldata)
-  md_set("R_sd_change_prior", c(-1, -1))
+  md_set_prior_none("R_sd_change", placeholder = c(-1, -1))
 
   return(modeldata)
   })
@@ -1553,7 +1553,7 @@ seeding_estimate_constant <- function(
     modeldata = modeldata
   )
 
-  md_set("iota_log_seed_sd_prior", numeric(0))
+  md_set_prior_none("iota_log_seed_sd")
   md_set_init("iota_log_seed_sd", numeric(0))
   md_set_init("iota_log_ar_noise", numeric(0))
 
@@ -1850,7 +1850,7 @@ infection_noise_none <- function() {
   model_component("infection_noise_none", "infection_noise", {
     md_set("I_sample", FALSE)
     md_set("I_overdispersion", FALSE)
-    md_set("I_xi_prior", numeric(0))
+    md_set_prior_none("I_xi")
     md_set_init("I_xi", numeric(0))
     md_set_init("I", numeric(0))
     md_set_init("I_log", numeric(0))
@@ -1915,7 +1915,7 @@ infection_noise_estimate <-
         md_get_prior("I_xi"), enforce_positive = TRUE
         ))
     } else {
-      md_set("I_xi_prior", numeric(0))
+      md_set_prior_none("I_xi")
       md_set_init("I_xi", numeric(0))
     }
 

@@ -86,8 +86,8 @@ modeldata_derivations <- function() {
       requires = c(
         "LOD_model", "LOD_scale", "n_averaged",
         "dPCR_total_partitions", "total_partitions_observe",
-        "max_partitions_prior", "partition_loss_mu_prior",
-        "nu_upsilon_c_prior"
+        ".priors$max_partitions", ".priors$partition_loss_mu",
+        ".priors$nu_upsilon_c"
       ),
       fn = function(md) {
         if (md$LOD_model == 0) {

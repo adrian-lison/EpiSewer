@@ -356,10 +356,9 @@ dPCR_partition_priors <- function(args) {
     q95 = args$partition_loss_variation_prior_upper
   )
   list(
-    max_partitions_prior = max_partitions_prior$max_partitions_prior,
-    partition_loss_mu_prior = partition_loss_mu_prior$partition_loss_mu_prior,
-    partition_loss_sigma_prior =
-      partition_loss_sigma_prior$partition_loss_sigma_prior,
+    max_partitions_prior = prior_stan_data(max_partitions_prior),
+    partition_loss_mu_prior = prior_stan_data(partition_loss_mu_prior),
+    partition_loss_sigma_prior = prior_stan_data(partition_loss_sigma_prior),
     partition_loss_max = min(args$partition_loss_max, 1 - 1e-6)
   )
 }
@@ -574,15 +573,15 @@ noise_estimate_ <-
     if (cv_type == "constant") {
       md_set("cv_type", 0)
       md_set("obs_dist", match_obs_dist(distribution))
-      md_set("max_partitions_prior", numeric(0))
-      md_set("partition_loss_mu_prior", numeric(0))
-      md_set("partition_loss_sigma_prior", numeric(0))
+      md_set_prior_none("max_partitions")
+      md_set_prior_none("partition_loss_mu")
+      md_set_prior_none("partition_loss_sigma")
       md_set("partition_loss_max", numeric(0))
       md_set_init("max_partitions", numeric(0))
       md_set_init("partition_loss_mu", numeric(0))
       md_set_init("partition_loss_sigma", numeric(0))
       md_set_init("partition_loss_raw", numeric(0))
-      md_set("nu_upsilon_c_prior", numeric(0))
+      md_set_prior_none("nu_upsilon_c")
       md_set_init("nu_upsilon_c", numeric(0))
       md_set("cv_pre_type", numeric(0))
       md_set("cv_pre_approx_taylor", numeric(0))
@@ -590,10 +589,10 @@ noise_estimate_ <-
     } else if (cv_type == "dPCR") {
       md_set("cv_type", 1)
       if (modeldata$total_partitions_observe) {
-        md_set("max_partitions_prior", numeric(0))
-        md_set("partition_loss_mu_prior", numeric(0))
+        md_set_prior_none("max_partitions")
+        md_set_prior_none("partition_loss_mu")
         md_set("partition_loss_max", numeric(0))
-        md_set("partition_loss_sigma_prior", numeric(0))
+        md_set_prior_none("partition_loss_sigma")
         md_set_init("max_partitions", numeric(0))
         md_set_init("partition_loss_mu", numeric(0))
         md_set_init("partition_loss_sigma", numeric(0))
@@ -710,15 +709,15 @@ noise_estimate_ <-
     } else if (cv_type == "constant_var") {
       md_set("cv_type", 2)
       md_set("obs_dist", match_obs_dist(distribution))
-      md_set("max_partitions_prior", numeric(0))
-      md_set("partition_loss_mu_prior", numeric(0))
-      md_set("partition_loss_sigma_prior", numeric(0))
+      md_set_prior_none("max_partitions")
+      md_set_prior_none("partition_loss_mu")
+      md_set_prior_none("partition_loss_sigma")
       md_set("partition_loss_max", numeric(0))
       md_set_init("max_partitions", numeric(0))
       md_set_init("partition_loss_mu", numeric(0))
       md_set_init("partition_loss_sigma", numeric(0))
       md_set_init("partition_loss_raw", numeric(0))
-      md_set("nu_upsilon_c_prior", numeric(0))
+      md_set_prior_none("nu_upsilon_c")
       md_set_init("nu_upsilon_c", numeric(0))
       md_set("cv_pre_type", numeric(0))
       md_set("cv_pre_approx_taylor", numeric(0))
@@ -751,7 +750,7 @@ noise_estimate_ <-
         }
       })
     } else {
-      md_set("nu_psi_prior", numeric(0))
+      md_set_prior_none("nu_psi")
       md_set_init("nu_psi", numeric(0))
       md_set_init("psi", numeric(0))
     }

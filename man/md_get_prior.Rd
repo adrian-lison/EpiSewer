@@ -8,6 +8,7 @@
 md_get_prior(
   param,
   ...,
+  spec = FALSE,
   default,
   modeldata = md_caller_modeldata(parent.frame())
 )
@@ -27,6 +28,9 @@ md_get_init(
 name, so that a modeldata passed by position cannot be mistaken for a
 default.}
 
+\item{spec}{If \code{TRUE}, \code{md_get_prior()} returns the prior specification
+instead of the numeric prior parameters.}
+
 \item{default}{Value returned if the variable is neither present nor
 derivable. If \code{default} is missing, this raises an error.}
 
@@ -34,17 +38,17 @@ derivable. If \code{default} is missing, this raises an error.}
 calling environment (see \code{\link[=md_caller_modeldata]{md_caller_modeldata()}}).}
 }
 \value{
-The prior parameters or the init value.
+The prior parameters, the prior specification, or the init value.
 }
 \description{
 These functions are shortcuts for \code{\link[=md_get]{md_get()}} that read priors
 and inits by parameter name:
 \itemize{
 \item \code{md_get_prior("R_intercept")} returns the numeric prior parameters of
-\code{R_intercept} as passed to Stan (e.g. \code{c(mu, sigma)}), which is the
-\code{R_intercept_prior} element of the prior specification stored by
-\code{\link[=md_set_prior]{md_set_prior()}}. Priors stored as plain values (e.g. \code{numeric(0)} for
-parameters that are not used) are returned unchanged.
+\code{R_intercept} as passed to Stan (e.g. \code{c(mu, sigma)}). For an unused
+prior (see \code{\link[=md_set_prior_none]{md_set_prior_none()}}), the placeholder is returned. With
+\code{spec = TRUE}, the prior specification stored in \code{.priors} is returned
+instead (see \code{\link[=set_prior]{set_prior()}}).
 \item \code{md_get_init("R_intercept")} returns the init value of \code{R_intercept}.
 }
 }
