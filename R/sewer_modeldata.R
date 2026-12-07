@@ -28,6 +28,14 @@ modeldata_defaults <- function() {
   return(defaults)
 }
 
+#' Names of all model component slots
+#'
+#' @description Returns the names of the slots that model components can fill
+#'   (see [model_component()]). The order in which the slots are executed
+#'   during compilation is given by [component_slot_order()].
+#'
+#' @return A character vector with the slot names.
+#' @keywords internal
 all_components <- function() {
   components <- c(
     "concentrations",
