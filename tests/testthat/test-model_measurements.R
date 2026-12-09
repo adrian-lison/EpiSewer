@@ -140,6 +140,28 @@ test_that("the expected LOD scale uses observed or assumed partitions", {
   )
 })
 
+test_that("the expected LOD scale is set for observed positive partitions", {
+  # the binomial partition model implicitly models non-detects, so the
+  # expected LOD scale must be available although LOD_model is 0
+  job <- build_example_job(
+    measurements = influenza_measurements(
+      concentrations = partitions_observe(),
+      noise = noise_estimate_dPCR(total_partitions_observe = TRUE),
+      LOD = LOD_estimate_dPCR()
+    ),
+    pathogen = "influenza"
+  )
+  data <- job$data
+  expect_equal(data$LOD_model, 0)
+  expect_equal(data$obs_dist, match_obs_dist("binomial"))
+  expect_equal(
+    job$metainfo$LOD_expected_scale,
+    median(data$dPCR_total_partitions) * mean(data$nu_upsilon_c_prior[1:2]) *
+      median(data$n_averaged)
+  )
+  expect_false(is.na(job$metainfo$LOD_expected_scale))
+})
+
 test_that("LOD_none() and LOD_estimate_dPCR() set the LOD model", {
   expect_equal(build_example_job()$data$LOD_model, 0)
   data <- build_example_job(
