@@ -84,17 +84,20 @@ modeldata_derivations <- function() {
     LOD_expected_scale = md_derive(
       provides = ".metainfo$LOD_expected_scale",
       requires = c(
-        "LOD_model", "LOD_scale", "n_averaged",
+        "LOD_model", "LOD_scale", "obs_dist", "n_averaged",
         "dPCR_total_partitions", "total_partitions_observe",
         ".priors$max_partitions", ".priors$partition_loss_mu",
         ".priors$nu_upsilon_c"
       ),
       fn = function(md) {
-        if (md$LOD_model == 0) {
-          scale <- NA
-        } else if (md$LOD_model == 1) {
+        # a binomial model of observed positive partitions (obs_dist 4)
+        # implicitly models non-detects via the dPCR statistics, although no
+        # explicit LOD model is used (LOD_model 0)
+        dPCR_LOD <- md$LOD_model == 2 ||
+          (md$LOD_model == 0 && md$obs_dist == 4)
+        if (md$LOD_model == 1) {
           scale <- md$LOD_scale
-        } else if (md$LOD_model == 2) {
+        } else if (dPCR_LOD) {
           total_partitions_median <- median(md$dPCR_total_partitions)
           n_averaged_median <- median(md$n_averaged)
 
