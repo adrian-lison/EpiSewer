@@ -15,7 +15,7 @@ repo="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 kit="${XDG_CACHE_HOME:-$HOME/.cache}/sbx-kits/episewer-sbx"
 
 mkdir -p "$kit"
-rsync -a --delete "$repo/.devenv/" "$kit/"
+rsync -a --delete --delete-excluded --exclude .DS_Store "$repo/.devenv/" "$kit/"
 
 if [ "${1:-}" = "--stage-only" ]; then
   echo "$kit"
