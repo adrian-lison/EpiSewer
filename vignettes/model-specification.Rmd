@@ -22,7 +22,6 @@ library(EpiSewer)
 ```
 
 ```{r, eval = TRUE, include = FALSE}
-require(emo)
 library(ggplot2)
 ```
 
@@ -115,14 +114,14 @@ To find out which modeling functions are available for a given component, you ca
 EpiSewer::component_functions("infection_noise")
 ```
 
-#### `r emo::ji("bulb")` Multiple modeling options
+#### 💡 Multiple modeling options
 Some components have multiple versions of the same modeling function type. For example, there are several approaches to estimate the reproduction number, such as `R_estimate_gp()` (Gaussian process), `R_estimate_rw()` (random walk), `R_estimate_ets()` (exponential smoothing), `R_estimate_splines()` (smoothing splines) and more.
 
 ```{r}
 EpiSewer::component_functions("R")
 ```
 
-#### `r emo::ji("exclamation_mark")` Modeling restrictions
+#### ❗ Modeling restrictions
 Not all components support all modeling types. For example, `EpiSewer` currently only offers `generation_dist_assume()`, but not `generation_dist_estimate`, `generation_dist_calibrate`, or `generation_dist_observe`.
 
 ```{r}
@@ -157,7 +156,7 @@ EpiSewer(
 
 What happens under the hood is that when individual model components are not provided with the data or assumptions they need, they search the data and assumption arguments passed to the `EpiSewer()` function.
 
-`r emo::ji("bulb")` It is always possible to mix both approaches and specify data or assumptions explicitly in the model component:
+💡 It is always possible to mix both approaches and specify data or assumptions explicitly in the model component:
 
 ```{r, eval = FALSE}
 # Leave out flows from the data

@@ -11,11 +11,6 @@ if (length(to_install) > 0) {
   install.packages(to_install)
 }
 
-if (!requireNamespace("emo", quietly = TRUE)) {
-  message("Installing missing package: hadley/emo from github")
-  remotes::install_github("hadley/emo")
-}
-
 if (!requireNamespace("vscDebugger", quietly = TRUE)) {
   message("Installing missing package: vscDebugger from R-universe")
   install.packages("vscDebugger", repos = "https://manuelhentschel.r-universe.dev")

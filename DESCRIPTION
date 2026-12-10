@@ -53,12 +53,10 @@ Suggests:
     testthat (>= 3.0.0),
     zoo
 Config/Needs/website:
-    r-lib/pkgdown,
-    hadley/emo
+    r-lib/pkgdown
 Config/Needs/readme:
     rmarkdown,
-    ropensci/allcontributors,
-    hadley/emo
+    ropensci/allcontributors
 Remotes:
     stan-dev/cmdstanr
 SystemRequirements:
