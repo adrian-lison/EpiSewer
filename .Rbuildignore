@@ -18,3 +18,4 @@
 ^\.conda$
 ^\.lintr$
 ^vignettes/local$
+^\.git-blame-ignore-revs$
