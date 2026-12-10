@@ -15,13 +15,9 @@ knitr::opts_chunk$set(
 )
 ```
 
-```{r, eval = TRUE, include = FALSE}
-require(emo)
-```
-
 This vignette repeats the introductory example from the [README](../index.html), but shows how to specify the different modules and components in `EpiSewer` explicitly.
 
-`r emo::ji("bulb")` For a conceptual overview over modules and components, we recommend to first read the `vignette("model-specification")` vignette.
+💡 For a conceptual overview over modules and components, we recommend to first read the `vignette("model-specification")` vignette.
 
 ### Loading the package
 
@@ -81,7 +77,7 @@ ww_measurements
 ```
 
 
-`r emo::ji("exclamation_mark")` Note that the modeling functions above have further arguments, and `EpiSewer` will use default settings if they are not specified. For example, we could set a custom prior on the measurement noise as follows:
+❗ Note that the modeling functions above have further arguments, and `EpiSewer` will use default settings if they are not specified. For example, we could set a custom prior on the measurement noise as follows:
 
 ```{r,}
 ww_measurements2 <- model_measurements(
@@ -92,7 +88,7 @@ ww_measurements2 <- model_measurements(
 )
 ```
 
-`r emo::ji("right_arrow")` To find out which options are available for a given modeling function, check out its function documentation.
+➡️ To find out which options are available for a given modeling function, check out its function documentation.
 
 Before we move to the next module, remember that there can be multiple modeling options for a component, and `EpiSewer` offers one modeling function for each option. To see all available options, you can use `component_functions()`:
 
@@ -238,7 +234,7 @@ ww_infections <- model_infections(
 
 because the `R`, `seeding`, and `infection_noise` component used the defaults. No default is given for the generation time distribution, since it is pathogen-specific.
 
-`r emo::ji("bulb")` An advantage of coding each component explicitly is that your modeling decisions are clearly documented.
+💡 An advantage of coding each component explicitly is that your modeling decisions are clearly documented.
 
 ### Settings
 

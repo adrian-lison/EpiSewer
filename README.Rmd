@@ -14,10 +14,6 @@ knitr::opts_chunk$set(
 )
 ```
 
-```{r, eval = TRUE, include = FALSE}
-require(emo)
-```
-
 <a href='https://adrian-lison.github.io/EpiSewer/'><img src='man/figures/EpiSewer_logo.png' align="right" width="95" alt="EpiSewer package website"/></a>
 
 # EpiSewer: Estimate Epidemiological Parameters from Wastewater Measurements
@@ -46,31 +42,31 @@ knitr::include_graphics("man/figures/forecasting_example_IAV.gif")
 
 ## Model highlights
 **Measurements**  
-`r emo::ji("star")` Non-daily / missing measurements  
-`r emo::ji("star")` Multiple measurements (replicates) per sample  
-`r emo::ji("star")` Multi-day composite samples  
-`r emo::ji("star")` Accurate dPCR noise model  
-`r emo::ji("star")` Limit of detection (LOD) model  
+⭐ Non-daily / missing measurements  
+⭐ Multiple measurements (replicates) per sample  
+⭐ Multi-day composite samples  
+⭐ Accurate dPCR noise model  
+⭐ Limit of detection (LOD) model  
 
 **Sampling**  
-`r emo::ji("star")` Integrated outlier detection  
-`r emo::ji("star")` Sample batch effects (e.g. weekday or age-of-sample effects)  
+⭐ Integrated outlier detection  
+⭐ Sample batch effects (e.g. weekday or age-of-sample effects)  
 
 **Sewer**  
-`r emo::ji("star")` Flow normalization  
-`r emo::ji("star")` Sewer residence time distributions  
+⭐ Flow normalization  
+⭐ Sewer residence time distributions  
 
 **Shedding**  
-`r emo::ji("star")` Shedding load distributions (with uncertainty)  
-`r emo::ji("star")` Individual-level shedding load variation
+⭐ Shedding load distributions (with uncertainty)  
+⭐ Individual-level shedding load variation
 
 **Infections**  
-`r emo::ji("star")` Stochastic infection model with overdispersion  
-`r emo::ji("star")` Flexible $R_t$ smoothing (Gaussian process, random walk, exponential smoothing, splines, changepoint models)  
-`r emo::ji("star")` Transmission indicators: $R_t$, growth rate, doubling time, and more  
+⭐ Stochastic infection model with overdispersion  
+⭐ Flexible $R_t$ smoothing (Gaussian process, random walk, exponential smoothing, splines, changepoint models)  
+⭐ Transmission indicators: $R_t$, growth rate, doubling time, and more  
 
 **Forecast**  
-`r emo::ji("star")` Probabilistic forecasts of $R_t$, infections, concentrations and more
+⭐ Probabilistic forecasts of $R_t$, infections, concentrations and more
 
 ## Installing the package
 
@@ -82,10 +78,10 @@ remotes::install_github("adrian-lison/EpiSewer", dependencies = TRUE)
 
 `EpiSewer` requires a Stan sampling backend. There are two options:
 
-- `r emo::ji("wrench")` **Install CmdStan locally**: See the [cmdstan installation vignette](https://adrian-lison.github.io/EpiSewer/articles/cmdstan-installation.html) for step-by-step instructions.
-- `r emo::ji("whale")` **Use a Docker container**: If you cannot install CmdStan on your system, you can run EpiSewer inside a pre-built Docker image. See the [docker vignette](https://adrian-lison.github.io/EpiSewer/articles/docker-backend.html) for instructions.
+- 🔧 **Install CmdStan locally**: See the [cmdstan installation vignette](https://adrian-lison.github.io/EpiSewer/articles/cmdstan-installation.html) for step-by-step instructions.
+- 🐳 **Use a Docker container**: If you cannot install CmdStan on your system, you can run EpiSewer inside a pre-built Docker image. See the [docker vignette](https://adrian-lison.github.io/EpiSewer/articles/docker-backend.html) for instructions.
 
-#### Snakemake workflow `r emo::ji("snake")`
+#### Snakemake workflow 🐍
 `EpiSewer` can also be used with pipeline orchestration software - see [here](https://github.com/adrian-lison/EpiSewer-snakemake) for a Snakemake workflow example.
 
 ## Introduction
@@ -150,7 +146,7 @@ in both cases).
 ```{r}
 data_zurich$flows
 ```
-`r emo::ji("exclamation_mark")` Note: It's not a problem if you only have flow
+❗ Note: It's not a problem if you only have flow
 data on dates with measurements. However, for each measured date, there must
 also be a flow value. If flow information is missing for measured dates, please
 make sure to impute it using a suitable method before passing it to `EpiSewer`
@@ -208,7 +204,7 @@ ww_assumptions <- sewer_assumptions(
 )
 ```
 
-`r emo::ji("bulb")` Sometimes, shedding load distributions are instead specified
+💡 Sometimes, shedding load distributions are instead specified
 in *days since infection*. In that case, you can use `shedding_reference =
 "infection"` and don’t need to supply an incubation period distribution.
 
@@ -235,7 +231,7 @@ ww_result <- EpiSewer(
 )
 ```
 
-`r emo::ji("bulb")` We are here using a shorthand version of the `EpiSewer()` function which uses all available default settings. To find out how the `EpiSewer` model can be customized, see the [model specification](https://adrian-lison.github.io/EpiSewer/articles/model-specification.html) and [detailed example](https://adrian-lison.github.io/EpiSewer/articles/detailed-example.html) vignettes.
+💡 We are here using a shorthand version of the `EpiSewer()` function which uses all available default settings. To find out how the `EpiSewer` model can be customized, see the [model specification](https://adrian-lison.github.io/EpiSewer/articles/model-specification.html) and [detailed example](https://adrian-lison.github.io/EpiSewer/articles/detailed-example.html) vignettes.
 
 ```{r, include = FALSE}
 cache_file <- file.path("data", "result_example.rds")
@@ -328,7 +324,7 @@ have already been growing for 3 weeks or longer.
 plot_growth_report(ww_result, date = "2022-02-19")
 ```
 
-`r emo::ji("bulb")` `EpiSewer` also provides further indicators of transmission dynamics,
+💡 `EpiSewer` also provides further indicators of transmission dynamics,
 see e.g. `plot_growth_rate()` and `plot_doubling_time()`. These can
 however be more volatile and sometimes difficult to interpret.
 
@@ -389,7 +385,7 @@ In particular, we can print a concise summary of the modeling details (the `EpiS
 ```{r}
 ww_result$job$model
 ```
-`r emo::ji("right_arrow")` Check out the [model specification](https://adrian-lison.github.io/EpiSewer/articles/model-specification.html) and [detailed example](https://adrian-lison.github.io/EpiSewer/articles/detailed-example.html) vignettes to better understand the modeling details and customize the `EpiSewer` model.
+➡️ Check out the [model specification](https://adrian-lison.github.io/EpiSewer/articles/model-specification.html) and [detailed example](https://adrian-lison.github.io/EpiSewer/articles/detailed-example.html) vignettes to better understand the modeling details and customize the `EpiSewer` model.
 
 The `summary` attribute stores summarized results for important parameters from the model.
 ```{r}

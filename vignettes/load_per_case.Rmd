@@ -66,7 +66,7 @@ or using the `load_per_case_calibrate()` function:
 load_per_case_calibrate(min_cases = 30)
 ```
 
-`r emo::ji("exclamation_mark")` Note that the default is deliberately not
+❗ Note that the default is deliberately not
 `min_cases=1`. This is because the continuous approximations used by the
 stochastic infection model of EpiSewer start to break down when infections
 numbers become extremely small. This can affect sampling speed and accuracy of

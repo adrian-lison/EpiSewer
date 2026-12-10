@@ -12,6 +12,7 @@
 ^CONTRIBUTING\.md$
 ^Dockerfile$
 ^README\.Rmd$
+^README\.ipynb$
 ^build_README\.R$
 ^docker$
 ^inst/stan/EpiSewer_main$

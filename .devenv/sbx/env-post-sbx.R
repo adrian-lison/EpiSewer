@@ -14,11 +14,6 @@ install_if_missing <- function(pkgs, ...) {
 # CRAN packages not taken from conda-forge
 install_if_missing(c("extraDistr"))
 
-# GitHub packages
-if (!requireNamespace("emo", quietly = TRUE)) {
-  remotes::install_github("hadley/emo", upgrade = "never")
-}
-
 # vscDebugger is deliberately omitted (no VS Code inside the sandbox).
 
 message("sbx post-installation completed.")
