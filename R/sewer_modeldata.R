@@ -15,7 +15,7 @@ modeldata_descriptions <- function() {
     ".metainfo$initial_cases_crude" =
       "empirical estimate for #cases at start of time period"
   )
-  return(descriptions)
+  descriptions
 }
 
 modeldata_defaults <- function() {
@@ -25,7 +25,7 @@ modeldata_defaults <- function() {
     ".priors$eta" = set_prior_none("eta"),
     ".init$eta" = numeric(0)
   )
-  return(defaults)
+  defaults
 }
 
 #' Names of all model component slots
@@ -57,5 +57,5 @@ all_components <- function() {
     "horizon",
     "damping"
   )
-  return(components)
+  components
 }

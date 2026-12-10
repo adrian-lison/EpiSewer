@@ -70,7 +70,8 @@ test_that("the dimensions of all configurations are consistent", {
 
     # time series of infections and Rt
     expect_equal(
-      meta$length_I, data$L + data$S + data$D + data$T, info = info
+      meta$length_I, data$L + data$S + data$D + data$T,
+      info = info
     )
     expect_equal(meta$length_R, meta$length_I - data$G, info = info)
     expect_equal(meta$length_seeding, data$G + data$se, info = info)

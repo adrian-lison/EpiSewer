@@ -132,7 +132,7 @@ parameter (often called beta). Note that \emph{smaller} values of \code{beta} in
 \emph{stronger} smoothing. In particular, \code{beta = 1} means that only the last
 trend is used.
 \item The damping determines how long a previous trend continues into the
-future before it levels of to a stationary time series. The strength of
+future before it levels off to a stationary time series. The strength of
 damping is controlled by a damping parameter (often called phi). Note
 that \emph{smaller} values of \code{phi} indicate \emph{stronger} damping. In particular,
 \code{phi = 1} means no damping. Values below \code{phi = 0.8} are seldom in

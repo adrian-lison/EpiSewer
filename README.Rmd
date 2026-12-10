@@ -137,7 +137,7 @@ sparse by keeping only measurements that were made on
 *Mondays* and *Thursdays.* This means we will only have two measurements
 per week.
 ```{r}
-measurements_sparse <- data_zurich$measurements[,weekday := weekdays(data_zurich$measurements$date)][weekday %in% c("Monday","Thursday"),]
+measurements_sparse <- data_zurich$measurements[, weekday := weekdays(data_zurich$measurements$date)][weekday %in% c("Monday", "Thursday"), ]
 head(measurements_sparse, 10)
 ```
 
@@ -177,7 +177,7 @@ ww_data <- sewer_data(
   measurements = measurements_sparse,
   flows = data_zurich$flows,
   cases = data_zurich$cases # cases are optional
-  )
+)
 ```
 
 ### Assumptions
@@ -231,7 +231,7 @@ ww_result <- EpiSewer(
   assumptions = ww_assumptions,
   fit_opts = set_fit_opts(sampler = sampler_stan_mcmc(
     iter_warmup = 500, iter_sampling = 500, chains = 4, seed = 42
-    ))
+  ))
 )
 ```
 
@@ -354,7 +354,7 @@ signal of the infections.
 plot_infections(ww_result)
 ```
 
-Note that because we supplied case data, the estimated infections *rougly* match
+Note that because we supplied case data, the estimated infections *roughly* match
 the case numbers (plotted in blue below). Nevertheless, the infections plot shown
 here should only be used for diagnostic purposes, for example to ensure that the
 trend looks sensible and that the scale of infections is not unrealistic (not

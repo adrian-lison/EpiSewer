@@ -72,7 +72,7 @@ the number of cases using the supplied wastewater measurements and shedding
 assumptions, and then infer the missing quantiles based on this. If none of
 the quantiles are provided, they are set to be roughly 1/10 and 10 times
 the empirical median estimate. We note that this is a violation of Bayesian
-principles (data must not be used to inform priors) - but a neglectable
+principles (data must not be used to inform priors) - but a negligible
 one, since it only ensures that the seeding is modeled on the right order
 of magnitude and does not have relevant impacts on later Rt estimates.
 

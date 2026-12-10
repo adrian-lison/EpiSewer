@@ -1,22 +1,22 @@
 #' Model the sewage process
 #'
 #' @description This module function is used to specify the components of the
-#'  `sewage` module in `EpiSewer`.
+#'   `sewage` module in `EpiSewer`.
 #'
 #' @description Each component can be specified using one or several helper
-#'  functions (see available options below). See the documentation of the
-#'  individual helper functions to adjust model priors and further settings.
+#'   functions (see available options below). See the documentation of the
+#'   individual helper functions to adjust model priors and further settings.
 #'
 #' @param flows Daily flow volumes at the sampling site. The flow can change due
 #'   to rainfall or industrial discharge, and directly influences pathogen
 #'   concentrations in the wastewater. Modeling options:
-#' `r component_functions_("flows")`
+#'   `r component_functions_("flows")`
 #' @param residence_dist Sewer residence time distribution for pathogen
 #'   particles. By default, `EpiSewer` assumes that particles arrive at the
 #'   sampling site within the day of shedding. However, for larger sewage
 #'   systems, particles may travel longer than a day depending on where and
 #'   when they were shed into the wastewater. Modeling options:
-#' `r component_functions_("residence_dist")`
+#'   `r component_functions_("residence_dist")`
 #'
 #' @return A module object containing the components of the
 #'   `sewage` module.
@@ -54,16 +54,20 @@ model_sewage <- function(
 #' @export
 #' @family flow models
 flows_assume <- function(flow_constant) {
-  model_component("flows_assume", "flows", {
-    all_dates <-
-      seq.Date(
-        md_get_metainfo("T_start_date"),
-        md_get_metainfo("T_end_date") + md_get_metainfo("forecast_horizon"),
-        by = "1 day"
-      )
-    md_set("flow", rep(flow_constant, length(all_dates)))
-    return(modeldata)
-  })
+  model_component(
+    "flows_assume",
+    "flows",
+    {
+      all_dates <-
+        seq.Date(
+          md_get_metainfo("T_start_date"),
+          md_get_metainfo("T_end_date") + md_get_metainfo("forecast_horizon"),
+          by = "1 day"
+        )
+      md_set("flow", rep(flow_constant, length(all_dates)))
+      return(modeldata)
+    }
+  )
 }
 
 #' Observe wastewater flows
@@ -85,121 +89,127 @@ flows_assume <- function(flow_constant) {
 #' @inherit template_model_helpers return
 #' @export
 #' @family flow models
-flows_observe <-
-  function(flows = NULL,
-           date_col = "date",
-           flow_col = "flow") {
-    model_component("flows_observe", "flows",
-      {
-        flows <- md_get_data("flows", "flows")
-        md_set_staging("flows", flows)
+flows_observe <- function(
+    flows = NULL,
+    date_col = "date",
+    flow_col = "flow") {
+  model_component(
+    "flows_observe",
+    "flows",
+    {
+      flows <- md_get_data("flows", "flows")
+      md_set_staging("flows", flows)
 
-        T_start_date <- md_get_metainfo("T_start_date")
-        T_end_date <- md_get_metainfo("T_end_date")
-        forecast_horizon <- md_get_metainfo("forecast_horizon")
-        measured_dates <- md_get_metainfo("measured_dates")
+      T_start_date <- md_get_metainfo("T_start_date")
+      T_end_date <- md_get_metainfo("T_end_date")
+      forecast_horizon <- md_get_metainfo("forecast_horizon")
+      measured_dates <- md_get_metainfo("measured_dates")
 
-        required_data_cols <- c(date_col, flow_col)
-        if (!all(required_data_cols %in% names(flows))) {
-          cli::cli_abort(
-            c(paste(
+      required_data_cols <- c(date_col, flow_col)
+      if (!all(required_data_cols %in% names(flows))) {
+        cli::cli_abort(
+          c(
+            paste(
               "The following columns must be present",
               "in the provided flow `data.frame`:",
               paste(required_data_cols, collapse = ", ")
             ),
-            paste("Please adjust the `data.frame` or specify the right column",
-                  "names via the `_col` arguments of this function."))
+            paste(
+              "Please adjust the `data.frame` or specify the right column",
+              "names via the `_col` arguments of this function."
+            )
           )
-        }
-
-        flows = as.data.table(flows)[, .SD, .SDcols = required_data_cols]
-        flows <- setnames(
-          flows, old = c(date_col, flow_col), new = c("date", "flow")
         )
-        md_set_metainfo("flows_cols", list(
-          date_col = date_col,
-          flow_col = flow_col
-        ))
+      }
 
-        flows <- check_date_column(flows, date_col)
+      flows <- as.data.table(flows)[, .SD, .SDcols = required_data_cols]
+      flows <- setnames(
+        flows,
+        old = c(date_col, flow_col), new = c("date", "flow")
+      )
+      md_set_metainfo("flows_cols", list(
+        date_col = date_col,
+        flow_col = flow_col
+      ))
 
-        if (any(duplicated(flows, by = "date"))) {
-          flows <- unique(flows, by = c("date", "flow"))
-          if (any(duplicated(flows, by = "date"))) { # if still duplicates
-            cli::cli_abort(
-              "Flow data is ambigious, duplicate dates with different values found."
-              )
-          }
+      flows <- check_date_column(flows, date_col)
+
+      if (any(duplicated(flows, by = "date"))) {
+        flows <- unique(flows, by = c("date", "flow"))
+        if (any(duplicated(flows, by = "date"))) { # if still duplicates
+          cli::cli_abort(
+            "Flow data is ambiguous, duplicate dates with different values found."
+          )
         }
+      }
 
-        all_dates <-
-          seq.Date(
-            T_start_date,
-            T_end_date + forecast_horizon,
-            by = "1 day"
-          )
-        missing_flow_dates <-
-          lubridate::as_date(
-            setdiff(all_dates, flows[!is.na(flow), date])
-          )
-        if (length(missing_flow_dates) > 0) {
-          if (any(missing_flow_dates %in% measured_dates)) {
+      all_dates <-
+        seq.Date(
+          T_start_date,
+          T_end_date + forecast_horizon,
+          by = "1 day"
+        )
+      missing_flow_dates <-
+        lubridate::as_date(
+          setdiff(all_dates, flows[!is.na(flow), date])
+        )
+      if (length(missing_flow_dates) > 0) {
+        if (any(missing_flow_dates %in% measured_dates)) {
           cli::cli_abort(paste(
             "Missing flow values for the following sampled dates:",
             paste(lubridate::as_date(intersect(
               missing_flow_dates,
               measured_dates
-              )), collapse = ", ")
+            )), collapse = ", ")
           ))
+        } else {
+          n_estimate <- sum(missing_flow_dates <= T_end_date)
+          n_forecast <- sum(missing_flow_dates > T_end_date)
+          if (n_forecast == 0) {
+            text_dates <- paste(n_estimate, "unsampled dates")
+          } else if (n_estimate == 0) {
+            text_dates <- paste(n_forecast, "forecasting dates")
           } else {
-            n_estimate <- sum(missing_flow_dates <= T_end_date)
-            n_forecast <- sum(missing_flow_dates > T_end_date)
-            if (n_forecast == 0) {
-              text_dates <- paste(n_estimate, "unsampled dates")
-            } else if (n_estimate == 0) {
-              text_dates <- paste(n_forecast, "forecasting dates")
-            } else {
-              text_dates <- paste(
-                n_estimate, "unsampled and", n_forecast, "forecasting dates"
-                )
-            }
-            cli::cli_inform(c(
-              "!" = paste(
-                "EpiSewer will impute missing flow data for", text_dates,
-                "using the median flow value."),
-              "*" = paste(
-                 "This has no impact on model fitting and Rt estimation -",
-                "but means that absolute concentrations on these",
-                "unobserved dates may not be accurately predicted."),
-              "*" = paste(
-                "To disable this warning, please impute the missing",
-                "flow data manually before running EpiSewer.")
-            ))
-
-            flows <- flows[
-              CJ(date = all_dates, unique=TRUE),
-              on=.(date)
-            ]
-            median_flow <- median(flows$flow, na.rm = TRUE)
-            setnafill(flows, fill = median_flow, cols = "flow")
+            text_dates <- paste(
+              n_estimate, "unsampled and", n_forecast, "forecasting dates"
+            )
           }
-        }
-        if (any(flows$flow==0)) {
-          cli::cli_abort("Flow data must not contain zero flows.")
-        }
-        flows <-
-          flows[
-            date >= T_start_date &
-            date <= T_end_date + forecast_horizon,
-            ]
-        flows <- setorderv(flows, cols = "date")
-        md_set("flow", flows$flow)
+          cli::cli_inform(c(
+            "!" = paste(
+              "EpiSewer will impute missing flow data for", text_dates,
+              "using the median flow value."
+            ),
+            "*" = paste(
+              "This has no impact on model fitting and Rt estimation -",
+              "but means that absolute concentrations on these",
+              "unobserved dates may not be accurately predicted."
+            ),
+            "*" = paste(
+              "To disable this warning, please impute the missing",
+              "flow data manually before running EpiSewer."
+            )
+          ))
 
-        return(modeldata)
-      },
-      requires_data = "flows"
-    )
-  }
+          flows <- flows[
+            CJ(date = all_dates, unique = TRUE),
+            on = .(date)
+          ]
+          median_flow <- median(flows$flow, na.rm = TRUE)
+          setnafill(flows, fill = median_flow, cols = "flow")
+        }
+      }
+      if (any(flows$flow == 0)) {
+        cli::cli_abort("Flow data must not contain zero flows.")
+      }
+      flows <- flows[date >= T_start_date & date <= T_end_date + forecast_horizon, ]
+      flows <- setorderv(flows, cols = "date")
+      md_set("flow", flows$flow)
+
+      return(modeldata)
+    },
+    requires_data = "flows"
+  )
+}
 
 #' Assume a sewer residence time distribution
 #'
@@ -225,18 +235,20 @@ flows_observe <-
 #'
 #' # 1/4 of particles only arrives after one day
 #' residence_dist_assume(residence_dist = c(0.75, 0.25))
-residence_dist_assume <-
-  function(residence_dist = NULL) {
-    model_component("residence_dist_assume", "residence_dist",
-      {
-        residence_dist <- md_get_assumptions("residence_dist", "residence_dist")
-        residence_dist <- check_dist(
-          residence_dist, "residence time distribution", min_length = 1
-          )
-        md_set("D", length(residence_dist) - 1)
-        md_set("residence_dist", residence_dist)
-        return(modeldata)
-      },
-      requires_assumptions = "residence_dist"
-    )
-  }
+residence_dist_assume <- function(residence_dist = NULL) {
+  model_component(
+    "residence_dist_assume",
+    "residence_dist",
+    {
+      residence_dist <- md_get_assumptions("residence_dist", "residence_dist")
+      residence_dist <- check_dist(
+        residence_dist, "residence time distribution",
+        min_length = 1
+      )
+      md_set("D", length(residence_dist) - 1)
+      md_set("residence_dist", residence_dist)
+      return(modeldata)
+    },
+    requires_assumptions = "residence_dist"
+  )
+}

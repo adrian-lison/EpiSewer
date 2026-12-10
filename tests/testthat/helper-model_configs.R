@@ -342,7 +342,8 @@ influenza_measurements <- function(...) {
 stan_model_variables <- function() {
   stan_file <- system.file("stan", "EpiSewer_main.stan", package = "EpiSewer")
   model <- cmdstanr::cmdstan_model(
-    stan_file, include_paths = dirname(stan_file), compile = FALSE
+    stan_file,
+    include_paths = dirname(stan_file), compile = FALSE
   )
   model$variables()
 }

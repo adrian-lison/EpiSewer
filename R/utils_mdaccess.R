@@ -562,7 +562,8 @@ md_get_assumptions <- function(slot, arg, ..., central = arg,
   rlang::check_dots_empty()
   force(modeldata)
   take_input(
-    slot, arg, central = central, type = "assumptions", modeldata = modeldata
+    slot, arg,
+    central = central, type = "assumptions", modeldata = modeldata
   )
 }
 

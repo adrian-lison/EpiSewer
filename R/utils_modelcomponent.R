@@ -39,8 +39,9 @@ model_component <- function(name, slot, .e,
   if (!is.character(name) || length(name) != 1) {
     cli::cli_abort("`name` must be a single character string", .internal = TRUE)
   }
-  if (!is.character(slot) || length(slot) != 1 ||
-      !slot %in% all_components()) {
+  if (
+    !is.character(slot) || length(slot) != 1 || !slot %in% all_components()
+  ) {
     cli::cli_abort(
       paste0("`slot` must be one of: ", paste(all_components(), collapse = ", ")),
       .internal = TRUE

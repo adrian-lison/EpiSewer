@@ -1,4 +1,3 @@
-
 test_that("Default SARS-CoV-2 Zurich example works", {
   job <- EpiSewer(
     data = ww_data_SARS_CoV_2_Zurich,
@@ -7,8 +6,7 @@ test_that("Default SARS-CoV-2 Zurich example works", {
   )
   job <- suppressWarnings(test_run(job))
   expect_true(check_result_valid(job))
-}
-)
+})
 
 test_that("Default Influenza A Zurich example works", {
   job <- EpiSewer(
@@ -21,8 +19,7 @@ test_that("Default Influenza A Zurich example works", {
   )
   job <- suppressWarnings(test_run(job))
   expect_true(check_result_valid(job))
-}
-)
+})
 
 test_that("Basic forecast Influenza A Zurich example works", {
   job <- EpiSewer(
@@ -36,8 +33,7 @@ test_that("Basic forecast Influenza A Zurich example works", {
   )
   job <- suppressWarnings(test_run(job))
   expect_true(check_result_has_forecast(job))
-}
-)
+})
 
 test_that("Influenza A Zurich example works with complex model", {
   job <- EpiSewer(
@@ -52,7 +48,7 @@ test_that("Influenza A Zurich example works with complex model", {
       sample_effects = sample_effects_estimate_weekday(
         effect_prior_mu = 0,
         effect_prior_sigma = 0.4
-        )
+      )
     ),
     sewage = model_sewage(
       residence_dist = residence_dist_assume(residence_dist = c(0.8, 0.2)),
@@ -71,26 +67,29 @@ test_that("Influenza A Zurich example works with complex model", {
         prior_weights = c(0.7, 0.3),
         weight_alpha = 1
       ),
-      #shedding_dist = shedding_dist_assume(shedding_dist = ww_assumptions_influenza_Zurich$shedding_dist, shedding_reference = "symptom_onset"),
+      # nolint start: commented_code_linter.
+      # Alternative:
+      # shedding_dist = shedding_dist_assume(
+      #   shedding_dist = ww_assumptions_influenza_Zurich$shedding_dist,
+      #   shedding_reference = "symptom_onset"
+      # ),
+      # nolint end
       incubation_dist = incubation_dist_assume(incubation_dist = c(1))
     ),
     infections = model_infections(
       generation_dist = generation_dist_assume(
         generation_dist = ww_assumptions_influenza_Zurich$generation_dist
-        ),
+      ),
       R = R_estimate_gp(),
       seeding = seeding_estimate_growth(),
       infection_noise = infection_noise_estimate(overdispersion = TRUE)
-      ),
+    ),
     forecast = model_forecast(
       horizon = horizon_assume(7),
       damping = damping_assume(damping = 0.9)
-      ),
+    ),
     run_fit = FALSE
   )
   job <- suppressWarnings(test_run(job))
   expect_true(check_result_has_forecast(job))
-}
-)
-
-
+})

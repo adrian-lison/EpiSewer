@@ -32,8 +32,9 @@
 #'   `forecast` module.
 #' @export
 #' @family module functions
-model_forecast <- function(horizon = horizon_none(),
-                           damping = damping_assume(damping = 0.95)) {
+model_forecast <- function(
+    horizon = horizon_none(),
+    damping = damping_assume(damping = 0.95)) {
   verify_is_component(horizon, "horizon")
   verify_is_component(damping, "damping")
   return(new_module("forecast", list(horizon = horizon, damping = damping)))
@@ -48,11 +49,15 @@ model_forecast <- function(horizon = horizon_none(),
 #' @inherit template_model_helpers return
 #' @export
 horizon_none <- function() {
-  model_component("horizon_none", "horizon", {
-    md_set("h", 0)
-    md_set_metainfo("forecast_horizon", 0)
-    return(modeldata)
-  })
+  model_component(
+    "horizon_none",
+    "horizon",
+    {
+      md_set("h", 0)
+      md_set_metainfo("forecast_horizon", 0)
+      return(modeldata)
+    }
+  )
 }
 
 #' Specify the forecast horizon
@@ -71,11 +76,15 @@ horizon_none <- function() {
 #' @inherit template_model_helpers return
 #' @export
 horizon_assume <- function(horizon) {
-  model_component("horizon_assume", "horizon", {
-    md_set("h", horizon)
-    md_set_metainfo("forecast_horizon", horizon)
-    return(modeldata)
-  })
+  model_component(
+    "horizon_assume",
+    "horizon",
+    {
+      md_set("h", horizon)
+      md_set_metainfo("forecast_horizon", horizon)
+      return(modeldata)
+    }
+  )
 }
 
 #' Do not dampen forecasts
@@ -87,10 +96,14 @@ horizon_assume <- function(horizon) {
 #' @inherit template_model_helpers return
 #' @export
 damping_none <- function() {
-  model_component("damping_none", "damping", {
-    md_set("forecast_damping", 1)
-    return(modeldata)
-  })
+  model_component(
+    "damping_none",
+    "damping",
+    {
+      md_set("forecast_damping", 1)
+      return(modeldata)
+    }
+  )
 }
 
 #' Dampen forecasts
@@ -110,8 +123,12 @@ damping_none <- function() {
 #' @inherit template_model_helpers return
 #' @export
 damping_assume <- function(damping = 0.95) {
-  model_component("damping_assume", "damping", {
-    md_set("forecast_damping", damping)
-    return(modeldata)
-  })
+  model_component(
+    "damping_assume",
+    "damping",
+    {
+      md_set("forecast_damping", damping)
+      return(modeldata)
+    }
+  )
 }

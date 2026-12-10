@@ -25,7 +25,7 @@ check_result_valid <- function(result) {
   if (!all(c("R", "samples") %in% names(result$summary))) {
     stop("Summary is missing R and/or samples.")
   }
-  return(invisible(TRUE))
+  invisible(TRUE)
 }
 
 check_result_has_forecast <- function(result) {
@@ -36,12 +36,12 @@ check_result_has_forecast <- function(result) {
   if (result$job$metainfo$forecast_horizon == 0) {
     stop("Forecast horizon is zero.")
   }
-  R_forecast <- result$summary$R[type == "forecast",]
+  R_forecast <- result$summary$R[type == "forecast", ]
   if (nrow(R_forecast) == 0) {
     stop("Result has no forecast entries.")
   }
   if (nrow(R_forecast) != result$job$metainfo$forecast_horizon) {
     stop("Result has wrong number of forecast dates")
   }
-  return(invisible(TRUE))
+  invisible(TRUE)
 }

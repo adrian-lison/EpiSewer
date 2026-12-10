@@ -14,7 +14,7 @@ extract_dims_df <- function(df, col) {
   df <- cbind(stringr::str_remove(df[[col]], "\\[.+\\]"), df)
   names(df)[1:(max_ndims + 1)] <-
     c("var_name", paste0("dim", 1:max_ndims))
-  return(df)
+  df
 }
 
 map_dates_1d_df <- function(fit_summary, date_mapping) {
@@ -22,7 +22,7 @@ map_dates_1d_df <- function(fit_summary, date_mapping) {
   fit_summary <- cbind(date = date_mapping[fit_summary$dim1], fit_summary)
   fit_summary <- subset(fit_summary, select = -c(var_name, dim1, variable))
   setDT(fit_summary)
-  return(fit_summary)
+  fit_summary
 }
 
 # T_shift: how much does the variable lead or lag the time from 1:T?
@@ -36,7 +36,8 @@ get_summary_1d_date <- function(fit, var, T_shift, .metainfo,
     date_mapping = seq.Date(
       .metainfo$T_start_date - T_shift, .metainfo$T_end_date,
       by = "1 day"
-    ))
+    )
+  )
   types <- list(
     type = factor("estimate", levels = c("estimate", "forecast"))
   )
@@ -51,30 +52,35 @@ get_summary_1d_date <- function(fit, var, T_shift, .metainfo,
     types$type_forecast <- factor("forecast", levels = c("estimate", "forecast"))
   }
 
-  var_summary <- rbindlist(mapply(function(variable, dates, type) {
-    if (is.null(variable)) {return(NULL)}
-    var_summary <- fit$summary(
-      variable,
-      mean = function(x) mean(x, na.rm = TRUE),
-      median = function(x) median(x, na.rm = TRUE),
-      function(x) {
-        setNames(
-          quantile(x, (1 - rev(intervals)) / 2, na.rm = TRUE), paste0("lower_", rev(intervals))
-        )
-      },
-      function(x) {
-        setNames(
-          quantile(x, (1 + intervals) / 2, na.rm = TRUE), paste0("upper_", intervals)
-        )
+  var_summary <- rbindlist(mapply(
+    function(variable, dates, type) {
+      if (is.null(variable)) {
+        return(NULL)
       }
-    )
-    var_summary <- map_dates_1d_df(var_summary, dates)
-    var_summary[, type := type]
-  },
-  variable = vars,
-  dates = date_mappings,
-  type = types,
-  SIMPLIFY = FALSE
+      var_summary <- fit$summary(
+        variable,
+        mean = function(x) mean(x, na.rm = TRUE),
+        median = function(x) median(x, na.rm = TRUE),
+        function(x) {
+          setNames(
+            quantile(x, (1 - rev(intervals)) / 2, na.rm = TRUE),
+            paste0("lower_", rev(intervals))
+          )
+        },
+        function(x) {
+          setNames(
+            quantile(x, (1 + intervals) / 2, na.rm = TRUE),
+            paste0("upper_", intervals)
+          )
+        }
+      )
+      var_summary <- map_dates_1d_df(var_summary, dates)
+      var_summary[, type := type]
+    },
+    variable = vars,
+    dates = date_mappings,
+    type = types,
+    SIMPLIFY = FALSE
   ))
   setDT(var_summary)
   return(var_summary)
@@ -86,15 +92,16 @@ get_summary_1d_date_log <- function(fit, var, T_shift, .metainfo,
                                     intervals = c(0.5, 0.95)) {
   vars <- list(
     var = var
-    )
+  )
   date_mappings <- list(
     date_mapping = seq.Date(
-    .metainfo$T_start_date - T_shift, .metainfo$T_end_date,
-    by = "1 day"
-  ))
+      .metainfo$T_start_date - T_shift, .metainfo$T_end_date,
+      by = "1 day"
+    )
+  )
   types <- list(
     type = factor("estimate", levels = c("estimate", "forecast"))
-    )
+  )
 
   if (.metainfo$forecast_horizon > 0) {
     vars$var_forecast <- var_forecast
@@ -106,30 +113,35 @@ get_summary_1d_date_log <- function(fit, var, T_shift, .metainfo,
     types$type_forecast <- factor("forecast", levels = c("estimate", "forecast"))
   }
 
-  var_summary <- rbindlist(mapply(function(variable, dates, type) {
-    if (is.null(variable)) {return(NULL)}
-    var_summary <- fit$summary(
-      variable,
-      mean = function(x) mean(exp(x), na.rm = TRUE),
-      median = function(x) median(exp(x), na.rm = TRUE),
-      function(x) {
-        setNames(
-          quantile(exp(x), (1 - rev(intervals)) / 2, na.rm = TRUE), paste0("lower_", rev(intervals))
-        )
-      },
-      function(x) {
-        setNames(
-          quantile(exp(x), (1 + intervals) / 2, na.rm = TRUE), paste0("upper_", intervals)
-        )
+  var_summary <- rbindlist(mapply(
+    function(variable, dates, type) {
+      if (is.null(variable)) {
+        return(NULL)
       }
-    )
-    var_summary <- map_dates_1d_df(var_summary, dates)
-    var_summary[, type := type]
-  },
-  variable = vars,
-  dates = date_mappings,
-  type = types,
-  SIMPLIFY = FALSE
+      var_summary <- fit$summary(
+        variable,
+        mean = function(x) mean(exp(x), na.rm = TRUE),
+        median = function(x) median(exp(x), na.rm = TRUE),
+        function(x) {
+          setNames(
+            quantile(exp(x), (1 - rev(intervals)) / 2, na.rm = TRUE),
+            paste0("lower_", rev(intervals))
+          )
+        },
+        function(x) {
+          setNames(
+            quantile(exp(x), (1 + intervals) / 2, na.rm = TRUE),
+            paste0("upper_", intervals)
+          )
+        }
+      )
+      var_summary <- map_dates_1d_df(var_summary, dates)
+      var_summary[, type := type]
+    },
+    variable = vars,
+    dates = date_mappings,
+    type = types,
+    SIMPLIFY = FALSE
   ))
   setDT(var_summary)
   return(var_summary)
@@ -137,8 +149,8 @@ get_summary_1d_date_log <- function(fit, var, T_shift, .metainfo,
 
 # T_shift: how much does the variable lead or lag the time from 1:T?
 get_diagnostics_1d_date <- function(fit, var, T_shift, .metainfo,
-                                var_forecast = NULL,
-                                intervals = c(0.5, 0.95)) {
+                                    var_forecast = NULL,
+                                    intervals = c(0.5, 0.95)) {
   vars <- list(
     var = var
   )
@@ -146,7 +158,8 @@ get_diagnostics_1d_date <- function(fit, var, T_shift, .metainfo,
     date_mapping = seq.Date(
       .metainfo$T_start_date - T_shift, .metainfo$T_end_date,
       by = "1 day"
-    ))
+    )
+  )
   types <- list(
     type = factor("estimate", levels = c("estimate", "forecast"))
   )
@@ -161,19 +174,22 @@ get_diagnostics_1d_date <- function(fit, var, T_shift, .metainfo,
     types$type_forecast <- factor("forecast", levels = c("estimate", "forecast"))
   }
 
-  var_summary <- rbindlist(mapply(function(variable, dates, type) {
-    if (is.null(variable)) {return(NULL)}
-    var_summary <- fit$summary(
-      variable,
-      posterior::default_convergence_measures()
-    )
-    var_summary <- map_dates_1d_df(var_summary, dates)
-    var_summary[, type := type]
-  },
-  variable = vars,
-  dates = date_mappings,
-  type = types,
-  SIMPLIFY = FALSE
+  var_summary <- rbindlist(mapply(
+    function(variable, dates, type) {
+      if (is.null(variable)) {
+        return(NULL)
+      }
+      var_summary <- fit$summary(
+        variable,
+        posterior::default_convergence_measures()
+      )
+      var_summary <- map_dates_1d_df(var_summary, dates)
+      var_summary[, type := type]
+    },
+    variable = vars,
+    dates = date_mappings,
+    type = types,
+    SIMPLIFY = FALSE
   ))
   setDT(var_summary)
   return(var_summary)
@@ -199,7 +215,6 @@ get_draws_1d_date <- function(fit, variable, ndraws = NULL, draw_ids = NULL) {
 get_latent_trajectories <- function(fit, var, T_shift, .metainfo,
                                     var_forecast = NULL,
                                     ndraws = NULL, draw_ids = NULL) {
-
   fit_draws <- get_draws_1d_date(fit, var, ndraws = ndraws, draw_ids = draw_ids)
   date_mapping <- seq.Date(
     .metainfo$T_start_date - T_shift, .metainfo$T_end_date,
@@ -211,7 +226,8 @@ get_latent_trajectories <- function(fit, var, T_shift, .metainfo,
 
   if (.metainfo$forecast_horizon > 0) {
     fit_draws_forecast <- get_draws_1d_date(
-      fit, var_forecast, draw_ids = unique(fit_draws$.draw)
+      fit, var_forecast,
+      draw_ids = unique(fit_draws$.draw)
     )
     setnames(fit_draws_forecast, var_forecast, var)
     date_mapping_forecast <- seq.Date(
@@ -236,12 +252,14 @@ get_summary_vector <- function(fit, var, varnames = NULL,
     median = function(x) median(x, na.rm = TRUE),
     function(x) {
       setNames(
-        quantile(x, (1 - rev(intervals)) / 2, na.rm = TRUE), paste0("lower_", rev(intervals))
+        quantile(x, (1 - rev(intervals)) / 2, na.rm = TRUE),
+        paste0("lower_", rev(intervals))
       )
     },
     function(x) {
       setNames(
-        quantile(x, (1 + intervals) / 2, na.rm = TRUE), paste0("upper_", intervals)
+        quantile(x, (1 + intervals) / 2, na.rm = TRUE),
+        paste0("upper_", intervals)
       )
     }
   )
@@ -262,12 +280,14 @@ get_summary_vector_log <- function(fit, var, varnames = NULL,
     median = function(x) median(exp(x), na.rm = TRUE),
     function(x) {
       setNames(
-        quantile(exp(x), (1 - rev(intervals)) / 2, na.rm = TRUE), paste0("lower_", rev(intervals))
+        quantile(exp(x), (1 - rev(intervals)) / 2, na.rm = TRUE),
+        paste0("lower_", rev(intervals))
       )
     },
     function(x) {
       setNames(
-        quantile(exp(x), (1 + intervals) / 2, na.rm = TRUE), paste0("upper_", intervals)
+        quantile(exp(x), (1 + intervals) / 2, na.rm = TRUE),
+        paste0("upper_", intervals)
       )
     }
   )
@@ -307,7 +327,7 @@ combine_summaries <- function(result_list, summary_name) {
     as.character(combined$model),
     ordered = TRUE
   )
-  return(combined)
+  combined
 }
 
 combine_summary_list <- function(summary_list) {
@@ -316,7 +336,7 @@ combine_summary_list <- function(summary_list) {
     as.character(combined$model),
     ordered = TRUE
   )
-  return(combined)
+  combined
 }
 
 combine_samples <- function(
@@ -324,8 +344,9 @@ combine_samples <- function(
   lapply(result_list, assert_valid_summary)
   summary_list <- lapply(result_list, function(x) {
     res <- x$summary$samples[
-      , .SD, .SDcols = c("date", "type", "seeding", ".draw", ".chain", variable_name)
-      ]
+      , .SD,
+      .SDcols = c("date", "type", "seeding", ".draw", ".chain", variable_name)
+    ]
     if (!is.null(ndraws)) {
       draw_ids <- unique(res$.draw)
       if (ndraws > length(draw_ids)) {
@@ -336,7 +357,7 @@ combine_samples <- function(
       selected_ids <- sample(draw_ids, ndraws)
       res <- res[res$.draw %in% selected_ids, ]
     }
-    return(res)
+    res
   })
   combined <- vctrs::vec_rbind(!!!summary_list, .names_to = "model")
   combined$model <- forcats::fct_inorder(
@@ -348,7 +369,7 @@ combine_samples <- function(
 }
 
 summarize_samples_dt <- function(dt, index_cols, variable, intervals, cols_end) {
-  summary_dt <- dt[, .SD, .SDcols=c(index_cols, variable)]
+  summary_dt <- dt[, .SD, .SDcols = c(index_cols, variable)]
   summary_functions <- c(
     list(
       function(x) mean(x, na.rm = TRUE),
@@ -369,9 +390,9 @@ summarize_samples_dt <- function(dt, index_cols, variable, intervals, cols_end) 
     paste0("upper_", intervals)
   )
   result <- summary_dt[,
-                    setNames(lapply(summary_functions, function(f) f(.SD[[1]])), summary_names),
-                    by=c("date", "type", "seeding"), .SDcols=c(variable)
+    setNames(lapply(summary_functions, function(f) f(.SD[[1]])), summary_names),
+    by = c("date", "type", "seeding"), .SDcols = c(variable)
   ]
-  setcolorder(result, c(1, (max(cols_end)+1):ncol(result), cols_end))
-  return(result)
+  setcolorder(result, c(1, (max(cols_end) + 1):ncol(result), cols_end))
+  result
 }

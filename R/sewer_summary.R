@@ -53,29 +53,32 @@ summarize_fit <- function(fit, data, .metainfo, intervals = c(0.5, 0.95), ndraws
 
   # draws
   R_samples <- get_latent_trajectories(
-    fit, var = "R", var_forecast = "R_forecast",
+    fit,
+    var = "R", var_forecast = "R_forecast",
     T_shift = T_shift_R,
     .metainfo = .metainfo
   )
 
   expected_I_samples <- get_latent_trajectories(
-    fit,  var = "iota", var_forecast = "iota_forecast",
+    fit,
+    var = "iota", var_forecast = "iota_forecast",
     T_shift = T_shift_latent, .metainfo = .metainfo
   )
 
   if (data$I_sample) {
     I_samples <- get_latent_trajectories(
-      fit,  var = "I", var_forecast = "I_forecast",
+      fit,
+      var = "I", var_forecast = "I_forecast",
       T_shift = T_shift_latent, .metainfo = .metainfo
     )
-  }  else {
+  } else {
     I_samples <- setnames(copy(expected_I_samples), "iota", "I")
   }
 
   all_samples <- Reduce(
     function(...) merge(..., all = TRUE, by = c(".chain", ".draw", "date", "type")),
     list(R_samples, expected_I_samples, I_samples)
-    )
+  )
   min_date <- all_samples[, min(date)]
   last_seeding <- min_date + (data$G * 2) + data$se # se is seeding extension
   all_samples[, seeding := date < last_seeding]
@@ -87,32 +90,35 @@ summarize_fit <- function(fit, data, .metainfo, intervals = c(0.5, 0.95), ndraws
 
   ## add growth rate
   all_samples[, infectiousness := frollapply(
-      iota, length(gen_dist), FUN = weighted.mean,
-      weights = gen_dist
-      ), by = ".draw"]
+    iota, length(gen_dist),
+    FUN = weighted.mean,
+    weights = gen_dist
+  ), by = ".draw"]
   all_samples[, growth_rate := (
-    log(infectiousness) - shift(log(infectiousness), type="lag")
-    ), by = ".draw"]
+    log(infectiousness) - shift(log(infectiousness), type = "lag")
+  ), by = ".draw"]
   all_samples[, growth_rate := shift(
-    growth_rate, type="lead",
-    n = round(weighted.mean(1:length(gen_dist), gen_dist))
-    ), by = ".draw"]
+    growth_rate,
+    type = "lead",
+    n = round(weighted.mean(seq_along(gen_dist), gen_dist))
+  ), by = ".draw"]
 
   ## add doubling time
-  all_samples[ , doubling_time := log(2)/growth_rate]
+  all_samples[, doubling_time := log(2) / growth_rate]
 
   ## add days_growing
   all_samples[
-    shift(R, type="lead") > 1 & R < 0, date_R_cross_1 := date - min_date
+    shift(R, type = "lead") > 1 & R < 0, date_R_cross_1 := date - min_date
   ]
   all_samples[R <= 1, date_R_cross_1 := date - min_date]
   all_samples[
-    shift(date, type="lead") == min_date + length(gen_dist) &
-      shift(R, type="lead") > 1,
+    shift(date, type = "lead") == min_date + length(gen_dist) &
+      shift(R, type = "lead") > 1,
     date_R_cross_1 := date - min_date
-    ]
+  ]
   all_samples[
-    , date_R_cross_1 := nafill(date_R_cross_1, type = "locf"), by = ".draw"
+    , date_R_cross_1 := nafill(date_R_cross_1, type = "locf"),
+    by = ".draw"
   ]
   all_samples[, date_R_cross_1 := min_date + date_R_cross_1]
   all_samples[, days_growing := date - date_R_cross_1]
@@ -123,47 +129,54 @@ summarize_fit <- function(fit, data, .metainfo, intervals = c(0.5, 0.95), ndraws
   # summaries
 
   summary[["R"]] <- summarize_samples_dt(
-    all_samples, index_cols = index_cols,
-    variable = "R", intervals = intervals, cols_end = c(2,3)
+    all_samples,
+    index_cols = index_cols,
+    variable = "R", intervals = intervals, cols_end = c(2, 3)
   )[!(is.na(median) & type == "estimate")]
 
   summary[["R_diagnostics"]] <- get_diagnostics_1d_date(
-    fit, var = "R", var_forecast = "R_forecast",
+    fit,
+    var = "R", var_forecast = "R_forecast",
     T_shift = T_shift_R, .metainfo = .metainfo,
     intervals = intervals
   )
   summary[["R_diagnostics"]][, seeding := summary[["R"]][, "seeding"]]
 
   summary[["expected_infections"]] <- summarize_samples_dt(
-    all_samples, index_cols = index_cols,
-    variable = "iota", intervals = intervals, cols_end = c(2,3)
+    all_samples,
+    index_cols = index_cols,
+    variable = "iota", intervals = intervals, cols_end = c(2, 3)
   )[!(is.na(median) & type == "estimate")]
 
   summary[["infections"]] <- summarize_samples_dt(
-    all_samples, index_cols = index_cols,
-    variable = "I", intervals = intervals, cols_end = c(2,3)
+    all_samples,
+    index_cols = index_cols,
+    variable = "I", intervals = intervals, cols_end = c(2, 3)
   )[!(is.na(median) & type == "estimate")]
 
   summary[["growth_rate"]] <- summarize_samples_dt(
-    all_samples, index_cols = index_cols,
-    variable = "growth_rate", intervals = intervals, cols_end = c(2,3)
+    all_samples,
+    index_cols = index_cols,
+    variable = "growth_rate", intervals = intervals, cols_end = c(2, 3)
   )[!(is.na(median) & type == "estimate")]
 
   summary[["doubling_time"]] <- summarize_samples_dt(
-    all_samples, index_cols = index_cols,
-    variable = "doubling_time", intervals = intervals, cols_end = c(2,3)
+    all_samples,
+    index_cols = index_cols,
+    variable = "doubling_time", intervals = intervals, cols_end = c(2, 3)
   )[!(is.na(median) & type == "estimate")]
 
   summary[["days_growing"]] <- summarize_samples_dt(
-    all_samples, index_cols = index_cols,
-    variable = "days_growing", intervals = intervals, cols_end = c(2,3)
+    all_samples,
+    index_cols = index_cols,
+    variable = "days_growing", intervals = intervals, cols_end = c(2, 3)
   )[!(is.na(median) & type == "estimate")]
 
   days_growing_probs <- all_samples[
     , setNames(lapply(
-      c(3,7,14,21,28),
-      function(d) sum(days_growing>=d, na.rm = T)/sum(!is.na(days_growing))
-      ), paste("at_least", c(3,7,14,21,28), sep = "_")),
+      c(3, 7, 14, 21, 28),
+      function(d) sum(days_growing >= d, na.rm = TRUE) / sum(!is.na(days_growing))
+    ), paste("at_least", c(3, 7, 14, 21, 28), sep = "_")),
     by = c("date", "type", "seeding")
   ]
 
@@ -210,15 +223,15 @@ summarize_fit <- function(fit, data, .metainfo, intervals = c(0.5, 0.95), ndraws
     summary[["outliers"]][, is_outlier := summary[["outliers"]][, epsilon] > 1]
     summary[["outliers"]] <- summary[["outliers"]][
       date %in% .metainfo$measured_dates,
-      ]
-    if(any(tail(summary[["outliers"]]$is_outlier,7))) {
+    ]
+    if (any(tail(summary[["outliers"]]$is_outlier, 7))) {
       cli::cli_warn(paste(
         "One or several of the most recent 7 measurements could be an outlier.",
         "Real-time estimates may be influenced by these outliers.",
         "Please inspect `summary$outliers` for details and consider removing",
         "outliers manually before model fitting, or wait for more data before",
         "interpreting results."
-        ))
+      ))
     }
   }
 
