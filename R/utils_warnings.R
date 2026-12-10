@@ -4,8 +4,7 @@ suppress_warnings <- function(.expr, .f, ...) {
       cm <- conditionMessage(w)
       cond <- any(sapply(.f_list, function(.f) {
         if (is.character(.f)) grepl(.f, cm) else rlang::as_function(.f)(cm, ...)
-      }
-      ))
+      }))
       if (cond) {
         invokeRestart("muffleWarning")
       }
@@ -21,8 +20,7 @@ suppress_messages <- function(.expr, .f_list, ...) {
         cm <- conditionMessage(w)
         cond <- any(sapply(.f_list, function(.f) {
           if (is.character(.f)) grepl(.f, cm) else rlang::as_function(.f)(cm, ...)
-        }
-        ))
+        }))
         if (cond) {
           invokeRestart("muffleMessage")
         }
@@ -39,8 +37,7 @@ suppress_messages_warnings <- function(.expr, .f_list, ...) {
         cm <- conditionMessage(w)
         cond <- any(sapply(.f_list, function(.f) {
           if (is.character(.f)) grepl(.f, cm) else rlang::as_function(.f)(cm, ...)
-        }
-        ))
+        }))
         if (cond) {
           invokeRestart("muffleMessage")
         }
@@ -49,8 +46,7 @@ suppress_messages_warnings <- function(.expr, .f_list, ...) {
         cm <- conditionMessage(w)
         cond <- any(sapply(.f_list, function(.f) {
           if (is.character(.f)) grepl(.f, cm) else rlang::as_function(.f)(cm, ...)
-        }
-        ))
+        }))
         if (cond) {
           invokeRestart("muffleWarning")
         }
@@ -65,11 +61,11 @@ suppress_messages_warnings <- function(.expr, .f_list, ...) {
 #' tryCatch without wrapping them in a function call
 #' @keywords internal
 abort_f <- function(...) {
-  return(function(err) {
+  function(err) {
     cli::cli_abort(
       call = NULL, .trace_bottom = sys.frames()[[sys.nframe() - 4]], ...
     )
-  })
+  }
 }
 
 #' Collect warnings arising during computation of a result

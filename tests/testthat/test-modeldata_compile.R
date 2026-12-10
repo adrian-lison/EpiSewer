@@ -8,7 +8,8 @@ make_test_component <- function(name = "widget_observe",
                                 requires_assumptions = character(0)) {
   # emulates a component helper, whose local variables are captured
   helper <- function(value_arg = value, extra = "abc") {
-    model_component(name, slot,
+    model_component(name,
+      slot,
       {
         modeldata$test_value <- value_arg
         modeldata$.metainfo$test_extra <- extra
@@ -140,7 +141,8 @@ test_that("preflight aggregates missing inputs over all components", {
   )
   comp_b <- local({
     limit_of_detection <- NULL
-    model_component("lod_thing", "LOD",
+    model_component("lod_thing",
+      "LOD",
       {
         modeldata
       },
@@ -178,20 +180,25 @@ test_that("preflight supports alternatives and function-form requirements", {
   )
 
   comp_fn <- local({
-    model_component("conditional", "incubation_dist",
+    model_component("conditional",
+      "incubation_dist",
       {
         modeldata
       },
       requires_assumptions = function(spec) {
-        if (identical(spec$assumptions$mode, "on")) "special_input"
-        else character(0)
+        if (identical(spec$assumptions$mode, "on")) {
+          "special_input"
+        } else {
+          character(0)
+        }
       }
     )
   })
   expect_no_error(modeldata_compile(list(comp_fn)))
   expect_error(
     modeldata_compile(
-      list(comp_fn), assumptions = list(mode = "on")
+      list(comp_fn),
+      assumptions = list(mode = "on")
     ),
     "special_input"
   )
@@ -323,7 +330,8 @@ test_that("md_set and friends write to the calling component's modeldata", {
   expect_equal(md$.metainfo$length_I, 20)
   expect_equal(md$.init$epsilon, rep(1e-4, 3))
   expect_equal(md$.priors$epsilon, set_prior(
-    "epsilon", dist = "gev", mu = 0, sigma = 2e-8, xi = 4
+    "epsilon",
+    dist = "gev", mu = 0, sigma = 2e-8, xi = 4
   ))
   expect_equal(md$.staging$flows, "staged")
 
@@ -341,7 +349,8 @@ test_that("inits of parameters that are not sampled are placeholders", {
   md <- md_new()
   md_set_init_none("epsilon", modeldata = md)
   md_set_init_none(
-    "scp_break_delays", placeholder = matrix(1), modeldata = md
+    "scp_break_delays",
+    placeholder = matrix(1), modeldata = md
   )
   expect_equal(md_get_init("epsilon", modeldata = md), numeric(0))
   expect_equal(md_get_init("scp_break_delays", modeldata = md), matrix(1))

@@ -11,13 +11,14 @@ get_discrete_exponential <- function(exponential_mean, maxX = NULL) {
     if (is.na(maxX)) {
       maxX <- 100
       cli::cli_inform(c(
-        "!" = paste0("Maximum length of distribution was set to 100. ",
-                     "The last bin covers ",
-                     100 * round(
-                       (1 - pexp(maxX, rate = lambda)),
-                       2
-                     ),
-                     "% of the probability mass."
+        "!" = paste0(
+          "Maximum length of distribution was set to 100. ",
+          "The last bin covers ",
+          100 * round(
+            (1 - pexp(maxX, rate = lambda)),
+            2
+          ),
+          "% of the probability mass."
         )
       ))
     }
@@ -40,34 +41,34 @@ get_discrete_exponential <- function(exponential_mean, maxX = NULL) {
 #' @keywords internal
 get_gamma_shape_alternative <- function(gamma_mean, gamma_sd) {
   gamma_shape <- (gamma_mean / gamma_sd)^2
-  return(gamma_shape)
+  gamma_shape
 }
 
 #' Get rate of a Gamma distribution given its mean and sd
 #' @keywords internal
 get_gamma_rate_alternative <- function(gamma_mean, gamma_sd) {
   gamma_rate <- gamma_mean / (gamma_sd^2)
-  return(gamma_rate)
+  gamma_rate
 }
 
 #' Get scale of a Gamma distribution given its mean and sd
 #' @keywords internal
 get_gamma_scale_alternative <- function(gamma_mean, gamma_sd) {
-  return(1 / get_gamma_rate_alternative(gamma_mean, gamma_sd))
+  1 / get_gamma_rate_alternative(gamma_mean, gamma_sd)
 }
 
 #' Get mean of a Gamma distribution given its shape and scale
 #' @keywords internal
 get_gamma_mean_alternative <- function(gamma_shape, gamma_scale) {
   gamma_mean <- gamma_shape * gamma_scale
-  return(gamma_mean)
+  gamma_mean
 }
 
 #' Get sd of a Gamma distribution given its shape and scale
 #' @keywords internal
 get_gamma_sd_alternative <- function(gamma_shape, gamma_scale) {
   gamma_sd <- sqrt(gamma_shape) * gamma_scale
-  return(gamma_sd)
+  gamma_sd
 }
 
 ## Discretized ----
@@ -140,13 +141,14 @@ get_discrete_gamma <- function(gamma_shape,
     if (is.na(maxX)) {
       maxX <- 100
       cli::cli_inform(c(
-        "!" = paste0("Maximum length of distribution was set to 100. ",
-                    "The last bin covers ",
-                    100 * round(
-                      (1 - pgamma(maxX, shape = gamma_shape, rate = gamma_rate)),
-                      2
-                      ),
-                    "% of the probability mass."
+        "!" = paste0(
+          "Maximum length of distribution was set to 100. ",
+          "The last bin covers ",
+          100 * round(
+            (1 - pgamma(maxX, shape = gamma_shape, rate = gamma_rate)),
+            2
+          ),
+          "% of the probability mass."
         )
       ))
     }
@@ -221,8 +223,9 @@ get_discrete_gamma_shifted <- function(
   cdf_gamma <- function(k, a, b) stats::pgamma(k, shape = a, scale = b)
   res <- k * cdf_gamma(k, a, b) + (k - 2) *
     cdf_gamma(k - 2, a, b) - 2 * (k - 1) * cdf_gamma(k - 1, a, b)
-  res <- res + a * b * (2 * cdf_gamma(k - 1, a + 1, b) -
-    cdf_gamma(k - 2, a + 1, b) - cdf_gamma(k, a + 1, b))
+  correction <- 2 * cdf_gamma(k - 1, a + 1, b) -
+    cdf_gamma(k - 2, a + 1, b) - cdf_gamma(k, a + 1, b)
+  res <- res + a * b * correction
   res <- sapply(res, function(e) max(0, e))
   res <- res / sum(res)
   return(res)
@@ -231,7 +234,7 @@ get_discrete_gamma_shifted <- function(
 # Log-Normal ----
 
 erf <- function(x) 2 * pnorm(x * sqrt(2)) - 1 # error-function
-erfinv <- function (x) qnorm((1 + x)/2)/sqrt(2) # inverse error function
+erfinv <- function(x) qnorm((1 + x) / 2) / sqrt(2) # inverse error function
 
 ## Parameterization ----
 
@@ -245,20 +248,22 @@ erfinv <- function (x) qnorm((1 + x)/2)/sqrt(2) # inverse error function
 #'
 #' @return Mu parameter of Log-Normal distribution.
 #' @keywords internal
-get_lognormal_mu_alternative <- function(unit_mean = NULL, unit_sd = NULL, unit_q5 = NULL, unit_q95 = NULL) {
+get_lognormal_mu_alternative <- function(
+    unit_mean = NULL, unit_sd = NULL,
+    unit_q5 = NULL, unit_q95 = NULL) {
   if (!is.null(unit_mean) && !is.null(unit_sd)) {
     sigma2 <- log((unit_sd / unit_mean)^2 + 1)
     mu <- log(unit_mean) - sigma2 / 2
   } else if (!is.null(unit_q5) && !is.null(unit_q95)) {
-    erfq5 <- erfinv(2*0.05-1)
-    erfq95 <- erfinv(2*0.95-1)
+    erfq5 <- erfinv(2 * 0.05 - 1)
+    erfq95 <- erfinv(2 * 0.95 - 1)
     if (unit_q5 > unit_q95) {
       cli::cli_abort(paste(
         "Lower quantile `unit_q5` must not be larger",
         "than upper quantile `unit_q95`."
       ))
     }
-    mu = (log(unit_q5)/erfq5 - log(unit_q95)/erfq95) / (1/erfq5 - 1/erfq95)
+    mu <- (log(unit_q5) / erfq5 - log(unit_q95) / erfq95) / (1 / erfq5 - 1 / erfq95)
   } else {
     cli::cli_abort(paste(
       "Either `unit_mean` and `unit_sd` or `unit_q5` and `unit_q95` must be supplied."
@@ -277,6 +282,7 @@ get_lognormal_mu_alternative <- function(unit_mean = NULL, unit_sd = NULL, unit_
 #'
 #' @return Sigma parameter of Log-Normal distribution.
 #' @keywords internal
+# nolint next: object_length_linter.
 get_lognormal_sigma_alternative <- function(mu, unit_mean = NULL, unit_sd = NULL,
                                             unit_q5 = NULL, unit_q95 = NULL) {
   if (!is.null(unit_mean) && !is.null(unit_sd)) {
@@ -285,7 +291,7 @@ get_lognormal_sigma_alternative <- function(mu, unit_mean = NULL, unit_sd = NULL
     if (is.null(unit_q5) && is.null(unit_q95)) {
       cli::cli_abort(
         "Either `unit_q5` or `unit_q95` must be supplied together with mu."
-        )
+      )
     }
     if (!is.null(unit_q5) && !is.null(unit_q95)) {
       cli::cli_warn(paste(
@@ -299,14 +305,14 @@ get_lognormal_sigma_alternative <- function(mu, unit_mean = NULL, unit_sd = NULL
           "Upper quantile `unit_q95` must not be less than exp(mu)."
         )
       }
-      sigma = (log(unit_q95) - mu)/(sqrt(2) * erfinv(2*0.95-1))
+      sigma <- (log(unit_q95) - mu) / (sqrt(2) * erfinv(2 * 0.95 - 1))
     } else if (!is.null(unit_q5)) {
       if (unit_q5 > exp(mu)) {
         cli::cli_abort(
           "Lower quantile `unit_q5` must not be greater than exp(mu)."
         )
       }
-      sigma = (log(unit_q5) - mu)/(sqrt(2) * erfinv(2*0.05-1))
+      sigma <- (log(unit_q5) - mu) / (sqrt(2) * erfinv(2 * 0.05 - 1))
     }
   }
   return(sigma)
@@ -335,8 +341,8 @@ get_lognormal_sigma_alternative <- function(mu, unit_mean = NULL, unit_sd = NULL
 #' @return A numeric vector representing the PMF of the discretized lognormal.
 #' @export
 get_discrete_lognormal <- function(
-    meanlog, sdlog, unit_mean = NULL, unit_sd = NULL, unit_cv = NULL, maxX = NULL, include_zero = TRUE,
-    print_params = FALSE) {
+    meanlog, sdlog, unit_mean = NULL, unit_sd = NULL, unit_cv = NULL,
+    maxX = NULL, include_zero = TRUE, print_params = FALSE) {
   if (!is.null(unit_mean) && (!is.null(unit_sd) || !is.null(unit_cv))) {
     if (is.null(unit_sd)) {
       unit_sd <- unit_mean * unit_cv
@@ -355,15 +361,16 @@ get_discrete_lognormal <- function(
     if (is.na(maxX)) {
       maxX <- 100
       cli::cli_inform(c(
-        "!" = paste0("Maximum length of distribution was set to 100. ",
-                    "The last bin covers ",
-                    100 * round(
-                      (1 - plnorm(maxX, meanlog = meanlog, sdlog = sdlog)),
-                      2
-                    ),
-                    "% of the probability mass."
-                    )
-        ))
+        "!" = paste0(
+          "Maximum length of distribution was set to 100. ",
+          "The last bin covers ",
+          100 * round(
+            (1 - plnorm(maxX, meanlog = meanlog, sdlog = sdlog)),
+            2
+          ),
+          "% of the probability mass."
+        )
+      ))
     }
   }
   longest <- (1 - plnorm(maxX, meanlog = meanlog, sdlog = sdlog))
@@ -415,12 +422,12 @@ get_discrete_lognormal <- function(
 #' @keywords internal
 trunc_normal_mean <- function(mu, sigma) {
   if (sigma == 0) {
-    return(mu)
+    mu
   } else {
     alpha <- -mu / sigma
-    phi_alpha <- exp(dnorm(alpha, log = TRUE))  # std_normal_lpdf
-    Phi_alpha <- pnorm(alpha)                   # Phi_approx
-    return(mu + sigma * phi_alpha / (1 - Phi_alpha))
+    phi_alpha <- exp(dnorm(alpha, log = TRUE)) # std_normal_lpdf
+    Phi_alpha <- pnorm(alpha) # Phi_approx
+    mu + sigma * phi_alpha / (1 - Phi_alpha)
   }
 }
 
@@ -428,16 +435,16 @@ trunc_normal_mean <- function(mu, sigma) {
 # Beta ----
 get_beta_alpha_alternative <- function(beta_mean, beta_sd) {
   alpha <- beta_mean * (beta_mean * (1 - beta_mean) / beta_sd^2 - 1)
-  return(alpha)
+  alpha
 }
 
 get_beta_beta_alternative <- function(beta_mean, beta_sd) {
   beta <- (1 - beta_mean) * (beta_mean * (1 - beta_mean) / beta_sd^2 - 1)
-  return(beta)
+  beta
 }
 
 check_beta_alternative <- function(beta_mean, beta_sd) {
-  if (!(beta_mean %in% c(0,1) && beta_sd == 0)) {
+  if (!(beta_mean %in% c(0, 1) && beta_sd == 0)) {
     alpha <- get_beta_alpha_alternative(beta_mean, beta_sd)
     beta <- get_beta_beta_alternative(beta_mean, beta_sd)
     if (alpha <= 0 || beta <= 0 || beta_sd < 0) {
@@ -461,8 +468,8 @@ check_beta_alternative <- function(beta_mean, beta_sd) {
 #'
 #' @export
 qexpgamma <- function(p, shape, scale) {
-  names(p) <- paste0(100*p,"%")
-  round(sapply(p, extraDistr::qlomax, kappa = shape, lambda = 1/scale),3)
+  names(p) <- paste0(100 * p, "%")
+  round(sapply(p, extraDistr::qlomax, kappa = shape, lambda = 1 / scale), 3)
 }
 
 # Distribution validation ----
@@ -506,7 +513,7 @@ dist_mean <- function(dist, include_zero = TRUE) {
   if (include_zero) {
     mean <- sum((0:(length(dist) - 1)) * dist)
   } else {
-    mean <- sum((1:(length(dist))) * dist)
+    mean <- sum(seq_along(dist) * dist)
   }
   return(mean)
 }

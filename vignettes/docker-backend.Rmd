@@ -46,7 +46,7 @@ ww_result <- EpiSewer(
   fit_opts = set_fit_opts(
     sampler = sampler_stan_mcmc(
       iter_warmup = 500, iter_sampling = 500, chains = 4, seed = 42
-      ),
+    ),
     model = docker_backend
   )
 )

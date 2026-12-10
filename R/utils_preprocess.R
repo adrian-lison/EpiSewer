@@ -45,7 +45,6 @@
 mark_outlier_spikes_median <- function(
     df, measurement_col, date_col = date, window = 5,
     threshold_factor = 5, mad_window = 14, mad_lower_quantile = 0.05) {
-
   if (!requireNamespace("dplyr", quietly = TRUE)) {
     stop(
       "Package \"dplyr\" must be installed to use this function.",
@@ -73,8 +72,10 @@ mark_outlier_spikes_median <- function(
 
   df <- df %>%
     dplyr::left_join(median_info, by = rlang::as_string(ensym(date_col))) %>%
-    dplyr::mutate(is_outlier = {{ measurement_col }} - rolling_median > threshold_factor *
-      pmax(rolling_mad, lower_rolling_mad)) %>%
+    dplyr::mutate(
+      is_outlier = {{ measurement_col }} - rolling_median >
+        threshold_factor * pmax(rolling_mad, lower_rolling_mad)
+    ) %>%
     dplyr::select(-c(rolling_median, rolling_mad, lower_rolling_mad))
 
   return(df)
@@ -150,53 +151,62 @@ mark_outlier_spikes_median <- function(
 suggest_load_per_case <- function(measurements, cases,
                                   flows = NULL, flow_constant = NULL,
                                   ascertainment_prop = 1,
-                                  measurement_shift = seq(-7,7),
-                                  shift_weights = 1/(abs(measurement_shift)+1),
+                                  measurement_shift = seq(-7, 7),
+                                  shift_weights = 1 / (abs(measurement_shift) + 1),
                                   date_col = "date",
                                   concentration_col = "concentration",
                                   flow_col = "flow",
                                   case_col = "cases",
                                   signif_fig = 2) {
-
   required_data_cols <- c(date_col, concentration_col)
   if (!all(required_data_cols %in% names(measurements))) {
     cli::cli_abort(
-      c(paste(
-        "The following columns must be present",
-        "in the provided measurements `data.frame`:",
-        paste(required_data_cols, collapse = ", ")
-      ),
-      paste("Please adjust the `data.frame` or specify the right column",
-            "names via the `_col` arguments of this function."))
+      c(
+        paste(
+          "The following columns must be present",
+          "in the provided measurements `data.frame`:",
+          paste(required_data_cols, collapse = ", ")
+        ),
+        paste(
+          "Please adjust the `data.frame` or specify the right column",
+          "names via the `_col` arguments of this function."
+        )
+      )
     )
   }
-  measurements = as.data.table(measurements)[, .SD, .SDcols = required_data_cols]
+  measurements <- as.data.table(measurements)[, .SD, .SDcols = required_data_cols]
   setnames(measurements, old = required_data_cols, new = c("date", "concentration"))
   measurements <- check_date_column(measurements, date_col)
   measurements <- measurements[
-    , .(concentration = mean(concentration, na.rm=T)), by = date
-    ]
+    , .(concentration = mean(concentration, na.rm = TRUE)),
+    by = date
+  ]
 
   required_data_cols <- c(date_col, case_col)
   if (!all(required_data_cols %in% names(cases))) {
     cli::cli_abort(
-      c(paste(
-        "The following columns must be present",
-        "in the provided cases `data.frame`:",
-        paste(required_data_cols, collapse = ", ")
-      ),
-      paste("Please adjust the `data.frame` or specify the right column",
-            "names via the `_col` arguments of this function."))
+      c(
+        paste(
+          "The following columns must be present",
+          "in the provided cases `data.frame`:",
+          paste(required_data_cols, collapse = ", ")
+        ),
+        paste(
+          "Please adjust the `data.frame` or specify the right column",
+          "names via the `_col` arguments of this function."
+        )
+      )
     )
   }
-  cases = as.data.table(cases)[, .SD, .SDcols = required_data_cols]
+  cases <- as.data.table(cases)[, .SD, .SDcols = required_data_cols]
   setnames(cases, old = required_data_cols, new = c("date", "case_numbers"))
   cases <- check_date_column(cases, date_col)
   cases <- cases[
-    , .(case_numbers = mean(case_numbers, na.rm=T)), by = date
+    , .(case_numbers = mean(case_numbers, na.rm = TRUE)),
+    by = date
   ]
 
-  if (!(ascertainment_prop>0 && ascertainment_prop<=1)) {
+  if (!(ascertainment_prop > 0 && ascertainment_prop <= 1)) {
     cli::cli_abort(paste(
       "The ascertainment proportion must be between 0 and 1,",
       "e.g. 0.9 for 90%."
@@ -208,7 +218,7 @@ suggest_load_per_case <- function(measurements, cases,
       "Please supply one of the following arguments:",
       "flows: a data frame with flow measurements",
       "flow_constant: a constant flow value"
-      ))
+    ))
   } else if (is.null(flows)) {
     measurements[, flow := flow_constant]
   } else {
@@ -217,39 +227,45 @@ suggest_load_per_case <- function(measurements, cases,
         "You provided both a data frame with flow measurements (flows)",
         "and a constant flow value (flow_constant).",
         "Only the `flows` argument will be used."
-        ))
+      ))
     }
     required_data_cols <- c(date_col, flow_col)
     if (!all(required_data_cols %in% names(flows))) {
       cli::cli_abort(
-        c(paste(
-          "The following columns must be present",
-          "in the provided flows `data.frame`:",
-          paste(required_data_cols, collapse = ", ")
-        ),
-        paste("Please adjust the `data.frame` or specify the right column",
-              "names via the `_col` arguments of this function."))
+        c(
+          paste(
+            "The following columns must be present",
+            "in the provided flows `data.frame`:",
+            paste(required_data_cols, collapse = ", ")
+          ),
+          paste(
+            "Please adjust the `data.frame` or specify the right column",
+            "names via the `_col` arguments of this function."
+          )
+        )
       )
     }
-    flows = as.data.table(flows)[, .SD, .SDcols = required_data_cols]
+    flows <- as.data.table(flows)[, .SD, .SDcols = required_data_cols]
     setnames(flows, old = required_data_cols, new = c("date", "flow"))
     flows <- check_date_column(flows, date_col)
     flows <- flows[
-      , .(flow = mean(flow, na.rm=T)), by = date
+      , .(flow = mean(flow, na.rm = TRUE)),
+      by = date
     ]
     measurements <- merge(measurements, flows, by = "date")
   }
 
-  measurements[, load := concentration*flow]
-  cases[, case_numbers := case_numbers/ascertainment_prop]
-  shift_weights <- shift_weights/sum(shift_weights)
+  measurements[, load := concentration * flow]
+  cases[, case_numbers := case_numbers / ascertainment_prop]
+  shift_weights <- shift_weights / sum(shift_weights)
 
-  measurements <- rbindlist(mapply(function(s, w){
+  measurements <- rbindlist(mapply(function(s, w) {
     measurements[, .(
       date = date,
       load = shift(load, s, NA, "lead"),
       shift = s,
-      weight = w)]
+      weight = w
+    )]
   }, s = measurement_shift, w = shift_weights, SIMPLIFY = FALSE))
 
   measurements <- measurements[!is.na(date) & !is.na(load)]

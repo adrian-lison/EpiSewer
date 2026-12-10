@@ -88,10 +88,10 @@ component_functions_ <- function(component, collapse = "\n",
 #'   component.
 #' @export
 component_functions <- function(component) {
-  return(component_functions_(
+  component_functions_(
     component,
     collapse = NULL, prefix = "", suffix = "()"
-  ))
+  )
 }
 
 #' Define a prior in modeldata
@@ -253,7 +253,9 @@ modeldata_prior_text <- function(priors) {
 #'
 #' @return Prior specification for modeldata.
 #' @keywords internal
-set_prior_normal <- function(param, mu = NULL, sigma = NULL, two_sigma = NULL, q5 = NULL, q95 = NULL) {
+set_prior_normal <- function(
+    param, mu = NULL, sigma = NULL, two_sigma = NULL,
+    q5 = NULL, q95 = NULL) {
   if (!is.null(q5) && !is.null(q95)) {
     if (q5 > q95) {
       cli::cli_abort(
@@ -311,23 +313,23 @@ set_prior_normal_log <- function(param,
                                  unit_q5 = NULL, unit_q95 = NULL,
                                  unit_factor = NULL, paste_dist = "") {
   if (!is.null(unit_median)) {
-    mu = log(unit_median)
+    mu <- log(unit_median)
     if (!is.null(unit_q5) || !is.null(unit_q95)) {
-      sigma = get_lognormal_sigma_alternative(
+      sigma <- get_lognormal_sigma_alternative(
         mu = mu, unit_q5 = unit_q5, unit_q95 = unit_q95
-        )
+      )
     } else if (!is.null(unit_factor)) {
-      sigma = log(unit_factor)/2
+      sigma <- log(unit_factor) / 2
     } else {
       cli::cli_abort(paste(
         "You need to specify one additional argument besides",
         "`unit_median` to define the prior."
-        ))
+      ))
     }
   } else {
     if (!is.null(unit_q5) && !is.null(unit_q95)) {
-      mu = get_lognormal_mu_alternative(unit_q5 = unit_q5, unit_q95 = unit_q95)
-      sigma = get_lognormal_sigma_alternative(mu = mu, unit_q95 = unit_q95)
+      mu <- get_lognormal_mu_alternative(unit_q5 = unit_q5, unit_q95 = unit_q95)
+      sigma <- get_lognormal_sigma_alternative(mu = mu, unit_q95 = unit_q95)
     } else {
       cli::cli_abort(paste(
         "Please specify either `unit_median`, or both `unit_q5` and",
@@ -335,9 +337,9 @@ set_prior_normal_log <- function(param,
       ))
     }
   }
-  prior = set_prior(
-    param = param, dist = paste0("normal", paste_dist), mu = mu , sigma = sigma
-    )
+  prior <- set_prior(
+    param = param, dist = paste0("normal", paste_dist), mu = mu, sigma = sigma
+  )
   return(prior)
 }
 
@@ -357,7 +359,9 @@ set_prior_normal_log <- function(param,
 #'
 #' @return Prior specification for modeldata.
 #' @keywords internal
-set_prior_trunc_normal <- function(param, mu = NULL, sigma = NULL, two_sigma = NULL, q5 = NULL, q95 = NULL) {
+set_prior_trunc_normal <- function(
+    param, mu = NULL, sigma = NULL, two_sigma = NULL,
+    q5 = NULL, q95 = NULL) {
   if (!is.null(q5) && !is.null(q95)) {
     if (q5 > q95) {
       cli::cli_abort(
@@ -410,7 +414,7 @@ find_mu_sigma_truncnorm <- function(q5_target, q95_target) {
   }
 
   if (q5_target == q95_target) {
-    return(list(mu = q5_target, sigma = 0))  # fixed value
+    return(list(mu = q5_target, sigma = 0)) # fixed value
   }
 
   # Initial guesses
@@ -421,7 +425,9 @@ find_mu_sigma_truncnorm <- function(q5_target, q95_target) {
   objective_fn <- function(params, q5_target, q95_target) {
     mu <- params[1]
     sigma <- params[2]
-    if (sigma <= 0) return(1e10)  # penalize invalid sigma
+    if (sigma <= 0) {
+      return(1e10)
+    } # penalize invalid sigma
 
     # Compute the 5% and 95% quantiles of the truncated normal
     q5_model <- extraDistr::qtnorm(0.05, a = 0, b = Inf, mean = mu, sd = sigma)
@@ -438,7 +444,7 @@ find_mu_sigma_truncnorm <- function(q5_target, q95_target) {
     q5_target = q5_target,
     q95_target = q95_target,
     method = "L-BFGS-B",
-    lower = c(-Inf, 1e-6),  # sigma must be positive
+    lower = c(-Inf, 1e-6), # sigma must be positive
     control = list(fnscale = 1)
   )
 
@@ -446,21 +452,22 @@ find_mu_sigma_truncnorm <- function(q5_target, q95_target) {
   sigma <- result$par[2]
 
   # check if target quantiles match realized quantiles (tolerance of 1e-2)
-  if (abs(extraDistr::qtnorm(0.05, mu, sigma, a = 0) - q5_target) > 1e-3 ||
-      abs(extraDistr::qtnorm(0.95, mu, sigma, a = 0) - q95_target) > 1e-3) {
+  q5_error <- abs(extraDistr::qtnorm(0.05, mu, sigma, a = 0) - q5_target)
+  q95_error <- abs(extraDistr::qtnorm(0.95, mu, sigma, a = 0) - q95_target)
+  if (q5_error > 1e-3 || q95_error > 1e-3) {
     cli::cli_warn(paste0(
       "90% interval of truncated normal prior could not be exactly calibrated ",
       "(specified interval: ", q5_target, " - ", q95_target, ", ",
       "realized interval: ",
-      round(extraDistr::qtnorm(0.05, mu, sigma, a = 0),3),
+      round(extraDistr::qtnorm(0.05, mu, sigma, a = 0), 3),
       " - ",
-      round(extraDistr::qtnorm(0.95, mu, sigma, a = 0),3),
+      round(extraDistr::qtnorm(0.95, mu, sigma, a = 0), 3),
       "). ",
       "This typically happens when the specified quantiles are rather extreme."
     ))
   }
 
-  return(list(mu = mu, sigma = sigma))
+  list(mu = mu, sigma = sigma)
 }
 
 #' Provide initialization value for a parameter based on the supplied prior with location and scale
@@ -488,9 +495,9 @@ init_from_location_scale_prior <- function(prior, enforce_positive = FALSE) {
     prior_data <- prior
   }
   if (prior_data[2] > 0) {
-    init <- prior_data[1] + prior_data[2]/4
+    init <- prior_data[1] + prior_data[2] / 4
     if (enforce_positive && init < 0) {
-      init <- prior_data[2]/4
+      init <- prior_data[2] / 4
     }
     return(init)
   } else {
@@ -502,21 +509,21 @@ add_dummy_data <- function(modeldata, dummies) {
   for (dat in dummies) {
     md_set(dat, numeric(0))
   }
-  return(modeldata)
+  modeldata
 }
 
 add_dummy_priors <- function(modeldata, params) {
   for (param in params) {
     md_set_prior_none(param)
   }
-  return(modeldata)
+  modeldata
 }
 
 add_dummy_inits <- function(modeldata, dummies) {
   for (param in dummies) {
     md_set_init_none(param)
   }
-  return(modeldata)
+  modeldata
 }
 
 #' Print a `modeldata` object
@@ -531,7 +538,7 @@ print.modeldata <- function(x, type = "structure", ...) {
   } else if (type == "data") {
     print.default(x[!names(x) %in% c(
       ".str", ".checks", ".spec"
-      )])
+    )])
   } else {
     print.default(x)
   }
@@ -549,7 +556,7 @@ print.modelstructure <- function(x, ...) {
           a <- x[[module]][[component]][[1]]
           details <- paste0(
             " (", paste(paste0(names(a), " = ", a), collapse = ", "), ")"
-            )
+          )
           paste0(" |- ", names(x[[module]][[component]])[1], details)
         } else {
           paste0(" |- ", names(x[[module]][[component]])[1])
@@ -557,8 +564,8 @@ print.modelstructure <- function(x, ...) {
       })
       paste0(module, "\n", paste(comp_output, collapse = "\n"))
     } else {
-      return(NULL)
+      NULL
     }
   })
-  cat(paste(output[!sapply(output,is.null)], collapse = "\n\n"))
+  cat(paste(output[!sapply(output, is.null)], collapse = "\n\n"))
 }

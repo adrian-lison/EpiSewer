@@ -26,8 +26,7 @@
 #' @family module functions
 model_sampling <- function(
     outliers = outliers_estimate(),
-    sample_effects = sample_effects_none()
-    ) {
+    sample_effects = sample_effects_none()) {
   verify_is_component(outliers, "outliers")
   verify_is_component(sample_effects, "sample_effects")
   return(new_module("sampling", list(
@@ -44,14 +43,18 @@ model_sampling <- function(
 #' @export
 #' @family sample effect models
 sample_effects_none <- function() {
-  model_component("sample_effects_none", "sample_effects", {
-    md_set("K", 0)
-    md_set("X", numeric(0))
-    md_set_prior_none("eta")
-    md_set_init_none("eta")
+  model_component(
+    "sample_effects_none",
+    "sample_effects",
+    {
+      md_set("K", 0)
+      md_set("X", numeric(0))
+      md_set_prior_none("eta")
+      md_set_init_none("eta")
 
-    return(modeldata)
-  })
+      return(modeldata)
+    }
+  )
 }
 
 #' Estimate weekday sample effects
@@ -76,30 +79,35 @@ sample_effects_none <- function() {
 #' @inherit template_model_helpers return
 #' @export
 #' @family sample effect models
+# nolint next: object_length_linter.
 sample_effects_estimate_weekday <- function(
     effect_prior_mu = 0,
     effect_prior_sigma = 1) {
-  model_component("sample_effects_estimate_weekday", "sample_effects", {
-    weekdays <- lubridate::wday(
-      seq.Date(
-        md_get_metainfo("T_start_date"),
-        md_get_metainfo("T_end_date") + md_get_metainfo("forecast_horizon"),
-        by = "1 day"
-      ),
-      label = TRUE
-    )
-    design_matrix <- model.matrix(
-      ~wday,
-      data.frame(wday = weekdays),
-      contrasts.arg = list(wday = "contr.treatment")
-    )[, -1]
-    modeldata <-
-      sample_effects_matrix_(
-        design_matrix, effect_prior_mu, effect_prior_sigma, modeldata
+  model_component(
+    "sample_effects_estimate_weekday",
+    "sample_effects",
+    {
+      weekdays <- lubridate::wday(
+        seq.Date(
+          md_get_metainfo("T_start_date"),
+          md_get_metainfo("T_end_date") + md_get_metainfo("forecast_horizon"),
+          by = "1 day"
+        ),
+        label = TRUE
       )
+      design_matrix <- model.matrix(
+        ~wday,
+        data.frame(wday = weekdays),
+        contrasts.arg = list(wday = "contr.treatment")
+      )[, -1]
+      modeldata <-
+        sample_effects_matrix_(
+          design_matrix, effect_prior_mu, effect_prior_sigma, modeldata
+        )
 
-    return(modeldata)
-  })
+      return(modeldata)
+    }
+  )
 }
 
 #' Estimate sample effects using a design matrix
@@ -131,12 +139,16 @@ sample_effects_estimate_matrix <- function(
     design_matrix,
     effect_prior_mu = 0,
     effect_prior_sigma = 1) {
-  model_component("sample_effects_estimate_matrix", "sample_effects", {
-    modeldata <- sample_effects_matrix_(
-      design_matrix, effect_prior_mu, effect_prior_sigma, modeldata
-    )
-    return(modeldata)
-  })
+  model_component(
+    "sample_effects_estimate_matrix",
+    "sample_effects",
+    {
+      modeldata <- sample_effects_matrix_(
+        design_matrix, effect_prior_mu, effect_prior_sigma, modeldata
+      )
+      return(modeldata)
+    }
+  )
 }
 
 #' Add a sample effects design matrix to modeldata
@@ -145,10 +157,11 @@ sample_effects_estimate_matrix <- function(
 #'   [sample_effects_estimate_matrix()] and
 #'   [sample_effects_estimate_weekday()].
 #' @keywords internal
-sample_effects_matrix_ <- function(design_matrix,
-                                   effect_prior_mu,
-                                   effect_prior_sigma,
-                                   modeldata) {
+sample_effects_matrix_ <- function(
+    design_matrix,
+    effect_prior_mu,
+    effect_prior_sigma,
+    modeldata) {
   length_modeled <- md_get("T") + md_get_metainfo("forecast_horizon")
   if (!(length_modeled == nrow(design_matrix))) {
     cli::cli_abort(
@@ -174,7 +187,7 @@ sample_effects_matrix_ <- function(design_matrix,
 
   md_set_init("eta", rep(0, modeldata$K))
 
-  return(modeldata)
+  modeldata
 }
 
 #' Do not model outliers
@@ -185,13 +198,17 @@ sample_effects_matrix_ <- function(design_matrix,
 #' @export
 #' @family outlier models
 outliers_none <- function() {
-  model_component("outliers_none", "outliers", {
-    md_set("outliers", FALSE)
-    md_set_prior_none("epsilon")
-    md_set_init_none("epsilon")
+  model_component(
+    "outliers_none",
+    "outliers",
+    {
+      md_set("outliers", FALSE)
+      md_set_prior_none("epsilon")
+      md_set_init_none("epsilon")
 
-    return(modeldata)
-  })
+      return(modeldata)
+    }
+  )
 }
 
 #' Model outliers via an extreme value distribution
@@ -228,16 +245,23 @@ outliers_none <- function() {
 #' @inherit template_model_helpers return
 #' @export
 #' @family outlier models
-outliers_estimate <- function(gev_prior_mu = 0, gev_prior_sigma = 2e-8,
-                              gev_prior_xi = 4) {
-  model_component("outliers_estimate", "outliers", {
-    md_set("outliers", TRUE)
-    md_set_prior(
-      "epsilon", dist = "gev", mu = gev_prior_mu,
-      sigma = gev_prior_sigma, xi = gev_prior_xi
+outliers_estimate <- function(
+    gev_prior_mu = 0,
+    gev_prior_sigma = 2e-8,
+    gev_prior_xi = 4) {
+  model_component(
+    "outliers_estimate",
+    "outliers",
+    {
+      md_set("outliers", TRUE)
+      md_set_prior(
+        "epsilon",
+        dist = "gev", mu = gev_prior_mu,
+        sigma = gev_prior_sigma, xi = gev_prior_xi
       )
-    md_set_init("epsilon", rep(1e-4, md_get("T")))
+      md_set_init("epsilon", rep(1e-4, md_get("T")))
 
-    return(modeldata)
-  })
+      return(modeldata)
+    }
+  )
 }

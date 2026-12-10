@@ -73,7 +73,8 @@ test_that("non-detects at the start extend the seeding phase", {
     job$metainfo$length_R_modeled, job$metainfo$length_R - job$data$se
   )
   expect_match(
-    extended$messages, "Due to non-detects at the start", fixed = TRUE
+    extended$messages, "Due to non-detects at the start",
+    fixed = TRUE
   )
 
   not_extended <- build_job_with_messages(list(
@@ -83,6 +84,7 @@ test_that("non-detects at the start extend the seeding phase", {
   ))
   expect_equal(not_extended$job$data$se, 0)
   expect_no_match(
-    not_extended$messages, "Due to non-detects at the start", fixed = TRUE
+    not_extended$messages, "Due to non-detects at the start",
+    fixed = TRUE
   )
 })

@@ -63,7 +63,7 @@ EpiSewer <- function(
   )
 
   job <- EpiSewerJob(
-    job_name = paste("EpiSewerJob", format(lubridate::now(), "%Y-%m-%d_%H-%M-%S"), sep="_"),
+    job_name = paste("EpiSewerJob", format(lubridate::now(), "%Y-%m-%d_%H-%M-%S"), sep = "_"),
     modeldata = modeldata,
     fit_opts = fit_opts,
     results_opts = results_opts,
@@ -270,7 +270,7 @@ EpiSewerJobResult <- function(fit_res, job, stan_model, checksums) {
   }
 
   class(result) <- c("EpiSewerJobResult", class(result))
-  return(result)
+  result
 }
 
 #' @export
@@ -313,26 +313,26 @@ test_run.EpiSewerJob <- function(job) {
   }
   job$fit_opts$sampler$output_dir <- withr::local_tempdir()
   job$results_opts$samples_ndraws <- 2
-  return(run(job, run_silent = TRUE))
+  run(job, run_silent = TRUE)
 }
 
 #' @export
 test_run.EpiSewerJobResult <- function(job) {
-  return(test_run(job$job))
+  test_run(job$job)
 }
 
 #' Print an EpiSewerJob.
 #' @export
 #' @keywords internal
 print.EpiSewerJob <- function(x, ...) {
-  cat(paste0("\n",x$job_name,"\n"))
+  cat(paste0("\n", x$job_name, "\n"))
   cat("-----\n")
   cat(paste0(
     "Time period: ",
     x$metainfo$T_start_date, " to ", x$metainfo$T_end_date, "\n",
     "Observations: ", x$data$n_measured, " measurements on ",
     length(unique(x$data$sample_to_date)), " days\n"
-    ))
+  ))
   if (x$metainfo$forecast_horizon > 0) {
     cat(paste0(
       "Forecast horizon: ", x$metainfo$forecast_horizon, " days\n"
@@ -346,25 +346,27 @@ print.EpiSewerJob <- function(x, ...) {
 #' @keywords internal
 print.EpiSewerJobResult <- function(x, ...) {
   print(x$job)
-  if (all(c("runtime","diagnostics") %in% names(x))) {
+  if (all(c("runtime", "diagnostics") %in% names(x))) {
     cat("\n\n")
-    cat(paste0("Model fitted in ", round(x$runtime$total),
-               " seconds (", nrow(x$runtime$chains) ," chains, ",
-               x$job$fit_opts$sampler$iter_sampling, " iterations each)\n"))
+    cat(paste0(
+      "Model fitted in ", round(x$runtime$total),
+      " seconds (", nrow(x$runtime$chains), " chains, ",
+      x$job$fit_opts$sampler$iter_sampling, " iterations each)\n"
+    ))
     cat("-----")
     num_divergent <- sum(x$diagnostics$num_divergent)
-    if (num_divergent>0) cat("\nDivergent transitions:", num_divergent)
+    if (num_divergent > 0) cat("\nDivergent transitions:", num_divergent)
     num_max_treedepth <- sum(x$diagnostics$num_max_treedepth)
-    if (num_max_treedepth>0) cat("\nMaximum treedepth reached:", num_max_treedepth)
-    num_ebfmi_low <- sum(x$diagnostics$num_ebfmi_low<0.2)
-    if (num_ebfmi_low>0) cat("\nE-BFMI problems:", num_ebfmi_low)
-    if (num_divergent==0 && num_max_treedepth==0 && num_ebfmi_low==0) {
+    if (num_max_treedepth > 0) cat("\nMaximum treedepth reached:", num_max_treedepth)
+    num_ebfmi_low <- sum(x$diagnostics$num_ebfmi_low < 0.2)
+    if (num_ebfmi_low > 0) cat("\nE-BFMI problems:", num_ebfmi_low)
+    if (num_divergent == 0 && num_max_treedepth == 0 && num_ebfmi_low == 0) {
       cat("\nAll diagnostics are perfect.")
     }
   } else if ("errors" %in% names(x)) {
     cat("\n\n")
     cat("Model fitting failed:\n  ")
-    cat(paste(x$errors, collapse="\n  "))
+    cat(paste(x$errors, collapse = "\n  "))
     cat("\nDetailed sampler output can be accessed via ...$sampler_output.")
   }
 }
@@ -506,12 +508,14 @@ sewer_assumptions <- function(generation_dist = NULL,
 #'   samples_ndraws = 100
 #' )
 #'
-#' \dontrun{ww_result <- EpiSewer(
+#' \dontrun{
+#' ww_result <- EpiSewer(
 #'   data = ww_data,
 #'   assumptions = ww_assumptions,
 #'   fit_opts = ww_fit_opts,
 #'   results_opts = ww_results_opts
-#' )}
+#' )
+#' }
 set_results_opts <- function(fitted = TRUE, summary_intervals = c(0.5, 0.95), samples_ndraws = 50) {
   opts <- as.list(environment())
   return(opts)
@@ -534,10 +538,12 @@ get_checksums <- function(job, stanmodel_instance = NULL) {
   }
   checksums$input <- digest::digest(job$data, algo = "md5")
   checksums$fit_opts <- digest::digest(
-    list_except(job$fit_opts, c("model")), algo = "md5"
-    )
+    list_except(job$fit_opts, c("model")),
+    algo = "md5"
+  )
   checksums$results_opts <- digest::digest(
-    job$results_opts, algo = "md5"
+    job$results_opts,
+    algo = "md5"
   )
   checksums$init <- digest::digest(job$init, algo = "md5")
   return(checksums)

@@ -1,8 +1,8 @@
-
 test_that("Running from R with docker backend works", {
   skip_if(
     system2("docker", c("image", "inspect", "episewer"),
-            stdout = FALSE, stderr = FALSE) != 0,
+      stdout = FALSE, stderr = FALSE
+    ) != 0,
     "Docker episewer image not available"
   )
   job <- EpiSewer(
@@ -18,5 +18,4 @@ test_that("Running from R with docker backend works", {
   )
   job <- run(job, run_silent = TRUE)
   expect_true(check_result_valid(job))
-}
-)
+})

@@ -35,34 +35,34 @@ md_new <- function() {
 #' @keywords internal
 component_slot_order <- function() {
   c(
-    "horizon",         # provides h and the forecast horizon, which are used
-                       # by flows, sample_effects and R
-    "concentrations",  # provides T, the dates, the sample counts and the
-                       # measured concentrations, and stages the raw
-                       # measurements and partition counts for later slots
-    "noise",           # reads the observation type and decides whether the
-                       # staged partition counts are used
-    "LOD",             # LOD_estimate_dPCR reads cv_type and obs_dist of noise
-    "flows",           # needs the dates from concentrations and the forecast
-                       # horizon
-    "residence_dist",  # independent (provides D and residence_dist)
-    "shedding_dist",   # independent (provides S, shedding_dist and
-                       # shedding_reference)
+    "horizon", # provides h and the forecast horizon, which are used
+    # by flows, sample_effects and R
+    "concentrations", # provides T, the dates, the sample counts and the
+    # measured concentrations, and stages the raw
+    # measurements and partition counts for later slots
+    "noise", # reads the observation type and decides whether the
+    # staged partition counts are used
+    "LOD", # LOD_estimate_dPCR reads cv_type and obs_dist of noise
+    "flows", # needs the dates from concentrations and the forecast
+    # horizon
+    "residence_dist", # independent (provides D and residence_dist)
+    "shedding_dist", # independent (provides S, shedding_dist and
+    # shedding_reference)
     "incubation_dist", # depends on shedding_reference from shedding_dist
     "generation_dist", # independent (provides G, which is needed to derive
-                       # the length of the seeding phase)
-    "load_per_case",   # calibration needs the staged measurements and flows
-                       # (case data) or the crude load curve (min_cases)
-    "load_variation",  # estimation needs the crude infection and case
-                       # curves, which depend on load_per_case
-    "outliers",        # needs T
-    "sample_effects",  # needs T, the dates and the forecast horizon
-    "seeding",         # needs initial_cases_crude, length_seeding and se
-    "R",               # needs length_R_modeled, length_seeding,
-                       # partial_window, partial_generation and the forecast
-                       # horizon
+    # the length of the seeding phase)
+    "load_per_case", # calibration needs the staged measurements and flows
+    # (case data) or the crude load curve (min_cases)
+    "load_variation", # estimation needs the crude infection and case
+    # curves, which depend on load_per_case
+    "outliers", # needs T
+    "sample_effects", # needs T, the dates and the forecast horizon
+    "seeding", # needs initial_cases_crude, length_seeding and se
+    "R", # needs length_R_modeled, length_seeding,
+    # partial_window, partial_generation and the forecast
+    # horizon
     "infection_noise", # the inits need infection_curve_crude and length_I
-    "damping"          # independent (provides forecast_damping)
+    "damping" # independent (provides forecast_damping)
   )
 }
 
@@ -220,9 +220,11 @@ preflight_inputs <- function(components, md) {
   provided <- function(slot, item) {
     options <- stringr::str_split(item, "\\|")[[1]]
     for (o in options) {
-      if (!is.null(spec[[slot]][[o]]) ||
+      if (
+        !is.null(spec[[slot]][[o]]) ||
           !is.null(spec$data[[o]]) ||
-          !is.null(spec$assumptions[[o]])) {
+          !is.null(spec$assumptions[[o]])
+      ) {
         return(TRUE)
       }
     }

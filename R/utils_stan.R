@@ -9,7 +9,7 @@
 #' @param profile Should profiling be run during model fitting? Default is
 #'   `TRUE`. If `FALSE`, will remove all profiling statements from the model
 #'   before fitting. This can decrease runtime in some cases.
-#' @param threads Should multihreading be enabled? Default is `FALSE`, as
+#' @param threads Should multithreading be enabled? Default is `FALSE`, as
 #'   `EpiSewer` currently does not support within-chain parallelism.
 #' @param force_recompile If `FALSE` (default), the model is only recompiled if
 #'   changes to the model code are detected. However, as the change detection is
@@ -34,7 +34,6 @@ get_stan_model <- function(
     force_recompile = FALSE,
     package = "EpiSewer",
     use_docker = FALSE) {
-
   model_stan <- list()
 
   if (is.null(model_filename)) {
@@ -49,10 +48,12 @@ get_stan_model <- function(
     model_filepath <- file.path(
       model_stan[["model_folder"]], model_stan[["model_filename"]]
     )
-    model_stan[["load_model"]] <- list(function() {cmdstanr::cmdstan_model(
-      exe_file = tools::file_path_sans_ext(model_filepath),
-      compile = FALSE
-      )})
+    model_stan[["load_model"]] <- list(function() {
+      cmdstanr::cmdstan_model(
+        exe_file = tools::file_path_sans_ext(model_filepath),
+        compile = FALSE
+      )
+    })
   } else {
     model_stan[["model_folder"]] <- model_folder
     model_stan[["force_recompile"]] <- force_recompile
@@ -94,11 +95,13 @@ get_stan_model <- function(
 #'   )
 #' )
 #'
-#' \dontrun{ww_result <- EpiSewer(
+#' \dontrun{
+#' ww_result <- EpiSewer(
 #'   data = ww_data,
 #'   assumptions = ww_assumptions,
 #'   fit_opts = ww_fit_opts
-#' )}
+#' )
+#' }
 set_fit_opts <- function(sampler = sampler_stan_mcmc(),
                          model = model_stan_opts()) {
   opts <- as.list(environment())
@@ -110,7 +113,7 @@ set_fit_opts <- function(sampler = sampler_stan_mcmc(),
 #' @description This option uses stan's NUTS sampler via [cmdstanr] for Markov
 #'   Chain Monte Carlo (MCMC) sampling of the `EpiSewer` model.
 #'
-#' @param init_pathfinder Should stan's pathfinder algorihtm be used to
+#' @param init_pathfinder Should stan's pathfinder algorithm be used to
 #'   initialize the MCMC chains?
 #' @param init_pathfinder_max_lbfgs_iters The maximum number of iterations for
 #'   LBFGS during pathfinder initialization.
@@ -133,7 +136,7 @@ sampler_stan_mcmc <- function(
     show_messages = TRUE,
     show_exceptions = FALSE,
     init_pathfinder = TRUE,
-    init_pathfinder_max_lbfgs_iters = NULL,
+    init_pathfinder_max_lbfgs_iters = NULL, # nolint: object_length_linter.
     ...) {
   opts <- c(as.list(environment()), list(...))
   if (opts$threads_per_chain == 1) {
@@ -167,8 +170,7 @@ sampler_stan_pathfinder <- function(
     refresh = 1000,
     show_messages = TRUE,
     show_exceptions = FALSE,
-    ...
-  ) {
+    ...) {
   opts <- c(as.list(environment()), list(...))
   class(opts) <- "pathfinder"
   return(opts)
@@ -183,7 +185,7 @@ sampler_stan_pathfinder <- function(
 #' @param profile Should profiling be run during model fitting? Default is
 #'   `TRUE`. If `FALSE`, will remove all profiling statements from the model
 #'   before fitting. This can decrease runtime in some cases.
-#' @param threads Should multihreading be enabled? Default is `FALSE`, as
+#' @param threads Should multithreading be enabled? Default is `FALSE`, as
 #'   `EpiSewer` currently does not support within-chain parallelism.
 #' @param use_docker Use the model compiled in a Docker container? If `TRUE`,
 #'   all other arguments are ignored and the precompiled model in the container
@@ -267,7 +269,9 @@ update_compiled_stanmodel <- function(model_stan, force_recompile = FALSE) {
   })
 
   model_stan[["load_model"]] <- lapply(1:n_models, function(i) {
-    function() {return(stanmodel_list[[i]])}
+    function() {
+      stanmodel_list[[i]]
+    }
   })
 
   return(model_stan)
@@ -306,11 +310,10 @@ sewer_compile <- function(model = NULL, force_recompile = FALSE, verbose = FALSE
   }
   comp_success <- NULL
 
-  for (i in 1:length(models_to_compile)) {
+  for (i in seq_along(models_to_compile)) {
     model_name <- models_to_compile[i]
-    cat("\r                                                      \r", sep = "");
+    cat("\r                                                      \r", sep = "")
     cat(sprintf("\r| Compiling model %d/%d ", i, length(models_to_compile)), sep = "")
-    #flush.console()
     success <- tryCatch(
       {
         if (verbose == FALSE) {
@@ -326,17 +329,19 @@ sewer_compile <- function(model = NULL, force_recompile = FALSE, verbose = FALSE
         }
         TRUE
       },
-      error = function(e) { FALSE }
+      error = function(e) {
+        FALSE
+      }
     )
     cat(paste(sprintf(
       "\r| Compiling model %d/%d",
-      i, length(models_to_compile)), ifelse(success, "(success) ", "(failed) ")
-      ), sep = "")
+      i, length(models_to_compile)
+    ), ifelse(success, "(success) ", "(failed) ")), sep = "")
     Sys.sleep(0.5)
     comp_success <- c(comp_success, success)
   }
-  cat("\r                                                        \r", sep = "");
-  if(!all(comp_success)) {
+  cat("\r                                                        \r", sep = "")
+  if (!all(comp_success)) {
     cli::cli_warn(
       paste(
         "The following models could not be compiled:",
@@ -344,7 +349,6 @@ sewer_compile <- function(model = NULL, force_recompile = FALSE, verbose = FALSE
       )
     )
   } else {
-
     cli::cli_alert("All models compiled successfully.")
   }
   return(invisible(NULL))
@@ -407,10 +411,11 @@ get_pathfinder_inits <- function(stanmodel_instance, job, max_iters = NULL) {
       num_paths = 1, draws = 100, seed = 0, max_lbfgs_iters = max_iters,
       psis_resample = FALSE, sig_figs = 14,
       show_messages = FALSE, show_exceptions = FALSE
-      )
+    )
   )
   return(fit_stan(
-    stanmodel_instance, arguments, fit_method = "pathfinder", silent = TRUE
+    stanmodel_instance, arguments,
+    fit_method = "pathfinder", silent = TRUE
   ))
 }
 
@@ -493,7 +498,7 @@ fit_stan <- function(stanmodel_instance, arguments, fit_method, silent = FALSE) 
           err$message
         ))
       }
-      return(list(errors = err, sampler_output = NULL))
+      list(errors = err, sampler_output = NULL)
     }
   ))
 }
@@ -527,7 +532,7 @@ draws_to_init <- function(fit, model, num_chains = 4) {
       if (length(val) == 1 && (p %in% scalar_params)) {
         val <- as.numeric(val)
       }
-      return(val)
+      val
     })
   })
 }
@@ -603,7 +608,7 @@ fit_model <- function(job, model, model_instance, run_silent = FALSE) {
         arguments$init <- draws_to_init(
           pathfind_init, model,
           num_chains = job$fit_opts$sampler$chains
-          )
+        )
       },
       error = function(e) {
         cat(paste(
@@ -646,7 +651,8 @@ fit_model <- function(job, model, model_instance, run_silent = FALSE) {
 #' @export
 sewer_pull_docker <- function() {
   docker_digest <- trimws(readLines(
-    system.file("docker_digest.txt", package = "EpiSewer"), warn = FALSE
+    system.file("docker_digest.txt", package = "EpiSewer"),
+    warn = FALSE
   ))
   cli::cli_alert("Pulling EpiSewer docker image...")
   exit_code <- system(
@@ -665,16 +671,20 @@ sewer_pull_docker <- function() {
 fit_model_docker <- function(job, run_silent = FALSE) {
   # create temporary files
   temp_input <- tempfile(fileext = ".rds")
-  on.exit({
-    unlink(temp_input)
-    unlink(file.path(temp_output, "fit.rds"))
-  }, add = TRUE)
+  on.exit(
+    {
+      unlink(temp_input)
+      unlink(file.path(temp_output, "fit.rds"))
+    },
+    add = TRUE
+  )
 
   saveRDS(job, temp_input)
   temp_output <- tempdir()
 
   docker_digest <- trimws(readLines(
-    system.file("docker_digest.txt", package = "EpiSewer"), warn = FALSE
+    system.file("docker_digest.txt", package = "EpiSewer"),
+    warn = FALSE
   ))
 
   # run model inside docker container
@@ -753,7 +763,7 @@ read_scalar_vars <- function(model) {
   }
 
   scalar_vars <- readLines(filepath)
-  return(scalar_vars)
+  scalar_vars
 }
 
 #' Identify scalar parameters in a stan model and write them to a text file
@@ -791,7 +801,7 @@ read_scalar_params <- function(model) {
   }
 
   scalar_params <- readLines(filepath)
-  return(scalar_params)
+  scalar_params
 }
 
 #' Computes a digest of the stan model source files, i.e. of the main stan

@@ -38,7 +38,6 @@ modeldata_derivations <- function() {
         list(".metainfo$length_shedding" = md$S + md$D + md$T)
       }
     ),
-
     length_I = md_derive(
       provides = ".metainfo$length_I",
       requires = c("L", "S", "D", "T"),
@@ -46,21 +45,21 @@ modeldata_derivations <- function() {
         list(".metainfo$length_I" = md$L + md$S + md$D + md$T)
       }
     ),
-
     total_delay_dist = md_derive(
       provides = ".metainfo$total_delay_dist",
       requires = c("residence_dist", "shedding_dist", "incubation_dist"),
       fn = function(md) {
         inc_shed_dist <- convolve(
-          md$incubation_dist, rev(md$shedding_dist), type = "o"
+          md$incubation_dist, rev(md$shedding_dist),
+          type = "o"
         )
         total_delay_dist <- convolve(
-          inc_shed_dist, rev(md$residence_dist), type = "o"
+          inc_shed_dist, rev(md$residence_dist),
+          type = "o"
         )
         list(".metainfo$total_delay_dist" = total_delay_dist)
       }
     ),
-
     partial_window = md_derive(
       provides = ".metainfo$partial_window",
       requires = c(".metainfo$total_delay_dist"),
@@ -70,7 +69,6 @@ modeldata_derivations <- function() {
         )[1] - 1) # delay dist is 0-indexed
       }
     ),
-
     partial_generation = md_derive(
       provides = ".metainfo$partial_generation",
       requires = c("generation_dist"),
@@ -80,7 +78,6 @@ modeldata_derivations <- function() {
         )[1]) # generation dist is 1-indexed
       }
     ),
-
     LOD_expected_scale = md_derive(
       provides = ".metainfo$LOD_expected_scale",
       requires = c(
@@ -128,7 +125,6 @@ modeldata_derivations <- function() {
         list(".metainfo$LOD_expected_scale" = scale)
       }
     ),
-
     initial_cases_crude = md_derive(
       provides = ".metainfo$initial_cases_crude",
       requires = c(
@@ -138,20 +134,19 @@ modeldata_derivations <- function() {
       fn = function(md) {
         # crude descriptive estimate of cases at start of time series
         # here we take the mean of the first week of samples
+        mean_concentration <- mean(
+          md$measured_concentrations[
+            md$measure_to_sample[which(md$sample_to_date <= 7)]
+          ],
+          na.rm = TRUE
+        )
+        mean_flow <- mean(md$flow[1:7], na.rm = TRUE)
         initial_cases_crude <-
           0.1 + # small offset to avoid zero cases
-          mean(
-            md$measured_concentrations[
-              md$measure_to_sample[which(md$sample_to_date <= 7)]
-            ],
-            na.rm = TRUE
-          ) *
-            mean(md$flow[1:7], na.rm = TRUE) /
-            md$.metainfo$load_per_case
+          mean_concentration * mean_flow / md$.metainfo$load_per_case
         list(".metainfo$initial_cases_crude" = initial_cases_crude)
       }
     ),
-
     load_curve_crude = md_derive(
       provides = ".metainfo$load_curve_crude",
       requires = c(
@@ -174,7 +169,6 @@ modeldata_derivations <- function() {
         ))
       }
     ),
-
     infection_curve_crude = md_derive(
       provides = ".metainfo$infection_curve_crude",
       requires = c(".metainfo$load_curve_crude", ".metainfo$load_per_case"),
@@ -238,7 +232,8 @@ modeldata_derivations <- function() {
       fn = function(md) {
         extend_seeding <- md_spec(md, "seeding", "extend", default = TRUE)
         seeding_helper <- md_spec(
-          md, "seeding", ".helper", default = "seeding_estimate_rw"
+          md, "seeding", ".helper",
+          default = "seeding_estimate_rw"
         )
 
         triplets <- md$.metainfo$load_curve_crude[detect_next_n >= 3]
@@ -298,13 +293,15 @@ modeldata_derivations <- function() {
       requires = character(0),
       fn = function(md) {
         observation_type <- md_spec(
-          md, "concentrations", "observation_type", default = "concentrations"
+          md, "concentrations", "observation_type",
+          default = "concentrations"
         )
         if (identical(observation_type, "partitions")) {
           value <- TRUE
         } else {
           value <- isTRUE(md_spec(
-            md, "noise", "total_partitions_observe", default = FALSE
+            md, "noise", "total_partitions_observe",
+            default = FALSE
           ))
         }
         list("total_partitions_observe" = value)

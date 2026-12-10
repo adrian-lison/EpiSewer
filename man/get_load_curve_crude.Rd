@@ -47,7 +47,7 @@ inspection purposes?}
 A \code{data.frame} with columns \code{date_index}, \code{date}, and \code{load}.
 }
 \description{
-The function smoothes the measured loads using a loess smoother
+The function smooths the measured loads using a loess smoother
 on the log scale and shifts them backward by the mean total delay to obtain
 a crude estimate of the loads by date of infection. This is useful for
 different calibration purposes, such as determining a suitable

@@ -444,7 +444,7 @@ plot_infections(ww_result)
 <img src="man/figures/README-infections-1.png" alt="" width="100%" />
 
 Note that because we supplied case data, the estimated infections
-*rougly* match the case numbers (plotted in blue below). Nevertheless,
+*roughly* match the case numbers (plotted in blue below). Nevertheless,
 the infections plot shown here should only be used for diagnostic
 purposes, for example to ensure that the trend looks sensible and that
 the scale of infections is not unrealistic (not millions of infections
