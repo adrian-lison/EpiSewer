@@ -1,73 +1,14 @@
 #' Template function
 #'
-#' @description This function does not actually do anything. It only serves as a
-#'   template for the documentation of other functions using inheritance of
-#'   params.
+#' @description This function does not actually do anything. It only serves as
+#'   a template for the documentation of other functions using inheritance.
 #'
-#' @param modeldata A `modeldata` object to which the above model specifications
-#'   should be added. Default is an empty model given by [modeldata_init()]. Can
-#'   also be an already partly specified model returned by other `EpiSewer`
-#'   modeling functions.
-#'
-#' @return Nothing
+#' @return A `model_component` object that describes this part of the model
+#'   specification. You can pass it to the corresponding module function (e.g.
+#'   [model_measurements()] or [model_infections()]), which is in turn passed
+#'   to [EpiSewer()].
 #' @keywords internal
-template_model_helpers <- function(modeldata) { }
-
-#' Construct an unspecified EpiSewer model
-#'
-#' @return A `modeldata` object containing data and specifications of the model
-#'   to be fitted. Can be passed on to other `EpiSewer` modeling functions to
-#'   add further data and model specifications.
-#'
-#' @return The `modeldata` object also includes information about parameter
-#'   initialization (`.init`), meta data (`.metainfo`), and checks to be
-#'   performed before model fitting (`.checks`).
-#' @export
-modeldata_init <- function() {
-  modeldata <- list()
-  modeldata$.init <- list()
-  modeldata$.metainfo <- list()
-  modeldata$.checks <- list()
-  modeldata$.str <- list(
-    measurements = list(),
-    sampling = list(),
-    sewage = list(),
-    shedding = list(),
-    infections = list()
-  )
-  class(modeldata$.str) <- c("modelstructure")
-  modeldata$.sewer_data <- list()
-  modeldata$.sewer_assumptions <- list()
-  class(modeldata) <- "modeldata"
-  return(modeldata)
-}
-
-#' Verification of modeldata objects
-#' @keywords internal
-verify_is_modeldata <- function(modeldata, arg_name) {
-  if (!all(c(".init", ".metainfo", ".checks") %in% names(modeldata))) {
-    error_msg <- paste0(
-      "The argument `", arg_name, "` expects EpiSewer model data as input. ",
-      "Please use a function of the form `", arg_name, "_`", " to specify ",
-      "this argument."
-    )
-    all_fs <- names(rlang::ns_env("EpiSewer"))
-    arg_fs <- all_fs[stringr::str_detect(
-      # this excludes functions ending with _
-      all_fs, paste0("^", arg_name, "_", ".*(?<!_)$")
-    )]
-    if (length(arg_fs) > 0) {
-      functions <- paste0(arg_fs, "()")
-      functions_cli <- paste0(
-        "{.help [", functions, "](EpiSewer::", functions, "}"
-      )
-      error_msg <- paste(error_msg, "Available functions:")
-      error_msg <- c(error_msg, functions_cli)
-      names(error_msg) <- c("!", rep("*", length(error_msg) - 1))
-    }
-    cli::cli_abort(error_msg, call = rlang::caller_env())
-  }
-}
+template_model_helpers <- function() { }
 
 #' Get modeling functions for a component (internal function)
 #'
@@ -147,28 +88,158 @@ component_functions_ <- function(component, collapse = "\n",
 #'   component.
 #' @export
 component_functions <- function(component) {
-  return(component_functions_(
+  component_functions_(
     component,
     collapse = NULL, prefix = "", suffix = "()"
-  ))
+  )
 }
 
 #' Define a prior in modeldata
+#'
+#' @description Constructs the prior specification for the parameter `param`,
+#'   which is stored in the `.priors` section of modeldata (see
+#'   [md_set_prior()]). The specification is a list with the name of the
+#'   parameter (`param`), the name of the distribution (`dist`), and the
+#'   parameters of the distribution (`params`). When the job is created, the
+#'   specification is translated into the Stan data variable `<param>_prior`
+#'   and a human-readable description (see [prior_stan_data()]).
+#'
+#'   Usually, you specify the parameters of `dist` directly (e.g. `mu` and
+#'   `sigma` for a normal prior). For convenience, the following alternative
+#'   parameterizations are also supported and converted to `mu` and `sigma`:
+#'   - Normal prior via quantiles: use `dist = "normal"` with `two_sigma`, or
+#'     with `q5` and `q95` (see [set_prior_normal()]).
+#'   - Truncated normal prior via quantiles: use
+#'     `dist = "truncated normal"` with `two_sigma`, or with `q5` and `q95`
+#'     (see [set_prior_trunc_normal()]).
+#'   - Normal prior on the log scale: use `dist = "normal"` with any of
+#'     `unit_median`, `unit_q5`, `unit_q95` and `unit_factor` (see
+#'     [set_prior_normal_log()]).
+#'
+#' @param param Name of the parameter for which the prior is defined.
+#' @param dist Name of the prior distribution.
+#' @param ... Named prior parameters. Stan reads them by position, so they
+#'   must be given in the order expected by the Stan model.
+#' @param vectorized If `TRUE`, the parameter has several components (e.g.
+#'   the components of a mixture), and each prior parameter is a vector with
+#'   one element per component. The prior is then passed to Stan as a matrix
+#'   with one row per component and one column per prior parameter, even if
+#'   there is only one component.
+#' @return Prior specification for modeldata.
 #' @keywords internal
-set_prior <- function(param, dist = "normal", ...) {
-  prior <- c(as.list(environment()), list(...))
-  prior_data <- list()
-  prior_data[[paste0(param, "_prior_text")]] <- paste(
-    names(prior), "=", prior,
-    collapse = ", "
-  )
-  prior$param <- NULL
-  prior$dist <- NULL
-  names(prior) <- NULL
-  prior_data[[paste0(param, "_prior")]] <- unlist(prior)
-  return(prior_data)
+set_prior <- function(param, dist = "normal", ..., vectorized = FALSE) {
+  args <- list(...)
+  arg_names <- names(args)
+  log_params <- c("unit_median", "unit_q5", "unit_q95", "unit_factor")
+  alt_params <- c("two_sigma", "q5", "q95")
+  if (any(arg_names %in% log_params)) {
+    if (dist != "normal") {
+      cli::cli_abort(
+        "Unit-scale prior parameters are only supported for normal priors.",
+        .internal = TRUE
+      )
+    }
+    return(set_prior_normal_log(param, ...))
+  }
+  if (any(arg_names %in% alt_params)) {
+    if (dist == "normal") {
+      return(set_prior_normal(param, ...))
+    } else if (dist %in% c("truncated normal", "truncated-normal")) {
+      return(set_prior_trunc_normal(param, ...))
+    }
+    cli::cli_abort(paste0(
+      "Quantile-based prior parameters are not supported for `dist = \"",
+      dist, "\"`."
+    ), .internal = TRUE)
+  }
+  if (length(args) == 0 || is.null(arg_names) || any(arg_names == "")) {
+    cli::cli_abort(
+      "All parameters of the prior for `{param}` must be named.",
+      .internal = TRUE
+    )
+  }
+  if (vectorized && length(unique(lengths(args))) != 1) {
+    cli::cli_abort(paste(
+      "All parameters of the vectorized prior for `{param}` must have the",
+      "same length."
+    ), .internal = TRUE)
+  }
+
+  list(param = param, dist = dist, params = args, vectorized = vectorized)
 }
 
+#' Define an unused prior in modeldata
+#'
+#' @description Some parameters of the Stan model are not used in every model
+#'   specification. Their prior is still passed to Stan, but with length zero
+#'   (`numeric(0)`), or with a fixed placeholder if the Stan model declares
+#'   the prior with a fixed length.
+#'
+#' @param param Name of the parameter.
+#' @param placeholder The value passed to Stan as `<param>_prior`.
+#' @return Prior specification for modeldata, with `dist = "none"`.
+#' @keywords internal
+set_prior_none <- function(param, placeholder = numeric(0)) {
+  list(param = param, dist = "none", params = list(), placeholder = placeholder)
+}
+
+#' Translate prior specifications for Stan
+#'
+#' @description `prior_stan_data()` returns the numeric prior parameters that
+#'   are passed to Stan as `<param>_prior`. The parameters are concatenated in
+#'   the order in which they were specified, or combined into a matrix with
+#'   one column per parameter if the prior is vectorized. For an unused prior,
+#'   the placeholder is returned.
+#'
+#'   `prior_text()` returns a human-readable description of the prior, or
+#'   `NULL` for an unused prior.
+#'
+#'   `modeldata_prior_data()` and `modeldata_prior_text()` apply these
+#'   functions to all priors in the `.priors` section of modeldata and name
+#'   the results `<param>_prior` and `<param>_prior_text`, respectively.
+#'
+#' @param prior A prior specification, as returned by [set_prior()] or
+#'   [set_prior_none()].
+#' @param priors The `.priors` section of modeldata.
+#' @keywords internal
+prior_stan_data <- function(prior) {
+  if (prior$dist == "none") {
+    return(prior$placeholder)
+  }
+  params <- prior$params
+  names(params) <- NULL
+  if (isTRUE(prior$vectorized)) {
+    return(do.call(cbind, params))
+  }
+  unlist(params)
+}
+
+#' @rdname prior_stan_data
+prior_text <- function(prior) {
+  if (prior$dist == "none") {
+    return(NULL)
+  }
+  text_parts <- c(list(param = prior$param, dist = prior$dist), prior$params)
+  paste(names(text_parts), "=", text_parts, collapse = ", ")
+}
+
+#' @rdname prior_stan_data
+modeldata_prior_data <- function(priors) {
+  if (length(priors) == 0) {
+    return(list())
+  }
+  setNames(lapply(priors, prior_stan_data), paste0(names(priors), "_prior"))
+}
+
+#' @rdname prior_stan_data
+modeldata_prior_text <- function(priors) {
+  if (length(priors) == 0) {
+    return(list())
+  }
+  texts <- lapply(priors, prior_text)
+  texts <- texts[!vapply(texts, is.null, logical(1))]
+  setNames(texts, paste0(names(texts), "_prior_text"))
+}
 
 #' Define a normal prior in modeldata
 #'
@@ -182,7 +253,9 @@ set_prior <- function(param, dist = "normal", ...) {
 #'
 #' @return Prior specification for modeldata.
 #' @keywords internal
-set_prior_normal <- function(param, mu = NULL, sigma = NULL, two_sigma = NULL, q5 = NULL, q95 = NULL) {
+set_prior_normal <- function(
+    param, mu = NULL, sigma = NULL, two_sigma = NULL,
+    q5 = NULL, q95 = NULL) {
   if (!is.null(q5) && !is.null(q95)) {
     if (q5 > q95) {
       cli::cli_abort(
@@ -240,23 +313,23 @@ set_prior_normal_log <- function(param,
                                  unit_q5 = NULL, unit_q95 = NULL,
                                  unit_factor = NULL, paste_dist = "") {
   if (!is.null(unit_median)) {
-    mu = log(unit_median)
+    mu <- log(unit_median)
     if (!is.null(unit_q5) || !is.null(unit_q95)) {
-      sigma = get_lognormal_sigma_alternative(
+      sigma <- get_lognormal_sigma_alternative(
         mu = mu, unit_q5 = unit_q5, unit_q95 = unit_q95
-        )
+      )
     } else if (!is.null(unit_factor)) {
-      sigma = log(unit_factor)/2
+      sigma <- log(unit_factor) / 2
     } else {
       cli::cli_abort(paste(
         "You need to specify one additional argument besides",
         "`unit_median` to define the prior."
-        ))
+      ))
     }
   } else {
     if (!is.null(unit_q5) && !is.null(unit_q95)) {
-      mu = get_lognormal_mu_alternative(unit_q5 = unit_q5, unit_q95 = unit_q95)
-      sigma = get_lognormal_sigma_alternative(mu = mu, unit_q95 = unit_q95)
+      mu <- get_lognormal_mu_alternative(unit_q5 = unit_q5, unit_q95 = unit_q95)
+      sigma <- get_lognormal_sigma_alternative(mu = mu, unit_q95 = unit_q95)
     } else {
       cli::cli_abort(paste(
         "Please specify either `unit_median`, or both `unit_q5` and",
@@ -264,9 +337,9 @@ set_prior_normal_log <- function(param,
       ))
     }
   }
-  prior = set_prior(
-    param = param, dist = paste0("normal", paste_dist), mu = mu , sigma = sigma
-    )
+  prior <- set_prior(
+    param = param, dist = paste0("normal", paste_dist), mu = mu, sigma = sigma
+  )
   return(prior)
 }
 
@@ -286,7 +359,9 @@ set_prior_normal_log <- function(param,
 #'
 #' @return Prior specification for modeldata.
 #' @keywords internal
-set_prior_trunc_normal <- function(param, mu = NULL, sigma = NULL, two_sigma = NULL, q5 = NULL, q95 = NULL) {
+set_prior_trunc_normal <- function(
+    param, mu = NULL, sigma = NULL, two_sigma = NULL,
+    q5 = NULL, q95 = NULL) {
   if (!is.null(q5) && !is.null(q95)) {
     if (q5 > q95) {
       cli::cli_abort(
@@ -339,7 +414,7 @@ find_mu_sigma_truncnorm <- function(q5_target, q95_target) {
   }
 
   if (q5_target == q95_target) {
-    return(list(mu = q5_target, sigma = 0))  # fixed value
+    return(list(mu = q5_target, sigma = 0)) # fixed value
   }
 
   # Initial guesses
@@ -350,7 +425,9 @@ find_mu_sigma_truncnorm <- function(q5_target, q95_target) {
   objective_fn <- function(params, q5_target, q95_target) {
     mu <- params[1]
     sigma <- params[2]
-    if (sigma <= 0) return(1e10)  # penalize invalid sigma
+    if (sigma <= 0) {
+      return(1e10)
+    } # penalize invalid sigma
 
     # Compute the 5% and 95% quantiles of the truncated normal
     q5_model <- extraDistr::qtnorm(0.05, a = 0, b = Inf, mean = mu, sd = sigma)
@@ -367,7 +444,7 @@ find_mu_sigma_truncnorm <- function(q5_target, q95_target) {
     q5_target = q5_target,
     q95_target = q95_target,
     method = "L-BFGS-B",
-    lower = c(-Inf, 1e-6),  # sigma must be positive
+    lower = c(-Inf, 1e-6), # sigma must be positive
     control = list(fnscale = 1)
   )
 
@@ -375,21 +452,22 @@ find_mu_sigma_truncnorm <- function(q5_target, q95_target) {
   sigma <- result$par[2]
 
   # check if target quantiles match realized quantiles (tolerance of 1e-2)
-  if (abs(extraDistr::qtnorm(0.05, mu, sigma, a = 0) - q5_target) > 1e-3 ||
-      abs(extraDistr::qtnorm(0.95, mu, sigma, a = 0) - q95_target) > 1e-3) {
+  q5_error <- abs(extraDistr::qtnorm(0.05, mu, sigma, a = 0) - q5_target)
+  q95_error <- abs(extraDistr::qtnorm(0.95, mu, sigma, a = 0) - q95_target)
+  if (q5_error > 1e-3 || q95_error > 1e-3) {
     cli::cli_warn(paste0(
       "90% interval of truncated normal prior could not be exactly calibrated ",
       "(specified interval: ", q5_target, " - ", q95_target, ", ",
       "realized interval: ",
-      round(extraDistr::qtnorm(0.05, mu, sigma, a = 0),3),
+      round(extraDistr::qtnorm(0.05, mu, sigma, a = 0), 3),
       " - ",
-      round(extraDistr::qtnorm(0.95, mu, sigma, a = 0),3),
+      round(extraDistr::qtnorm(0.95, mu, sigma, a = 0), 3),
       "). ",
       "This typically happens when the specified quantiles are rather extreme."
     ))
   }
 
-  return(list(mu = mu, sigma = sigma))
+  list(mu = mu, sigma = sigma)
 }
 
 #' Provide initialization value for a parameter based on the supplied prior with location and scale
@@ -400,8 +478,10 @@ find_mu_sigma_truncnorm <- function(q5_target, q95_target) {
 #'   plus 1/4 of the scale. This ensure a positive init even if the
 #'   mean is zero (useful for truncated normal priors for example.)
 #'
-#' @param prior Prior for parameter as provided by [set_prior()]. Should be a
-#'   location and scale prior (first element location, second element scale).
+#' @param prior Prior for the parameter, either as a specification returned by
+#'   [set_prior()] or as the numeric prior parameters returned by
+#'   [md_get_prior()]. Should be a location and scale prior (first element
+#'   location, second element scale).
 #'
 #' @details If the provided prior has zero variance, it is assumed that the
 #'   parameter will not be sampled and an empty init is returned.
@@ -409,18 +489,15 @@ find_mu_sigma_truncnorm <- function(q5_target, q95_target) {
 #' @return Location of the prior plus 1/4 of the scale.
 #' @keywords internal
 init_from_location_scale_prior <- function(prior, enforce_positive = FALSE) {
-  prior_data_select <- !stringr::str_detect(names(prior), pattern = "_text$")
-  if (length(which(prior_data_select)) != 1) {
-    cli::cli_warn(paste(
-      "Could not init from location scale prior:",
-      "Non-ambiguous prior format. Using 1e-2 as fallback."
-    ), .internal = TRUE)
+  if (is.list(prior)) {
+    prior_data <- prior_stan_data(prior)
+  } else {
+    prior_data <- prior
   }
-  prior_data <- prior[prior_data_select][[1]]
   if (prior_data[2] > 0) {
-    init <- prior_data[1] + prior_data[2]/4
+    init <- prior_data[1] + prior_data[2] / 4
     if (enforce_positive && init < 0) {
-      init <- prior_data[2]/4
+      init <- prior_data[2] / 4
     }
     return(init)
   } else {
@@ -428,385 +505,25 @@ init_from_location_scale_prior <- function(prior, enforce_positive = FALSE) {
   }
 }
 
-#' Check modeldata object for required variables
-#'
-#' `modeldata_check` accepts various additional arguments which are turned into
-#' a sophisticated error message about missing variables
-#'
-#' @inheritParams modeldata_validate
-#' @param required Character vector of required variables
-#' @param descriptions Optional, a list with names corresponding to all or some
-#'   of the required variables, and values corresponding to additional
-#'   descriptions of the variables
-#' @param run_before Optional, either a character vector, or a `list` with names
-#'   corresponding to all of the required variables, and values corresponding to
-#'   functions that will add these variables to modeldata.
-#' @param advice Additional message with advice on how to solve error.
-#' @param throw_error Should an error be thrown (with verbatim error message),
-#'   or should `TRUE`/`FALSE` be returned. Default is `TRUE`.
-#'
-#' @return If throw_error is `TRUE`, nothing is returned, otherwise a logical is
-#'   returned (`TRUE` if all required variables are present)
-#' @keywords internal
-modeldata_check <- function(modeldata,
-                            required,
-                            required_values = NULL,
-                            descriptions = modeldata_descriptions(),
-                            run_before = modeldata_var_requirements(),
-                            advice = NULL,
-                            throw_error = TRUE,
-                            calling_env = rlang::caller_env()) {
-  if (!class(modeldata) == "modeldata") {
-    cli::cli_abort("Please supply a modeldata object.")
-  }
-
-  var_check <- check_list_nested(modeldata, required, required_values)
-  if (throw_error) {
-    if (!all(var_check)) {
-      missing_vars <- required[!var_check]
-      # add descriptions of vars in brackets
-      missing_vars_text <- sapply(missing_vars, function(x) {
-        if (x %in% names(descriptions)) {
-          return(paste0(x, " (", descriptions[[x]], ")"))
-        } else {
-          return(x)
-        }
-      })
-      error_msg <- paste0(
-        "The following variables are required ",
-        "but currently not present in modeldata:\n\n",
-        paste(paste(" -", missing_vars_text), collapse = "\n"), "\n"
-      )
-      if (!is.null(run_before)) {
-        if (is.list(run_before)) {
-          # select only the functions for missing variables
-          run_before <- unique(unlist(run_before[missing_vars]))
-        }
-        run_before_msg <- paste(
-          "You may need to apply some or all of the following functions first:",
-          paste(paste0(run_before), collapse = ", ")
-        )
-      } else {
-        run_before_msg <- NULL
-      }
-      error_msg <- paste(c(error_msg, run_before_msg, advice), collapse = "\n")
-      cli::cli_abort(error_msg, call = calling_env)
-    } else {
-      return(all(var_check))
-    }
-  } else {
-    return(all(var_check))
-  }
-}
-
-#' Ensure that modeldata contains all necessary variables
-#'
-#' Throws an error if necessary variables are missing, and replaces optional
-#' variables with defaults indicating their absence in the stan model.
-#'
-#' The reason why defaults are inserted for missing optional variables is that
-#' stan does not explicitly allow default variables, so they are specified with
-#' a little hack by using zero-length dimensions.
-#'
-#' @param modeldata A `list` with all data variables (including priors) to be
-#'   passed on to stan, alongside additional meta information and descriptions.
-#' @param defaults A `list` with default values to be used for modeldata
-#'   variables if not supplied in modeldata. For example, `numeric(0)` will
-#'   often be supplied for optional parameters.
-#' @param data A list with observation data as provided by [sewer_data()].
-#' @param assumptions A list with assumptions as provided by
-#'   [sewer_assumptions()].
-#'
-#' @return If no error is thrown due to missing mandatory variables, the same
-#'   modeldata object is returned again, where optional variables have been
-#'   replaced by zero-length dimension defaults for stan.
-#' @keywords internal
-modeldata_validate <- function(modeldata,
-                               data = list(),
-                               assumptions = list(),
-                               defaults = modeldata_defaults()) {
-  if (!class(modeldata) == "modeldata") {
-    cli::cli_abort("Please supply a modeldata object.")
-  }
-
-  for (i in 1:5) { # update several times to catch all lazy evals
-    modeldata <- modeldata_update(
-      modeldata,
-      data = data, assumptions = assumptions, throw_error = F
-    )
-  }
-
-  # check for conflicting data
-  for (comp in names(modeldata$.sewer_data)) {
-    overlaps_data <- intersect(
-      names(data), names(modeldata$.sewer_data[[comp]])
-    )
-    for (o in overlaps_data) {
-      if (!is.null(data[[o]]) &&
-        !is.null(modeldata$.sewer_data[[comp]][o]) &&
-        !isTRUE(all.equal(data[[o]], modeldata$.sewer_data[[comp]][o][[1]]))
-        ) {
-        cli::cli_abort(paste0(
-          "You provided different data for `", o,
-          "` in sewer_data() and ", comp, "()."
-        ))
-      }
-    }
-  }
-
-  dont_check <- names(sewer_assumptions())[!sapply(sewer_assumptions(), is.null)]
-  # check for conflicting assumptions
-  for (comp in names(modeldata$.sewer_assumptions)) {
-    overlaps_assumptions <- intersect(
-      names(assumptions), names(modeldata$.sewer_assumptions[[comp]])
-    )
-    for (o in overlaps_assumptions) {
-      if (
-        !(o %in% dont_check) &&
-        !is.null(assumptions[[o]]) &&
-        !is.null(modeldata$.sewer_assumptions[[comp]][o]) &&
-        !isTRUE(all.equal(assumptions[[o]], modeldata$.sewer_assumptions[[comp]][o][[1]]))
-        ) {
-        cli::cli_abort(paste0(
-          "You provided different assumptions for `", o,
-          "` in sewer_assumptions() and ", comp, "()."
-        ))
-      }
-    }
-  }
-
-  for (modeldata_sub in list(modeldata$.metainfo, modeldata, modeldata$.init)) {
-    for (name in names(modeldata_sub)) {
-      if ("tbp" %in% class(modeldata_sub[[name]])) {
-        message_data <- c()
-        message_assumptions <- c()
-        if (length(modeldata_sub[[name]]$required_data) > 0) {
-          message_data <- paste(
-            "Data (also via sewer_data()):",
-            paste(
-              "`",
-              stringr::str_replace_all(
-                modeldata_sub[[name]]$required_data, "\\|", " or "
-              ),
-              "`",
-              sep = "", collapse = ", "
-            )
-          )
-        }
-        if (length(modeldata_sub[[name]]$required_assumptions) > 0) {
-          message_assumptions <- paste(
-            "Assumptions (also via sewer_assumptions()):",
-            paste(
-              "`",
-              stringr::str_replace_all(
-                modeldata_sub[[name]]$required_assumptions, "\\|", " or "
-                ),
-              "`",
-              sep = "", collapse = ", "
-            )
-          )
-        }
-        cli::cli_abort(c(
-          paste0(
-            "Please provide the following information to ", name, "():"
-          ),
-          message_data,
-          message_assumptions
-        ))
-      }
-    }
-  }
-
-  for (modeldata_sub in list(modeldata$.metainfo, modeldata, modeldata$.init)) {
-    for (name in names(modeldata_sub)) {
-      if (any(c("tbe", "tbc") %in% class(modeldata_sub[[name]]))) {
-        error_message <- paste0(
-          "There is still information missing to compute ",
-          "`", name, "`"
-        )
-        if (!is.null(modeldata_sub[[name]]$advice)) {
-          error_message <- c(error_message, modeldata_sub[[name]]$advice)
-        }
-        cli::cli_abort(error_message)
-      }
-    }
-  }
-
-  modeldata <- modeldata_update(
-    modeldata,
-    data = data, assumptions = assumptions
-  )
-
-  for (i in seq_along(defaults)) {
-    levels <- stringr::str_split(names(defaults)[[i]], "\\$")[[1]]
-    modeldata <- default_list_nested(
-      modeldata,
-      levels = levels, default = defaults[[i]]
-    )
-  }
-
-  for (check in modeldata$.checks) {
-    check(modeldata, data, assumptions)
-  }
-
-  return(modeldata)
-}
-
-modeldata_combine <- function(...) {
-  modeldata_sets <- list(...)
-
-  lapply(modeldata_sets, function(md) {
-    if (!class(md) == "modeldata") {
-      cli::cli_abort("Please supply a modeldata object.")
-    }
-  })
-
-  modeldata_combined <- do.call(
-    c, lapply(modeldata_sets, function(x) {
-      list_except(
-        x, c(
-          ".init", ".metainfo", ".checks", ".str",
-          ".sewer_data", ".sewer_assumptions"
-        )
-      )
-    })
-  )
-  class(modeldata_combined) <- "modeldata"
-  modeldata_combined$.init <- do.call(
-    c, lapply(modeldata_sets, function(x) x$.init)
-  )
-  modeldata_combined$.metainfo <- do.call(
-    c, lapply(modeldata_sets, function(x) x$.metainfo)
-  )
-  modeldata_combined$.checks <- do.call(
-    c, lapply(modeldata_sets, function(x) x$.checks)
-  )
-  modeldata_combined$.str <- list(
-    measurements = do.call(
-      c, lapply(modeldata_sets, function(x) x$.str$measurements),
-    ),
-    sampling = do.call(
-      c, lapply(modeldata_sets, function(x) x$.str$sampling),
-    ),
-    sewage = do.call(
-      c, lapply(modeldata_sets, function(x) x$.str$sewage),
-    ),
-    shedding = do.call(
-      c, lapply(modeldata_sets, function(x) x$.str$shedding),
-    ),
-    infections = do.call(
-      c, lapply(modeldata_sets, function(x) x$.str$infections),
-    )
-  )
-  class(modeldata_combined$.str) <- c("modelstructure")
-  modeldata_combined$.sewer_data <- do.call(
-    c, lapply(modeldata_sets, function(x) x$.sewer_data)
-  )
-  modeldata_combined$.sewer_assumptions <- do.call(
-    c, lapply(modeldata_sets, function(x) x$.sewer_assumptions)
-  )
-  modeldata_combined <- modeldata_update(
-    modeldata_combined,
-    throw_error = FALSE
-  )
-  return(modeldata_combined)
-}
-
-modeldata_update <- function(modeldata,
-                             data = list(), assumptions = list(),
-                             throw_error = TRUE) {
-  if (!class(modeldata) == "modeldata") {
-    cli::cli_abort("Please supply a modeldata object.")
-  }
-
-  modeldata <- modeldata_update_metainfo(modeldata)
-
-  # meta info
-  all_vars <- names(modeldata$.metainfo)
-  for (name in all_vars) {
-    if ("tbe" %in% class(modeldata$.metainfo[[name]])) {
-      modeldata$.metainfo[[name]] <- solve(
-        modeldata$.metainfo[[name]],
-        modeldata = modeldata, throw_error = throw_error
-      )
-    } else if ("tbc" %in% class(modeldata$.metainfo[[name]])) {
-      modeldata <- solve(
-        modeldata$.metainfo[[name]],
-        modeldata = modeldata, throw_error = throw_error
-      )
-    } else if ("tbp" %in% class(modeldata$.metainfo[[name]])) {
-      modeldata <- solve(
-        modeldata$.metainfo[[name]],
-        modeldata = modeldata,
-        data = data,
-        assumptions = assumptions
-      )
-    }
-  }
-
-  # main modeldata
-  all_vars <- setdiff(names(modeldata), c(".init", ".metainfo", ".checks"))
-  for (name in all_vars) {
-    if ("tbe" %in% class(modeldata[[name]])) {
-      modeldata[[name]] <- solve(
-        modeldata[[name]],
-        modeldata = modeldata, throw_error = throw_error
-      )
-    } else if ("tbc" %in% class(modeldata[[name]])) {
-      modeldata <- solve(
-        modeldata[[name]],
-        modeldata = modeldata, throw_error = throw_error
-      )
-    } else if ("tbp" %in% class(modeldata[[name]])) {
-      modeldata <- solve(
-        modeldata[[name]],
-        modeldata = modeldata,
-        data = data,
-        assumptions = assumptions
-      )
-    }
-  }
-
-  # init
-  all_vars <- names(modeldata$.init)
-  for (name in all_vars) {
-    if ("tbe" %in% class(modeldata$.init[[name]])) {
-      modeldata$.init[[name]] <- solve(
-        modeldata$.init[[name]],
-        modeldata = modeldata, throw_error = throw_error
-      )
-    } else if ("tbc" %in% class(modeldata$.init[[name]])) {
-      modeldata <- solve(
-        modeldata$.init[[name]],
-        modeldata = modeldata, throw_error = throw_error
-      )
-    } else if ("tbp" %in% class(modeldata$.init[[name]])) {
-      modeldata <- solve(
-        modeldata$.init[[name]],
-        modeldata = modeldata,
-        data = data,
-        assumptions = assumptions
-      )
-    }
-  }
-
-  modeldata <- modeldata_update_metainfo(modeldata)
-
-  return(modeldata)
-}
-
 add_dummy_data <- function(modeldata, dummies) {
   for (dat in dummies) {
-    modeldata[[dat]] <- numeric(0)
+    md_set(dat, numeric(0))
   }
-  return(modeldata)
+  modeldata
+}
+
+add_dummy_priors <- function(modeldata, params) {
+  for (param in params) {
+    md_set_prior_none(param)
+  }
+  modeldata
 }
 
 add_dummy_inits <- function(modeldata, dummies) {
   for (param in dummies) {
-    modeldata$.init[[param]] <- numeric(0)
+    md_set_init_none(param)
   }
-  return(modeldata)
+  modeldata
 }
 
 #' Print a `modeldata` object
@@ -815,13 +532,13 @@ add_dummy_inits <- function(modeldata, dummies) {
 #'   modeldata content (data, inits, metainfo) is printed.
 #' @export
 #' @keywords internal
-print.modeldata <- function(x, type = "structure") {
+print.modeldata <- function(x, type = "structure", ...) {
   if (type == "structure") {
     print(x$.str)
   } else if (type == "data") {
     print.default(x[!names(x) %in% c(
-      ".str", ".checks", ".sewer_data", ".sewer_assumptions"
-      )])
+      ".str", ".checks", ".spec"
+    )])
   } else {
     print.default(x)
   }
@@ -831,24 +548,24 @@ print.modeldata <- function(x, type = "structure") {
 #'
 #' @export
 #' @keywords internal
-print.modelstructure <- function(.str) {
-  output <- sapply(names(.str), function(module) {
-    if (length(.str[[module]]) > 0) {
-      comp_output <- sapply(names(.str[[module]]), function(component) {
-        if (length(.str[[module]][[component]][[1]]) > 0) {
-          a <- .str[[module]][[component]][[1]]
+print.modelstructure <- function(x, ...) {
+  output <- sapply(names(x), function(module) {
+    if (length(x[[module]]) > 0) {
+      comp_output <- sapply(names(x[[module]]), function(component) {
+        if (length(x[[module]][[component]][[1]]) > 0) {
+          a <- x[[module]][[component]][[1]]
           details <- paste0(
             " (", paste(paste0(names(a), " = ", a), collapse = ", "), ")"
-            )
-          paste0(" |- ", names(.str[[module]][[component]])[1], details)
+          )
+          paste0(" |- ", names(x[[module]][[component]])[1], details)
         } else {
-          paste0(" |- ", names(.str[[module]][[component]])[1])
+          paste0(" |- ", names(x[[module]][[component]])[1])
         }
       })
       paste0(module, "\n", paste(comp_output, collapse = "\n"))
     } else {
-      return(NULL)
+      NULL
     }
   })
-  cat(paste(output[!sapply(output,is.null)], collapse = "\n\n"))
+  cat(paste(output[!sapply(output, is.null)], collapse = "\n\n"))
 }

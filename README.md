@@ -9,22 +9,24 @@
 experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://www.tidyverse.org/lifecycle/#experimental)
 [![MIT
 license](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/adrian-lison/EpiSewer/blob/main/LICENSE.md/)
-[![DOI](https://zenodo.org/badge/676114941.svg)](https://zenodo.org/badge/latestdoi/676114941)
+[![DOI](https://img.shields.io/badge/DOI-Zenodo-blue)](https://zenodo.org/badge/latestdoi/676114941)
+[![R-CMD-check](https://github.com/adrian-lison/EpiSewer/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/adrian-lison/EpiSewer/actions/workflows/R-CMD-check.yaml)
 <!-- badges: end -->
 
 ## About
 
 The `EpiSewer` R package provides a Bayesian generative model to
-estimate effective reproduction numbers and other epidemiological
-parameters from concentration measurements at a wastewater treatment
-plant (or other sampling site) over time. This allows to track the
-transmission dynamics of a pathogen in the associated catchment
-population. The `EpiSewer` model is tailored to the specifics of
-wastewater concentration measurements, offers comprehensive uncertainty
-quantification via MCMC sampling in `stan`, and provides easily
-configurable modeling components.
+estimate the effective reproduction number R<sub>t</sub> and other
+transmission indicators from pathogen concentrations measured in
+wastewater. This enables tracking of transmission dynamics both
+retrospectively and in real time. `EpiSewer` is tailored to the
+specifics of wastewater concentration measurements, offers comprehensive
+uncertainty quantification via MCMC sampling in `stan`, and provides
+easily configurable modeling components. See our
+[paper](https://doi.org/10.1038/s41467-026-75380-3) for a detailed
+assessment of the model’s performance.
 
-<img src="man/figures/weekly_zurich_animated.gif" width="100%" />
+<img src="man/figures/forecasting_example_IAV.gif" alt="" width="100%" />
 
 ## Model highlights
 
@@ -66,34 +68,29 @@ and may be subject to breaking changes.
 remotes::install_github("adrian-lison/EpiSewer", dependencies = TRUE)
 ```
 
-`EpiSewer` also requires CmdStan to be installed on your system. This
-can be done using the `install_cmdstan()` function from `cmdstanr`. If
-you experience any problems installing CmdStan, see the [cmdstanr
-vignette](https://mc-stan.org/cmdstanr/articles/cmdstanr.html) for help.
+`EpiSewer` requires a Stan sampling backend. There are two options:
 
-``` r
-cmdstanr::check_cmdstan_toolchain()
-cmdstanr::install_cmdstan(cores = 2) # use more cores to speed up
-```
+- 🔧 **Install CmdStan locally**: See the [cmdstan installation
+  vignette](https://adrian-lison.github.io/EpiSewer/articles/cmdstan-installation.html)
+  for step-by-step instructions.
+- 🐳 **Use a Docker container**: If you cannot install CmdStan on your
+  system, you can run EpiSewer inside a pre-built Docker image. See the
+  [docker
+  vignette](https://adrian-lison.github.io/EpiSewer/articles/docker-backend.html)
+  for instructions.
 
-The stan models used by EpiSewer need to be compiled for your device.
-This is only necessary once - after installing or updating the package -
-and can be done using the `sewer_compile()` function.
+#### Snakemake workflow 🐍
 
-``` r
-EpiSewer::sewer_compile()
-```
-
-If the models are not successfully compiled, please ensure that
-`cmdstan` is properly set up and try updating it to a newer version
-using `cmdstanr::install_cmdstan()`. If the problem persists, please run
-`EpiSewer::sewer_compile(verbose = TRUE)` and post the output in a new
-issue on GitHub, along with your `cmdstanr::cmdstan_version()`.
+`EpiSewer` can also be used with pipeline orchestration software - see
+[here](https://github.com/adrian-lison/EpiSewer-snakemake) for a
+Snakemake workflow example.
 
 ## Introduction
 
-This is a quick introduction to using the `EpiSewer` package. To learn
-more about modeling with `EpiSewer`, see the [model
+You have installed `EpiSewer` and the stan backend, and are ready to
+analyze your wastewater data? Then follow the quick introduction below
+to learn how to use the package. For more details on how to customize
+the model, see the [model
 specification](https://adrian-lison.github.io/EpiSewer/articles/model-specification.html)
 and [detailed
 example](https://adrian-lison.github.io/EpiSewer/articles/detailed-example.html)
@@ -300,10 +297,10 @@ function `set_fit_opts()` we specify our sampling approach: we apply
 Hamiltonian MCMC sampling via stan, using 4 chains with 500 warmup and
 500 sampling iterations each.
 
-Stan regularly provides updates about the progress of the sampler. The
-overall runtime will depend on your hardware resources, the size of the
-data, the complexity of the model used, and how well the model actually
-fits the data. On a modern laptop the example below should take about 3
+Stan regularly provides updates about the sampling process. The overall
+runtime will depend on your hardware resources, the size of the data,
+the complexity of the model used, and how well the model actually fits
+the data. On a modern laptop the example below should take about 3
 minutes to run.
 
 ``` r
@@ -345,7 +342,7 @@ the model still achieved a decent fit on these missing days.
 plot_concentration(ww_result, measurements = data_zurich$measurements)
 ```
 
-<img src="man/figures/README-concentration-1.png" width="100%" />
+<img src="man/figures/README-concentration-1.png" alt="" width="100%" />
 
 By default, the function `plot_concentration()` shows absolute
 concentrations, which strongly depend on the daily wastewater flow.
@@ -358,7 +355,7 @@ the flow data as well (see below).
 plot_concentration(ww_result, measurements = data_zurich$measurements, flows = data_zurich$flows, normalized = TRUE)
 ```
 
-<img src="man/figures/README-concentration_normalized-1.png" width="100%" />
+<img src="man/figures/README-concentration_normalized-1.png" alt="" width="100%" />
 As can be seen, the normalization removes the noise due to the daily
 variation of flow. The remaining uncertainty is due to the measurement
 noise and other sources of variation.
@@ -375,7 +372,7 @@ for R being above or below the critical threshold of 1.
 plot_R(ww_result)
 ```
 
-<img src="man/figures/README-R-1.png" width="100%" />
+<img src="man/figures/README-R-1.png" alt="" width="100%" />
 
 Note that the estimates for R go back further into the past than our
 observations. This is due to the delay from infection to shedding, i.e.
@@ -396,10 +393,10 @@ possible as a reference.
 plot_growth_report(ww_result)
 ```
 
-<img src="man/figures/README-growth_report-1.png" width="100%" /> As the
-model was fitted at the end of the seasonal wave in Zurich, there is
-high posterior support that infections are currently not growing for a
-prolonged period of time.
+<img src="man/figures/README-growth_report-1.png" alt="" width="100%" />
+As the model was fitted at the end of the seasonal wave in Zurich, there
+is high posterior support that infections are currently not growing for
+a prolonged period of time.
 
 You can also display a growth report for other dates. Let’s for example
 have a look at the report for mid-February 2022. Here we can see that
@@ -411,7 +408,7 @@ have already been growing for 3 weeks or longer.
 plot_growth_report(ww_result, date = "2022-02-19")
 ```
 
-<img src="man/figures/README-growth_report2-1.png" width="100%" />
+<img src="man/figures/README-growth_report2-1.png" alt="" width="100%" />
 
 💡 `EpiSewer` also provides further indicators of transmission dynamics,
 see e.g. `plot_growth_rate()` and `plot_doubling_time()`. These can
@@ -431,11 +428,11 @@ is roughly on the order 1e14 to 3e14.
 plot_load(ww_result)
 ```
 
-<img src="man/figures/README-load-1.png" width="100%" /> Next, we plot
-the estimated number of infections over time. The time series follows a
-very similar trend as the load. Compared to the load, the peak in
-infections seems to be a bit more spiked, and also a bit earlier. This
-is because infected individuals only begin shedding after their
+<img src="man/figures/README-load-1.png" alt="" width="100%" /> Next, we
+plot the estimated number of infections over time. The time series
+follows a very similar trend as the load. Compared to the load, the peak
+in infections seems to be a bit more spiked, and also a bit earlier.
+This is because infected individuals only begin shedding after their
 infection and then shed over a longer period of time (as defined by the
 incubation period and shedding load distribution). This makes the load a
 slightly delayed and blurred signal of the infections.
@@ -444,10 +441,10 @@ slightly delayed and blurred signal of the infections.
 plot_infections(ww_result)
 ```
 
-<img src="man/figures/README-infections-1.png" width="100%" />
+<img src="man/figures/README-infections-1.png" alt="" width="100%" />
 
 Note that because we supplied case data, the estimated infections
-*rougly* match the case numbers (plotted in blue below). Nevertheless,
+*roughly* match the case numbers (plotted in blue below). Nevertheless,
 the infections plot shown here should only be used for diagnostic
 purposes, for example to ensure that the trend looks sensible and that
 the scale of infections is not unrealistic (not millions of infections
@@ -458,7 +455,7 @@ number of infections in terms of true absolute incidence or prevalence.
 plot_infections(ww_result) + geom_step(data = data_zurich$cases, aes(x = date, y = cases), color = "#000080")
 ```
 
-<img src="man/figures/README-infections_with_cases-1.png" width="100%" />
+<img src="man/figures/README-infections_with_cases-1.png" alt="" width="100%" />
 
 We can also compare the prior and posterior distribution for certain
 parameters of the model to see how much they were informed by the data.
@@ -469,7 +466,7 @@ observation noise:
 plot_prior_posterior(ww_result, "measurement_noise_cv")
 ```
 
-<img src="man/figures/README-prior_posterior_noise_cv-1.png" width="100%" />
+<img src="man/figures/README-prior_posterior_noise_cv-1.png" alt="" width="100%" />
 As we can see, the prior (in grey) and posterior (in blue) differ
 substantially, indicating that this parameter is well informed by the
 data.
@@ -481,8 +478,8 @@ attributes:
 
 ``` r
 names(ww_result)
-#> [1] "job"         "stan_model"  "checksums"   "summary"     "fitted"      "diagnostics"
-#> [7] "runtime"
+#> [1] "job"         "stan_model"  "checksums"   "summary"     "fitted"     
+#> [6] "diagnostics" "runtime"
 ```
 
 The `job` attribute stores all information about the job that was
@@ -492,8 +489,9 @@ meta-information, and the settings for the sampler. By calling
 
 ``` r
 names(ww_result$job)
-#>  [1] "job_name"      "jobarray_size" "data"          "model"         "init"         
-#>  [6] "fit_opts"      "results_opts"  "priors_text"   "metainfo"      "overwrite"
+#>  [1] "job_name"      "jobarray_size" "data"          "model"        
+#>  [5] "init"          "fit_opts"      "results_opts"  "priors_text"  
+#>  [9] "metainfo"      "stan_digest"   "overwrite"
 ```
 
 In particular, we can print a concise summary of the modeling details
@@ -539,10 +537,12 @@ parameters from the model.
 
 ``` r
 names(ww_result$summary)
-#>  [1] "samples"                  "R"                        "R_diagnostics"           
-#>  [4] "expected_infections"      "infections"               "growth_rate"             
-#>  [7] "doubling_time"            "days_growing"             "expected_load"           
-#> [10] "expected_concentration"   "concentration"            "normalized_concentration"
+#>  [1] "samples"                  "R"                       
+#>  [3] "R_diagnostics"            "expected_infections"     
+#>  [5] "infections"               "growth_rate"             
+#>  [7] "doubling_time"            "days_growing"            
+#>  [9] "expected_load"            "expected_concentration"  
+#> [11] "concentration"            "normalized_concentration"
 #> [13] "outliers"
 ```
 
@@ -551,13 +551,20 @@ number.
 
 ``` r
 head(ww_result$summary$R, 5)
-#>          date     mean   median lower_0.95 lower_0.5 upper_0.5 upper_0.95     type seeding
-#>        <Date>    <num>    <num>      <num>     <num>     <num>      <num>   <fctr>  <lgcl>
-#> 1: 2021-12-03 1.065800 1.062111  0.7804628 0.9704949  1.155865   1.347606 estimate    TRUE
-#> 2: 2021-12-04 1.066615 1.063386  0.7873830 0.9718353  1.156192   1.344718 estimate    TRUE
-#> 3: 2021-12-05 1.067446 1.064492  0.7978542 0.9745666  1.156663   1.336939 estimate    TRUE
-#> 4: 2021-12-06 1.068285 1.066127  0.8056717 0.9769387  1.156550   1.334001 estimate    TRUE
-#> 5: 2021-12-07 1.069128 1.068549  0.8120417 0.9798131  1.155093   1.329651 estimate    TRUE
+#>          date     mean   median lower_0.95 lower_0.5 upper_0.5 upper_0.95
+#>        <Date>    <num>    <num>      <num>     <num>     <num>      <num>
+#> 1: 2021-12-03 1.041682 1.038992  0.7659975 0.9446526  1.134036   1.350692
+#> 2: 2021-12-04 1.042748 1.038827  0.7755440 0.9513116  1.131919   1.346471
+#> 3: 2021-12-05 1.044001 1.039777  0.7874364 0.9543437  1.132151   1.335327
+#> 4: 2021-12-06 1.045449 1.044896  0.7976320 0.9588722  1.129238   1.332912
+#> 5: 2021-12-07 1.047096 1.047486  0.8045988 0.9617819  1.130224   1.326906
+#>        type seeding
+#>      <fctr>  <lgcl>
+#> 1: estimate    TRUE
+#> 2: estimate    TRUE
+#> 3: estimate    TRUE
+#> 4: estimate    TRUE
+#> 5: estimate    TRUE
 ```
 
 The `fitted` attribute provides access to all details of the fitted stan
@@ -575,7 +582,7 @@ ww_result$fitted$diagnostic_summary()
 #> [1] 0 0 0 0
 #> 
 #> $ebfmi
-#> [1] 0.9432026 0.9982946 0.8426807 0.8658058
+#> [1] 0.8409685 0.9463659 0.8608124 0.9331239
 ```
 
 Finally, the `checksums` attribute gives us several checksums that
@@ -587,10 +594,10 @@ is not `NULL`), then the results should also be identical.
 ``` r
 ww_result$checksums
 #> $model
-#> [1] "c8484e1d5725559d91a98baaf86c86b6"
+#> [1] "9e1475ec1197cd29ff81d4f5a3f48928"
 #> 
 #> $input
-#> [1] "dc28609580eb6ab527edcd5301ff20a8"
+#> [1] "67660031772057ad86e6cdff143c8832"
 #> 
 #> $fit_opts
 #> [1] "bfdedc2ea8d89b577ad57b86ac83e706"
@@ -599,31 +606,40 @@ ww_result$checksums
 #> [1] "e92f83d0ca5d22b3bb5849d62c5412ee"
 #> 
 #> $init
-#> [1] "ce0d2af60f2ac0fce8bb6b9c26adb59e"
+#> [1] "4494611d40e53efdda644ca85a2fa9e9"
 ```
+
+## Finding out more
+
+`EpiSewer` offers comprehensive model customization and advanced
+plotting features. To find out more, please consult the [package
+website](https://adrian-lison.github.io/EpiSewer/).
+
+<img src="man/figures/weekly_zurich_animated.gif" alt="" width="100%" />
 
 ## Citing the package
 
-To cite `EpiSewer` in a publication, please use:
+If you are using `EpiSewer` in your work, please cite [our
+paper](https://doi.org/10.1038/s41467-026-75380-3):
 
-    @article{lisonRobustRealtimeEstimation2025,
-      title = {Robust Real-Time Estimation of Pathogen Transmission Dynamics from Wastewater},
-      author = {Lison, Adrian and McLeod, Rachel and Huisman, Jana S. and Munday, James D. and Ort, Christoph and Julian, Timothy R. and Stadler, Tanja},
-      year = {2025},
-      journal = {medRxiv preprint},
-      doi = {10.1101/2025.10.23.25338640}
+    @article{lisonRealTimeEstimation2026,
+      title = {Real-Time Estimation of Pathogen Transmission Dynamics from Wastewater},
+      author = {Lison, Adrian and McLeod, Rachel E. and Huisman, Jana S. and Munday, James D. and Ort, Christoph and Julian, Timothy R. and Stadler, Tanja},
+      year = {2026},
+      journal = {Nature Communications},
+      doi = {10.1038/s41467-026-75380-3}
     }
 
 If you use the dPCR-specific model of `EpiSewer` (see
 [noise_estimate_dPCR](https://adrian-lison.github.io/EpiSewer/reference/noise_estimate_dPCR.html)),
-please also cite:
+please also [this paper](https://doi.org/10.1021/acsestwater.5c01051):
 
-    @article{lisonImprovingInferenceWastewaterbased2024,
-      title = {Improving Inference in Wastewater-Based Epidemiology by Modelling the Statistical Features of Digital {{PCR}}},
-      author = {Lison, Adrian and Julian, Timothy and Stadler, Tanja},
-      year = {2024},
-      journal = {bioRxiv preprint},
-      doi = {10.1101/2024.10.14.618307}
+    @article{lisonImprovingInference2026,
+      title={Improving Inference from Reported Concentrations in Environmental Surveillance by Modeling the Statistical Features of Digital PCR},
+      author={Lison, Adrian and Julian, Timothy R and Stadler, Tanja},
+      journal={ACS ES\&T Water},
+      year={2026},
+      doi = {10.1021/acsestwater.5c01051}
     }
 
 ## Contributors

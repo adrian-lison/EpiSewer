@@ -22,6 +22,7 @@
 #' @param sewage The `sewage` module, see [model_sewage()].
 #' @param shedding The `shedding` module, see [model_shedding()].
 #' @param infections The `infections` module, see [model_infections()].
+#' @param forecast The `forecast` module, see [model_forecast()].
 #' @param fit_opts Settings for model fitting, see [set_fit_opts()].
 #' @param results_opts Settings for results to be returned, see
 #'   [set_results_opts()].
@@ -42,6 +43,8 @@
 #'
 #' @export
 #' @import data.table
+#' @import stats
+#' @importFrom utils tail
 EpiSewer <- function(
     data = sewer_data(),
     assumptions = sewer_assumptions(),
@@ -54,16 +57,13 @@ EpiSewer <- function(
     fit_opts = set_fit_opts(),
     results_opts = set_results_opts(),
     run_fit = TRUE) {
-  modeldata <- modeldata_combine(
-    measurements, sampling, sewage, shedding, infections, forecast
-  )
-
-  modeldata <- modeldata_validate(
-    modeldata, data = data, assumptions = assumptions
+  modeldata <- modeldata_compile(
+    list(measurements, sampling, sewage, shedding, infections, forecast),
+    data = data, assumptions = assumptions
   )
 
   job <- EpiSewerJob(
-    job_name = paste("EpiSewerJob", format(lubridate::now(), "%Y-%m-%d_%H-%M-%S"), sep="_"),
+    job_name = paste("EpiSewerJob", format(lubridate::now(), "%Y-%m-%d_%H-%M-%S"), sep = "_"),
     modeldata = modeldata,
     fit_opts = fit_opts,
     results_opts = results_opts,
@@ -80,7 +80,35 @@ EpiSewer <- function(
   }
 }
 
+#' The EpiSewerJob S4 class
+#'
+#' @description An S4 class registration for `EpiSewerJob` objects. Instances
+#'   are S3 objects created by [EpiSewerJob()]. The class registration enables
+#'   `is(x, "EpiSewerJob")` checks.
+#'
+#' @exportClass EpiSewerJob
+#' @keywords internal
+setClass("EpiSewerJob")
+
 #' Constructor for EpiSewerJob objects
+#'
+#' @param job_name A name for the job, used for labeling outputs and results.
+#' @param modeldata A list with all model specifications.
+#' @param fit_opts Settings for model fitting, see [set_fit_opts()].
+#' @param results_opts Settings for results to be returned, see
+#'   [set_results_opts()].
+#' @param jobarray_size The size of the job array to run. This is relevant when
+#'   running the model on a cluster with job arrays. The default is 1, i.e. no
+#'   job array.
+#' @param overwrite If `TRUE` (the default), existing outputs with the same job
+#'   name will be overwritten.
+#' @param results_exclude A character vector with names of results to exclude
+#'   when saving results. This can be used to exclude large objects such as the
+#'   fitted model from being saved in the results.
+#'
+#' @return An `EpiSewerJob` object with all specifications for model fitting.
+#'
+#' @export
 #' @keywords internal
 EpiSewerJob <- function(job_name,
                         modeldata,
@@ -94,26 +122,30 @@ EpiSewerJob <- function(job_name,
   job[["job_name"]] <- job_name
   job[["jobarray_size"]] <- jobarray_size
 
-  # ToDo rlang::flatten is deprecated, replace
-  data_arguments <- suppressWarnings(
-    rlang::flatten(modeldata[!(names(modeldata) %in% c(
-      ".init", ".metainfo", ".checks", ".str",
-      ".sewer_data", ".sewer_assumptions"
-    ))])
+  # the priors are translated into Stan data variables named <param>_prior
+  data_arguments <- c(
+    modeldata[!(names(modeldata) %in% c(
+      ".init", ".metainfo", ".checks", ".str", ".spec", ".priors"
+    ))],
+    modeldata_prior_data(modeldata$.priors)
   )
-  data_arguments_raw <- data_arguments[
-    stringr::str_detect(names(data_arguments), c("_prior_text"), negate = TRUE)
-  ]
-  job[["data"]] <- data_arguments_raw
+  sort_radix <- function(x) {
+    if (length(x) == 0) {
+      return(x)
+    }
+    x[sort(names(x), method = "radix")]
+  }
+
+  job[["data"]] <- sort_radix(data_arguments)
   job[["model"]] <- modeldata$.str
   job[["init"]] <- modeldata$.init
   job[["fit_opts"]] <- fit_opts
   job[["results_opts"]] <- results_opts
 
-  job[["priors_text"]] <- data_arguments[
-    stringr::str_detect(names(data_arguments), "_prior_text")
-  ]
+  job[["priors_text"]] <- sort_radix(modeldata_prior_text(modeldata$.priors))
   job[["metainfo"]] <- modeldata$.metainfo
+
+  job[["stan_digest"]] <- get_stan_digest()
 
   job[["overwrite"]] <- overwrite
   job[["results_exclude"]] <- results_exclude
@@ -122,9 +154,6 @@ EpiSewerJob <- function(job_name,
 
   return(job)
 }
-
-#' @export
-setClass("EpiSewerJob")
 
 #' Fit an EpiSewer model.
 #'
@@ -135,6 +164,7 @@ setClass("EpiSewerJob")
 #'   machine.
 #'
 #' @param job An EpiSewerJob object as returned by [EpiSewer()].
+#' @param ... Further arguments passed to the method.
 #'
 #' @export
 run <- function(job, ...) {
@@ -142,79 +172,95 @@ run <- function(job, ...) {
 }
 
 #' @export
-run.EpiSewerJob <- function(job, run_silent = FALSE) {
-  result <- list()
-  result$job <- job
-
-  result$stan_model <- get_stan_model(
-    model_metainfo = job$metainfo,
+run.EpiSewerJob <- function(job, run_silent = FALSE, ...) {
+  stan_model <- get_stan_model(
     model_filename = job$fit_opts$model$model_filename,
     model_folder = job$fit_opts$model$model_folder,
     profile = job$fit_opts$model$profile,
     threads = job$fit_opts$model$threads,
     force_recompile = job$fit_opts$model$force_recompile,
-    package = job$fit_opts$model$package
-  )
-  stanmodel_instance <- result$stan_model$load_model[[1]]()
-
-  result$checksums <- get_checksums(job, stanmodel_instance)
-
-  arguments <- c(
-    list(data = job$data),
-    init = function() job$init,
-    job$fit_opts$sampler
+    package = job$fit_opts$model$package,
+    use_docker = job$fit_opts$model$use_docker
   )
 
-  if (run_silent) {
-    sink(tempfile(), type = "out")
-    on.exit(sink())
+  if (job$fit_opts$model$use_docker) {
+    checksums <- get_checksums(job)
+    fit_res <- try(fit_model_docker(job = job, run_silent = run_silent))
+  } else {
+    model_instance <- stan_model$load_model[[1]]()
+    checksums <- get_checksums(job, model_instance)
+    fit_res <- try(fit_model(
+      job = job,
+      model = stan_model,
+      model_instance = model_instance,
+      run_silent = run_silent
+    ))
   }
 
-  # pathfinder initialization for mcmc
-  if (class(job$fit_opts$sampler) == "mcmc" && job$fit_opts$sampler$init_pathfinder) {
-    tryCatch(
-      {
-        cat("Initializing chains via pathfinder...\n")
-        pathfind_init <- get_pathfinder_inits(
-          stanmodel_instance, job,
-          max_iters = job$fit_opts$sampler$init_pathfinder_max_lbfgs_iters
-          )
-        stopifnot(!"errors" %in% names(pathfind_init))
-        options(cmdstanr_warn_inits = FALSE)
-        arguments$init <- pathfind_init$draws()
-      },
-      error = function(e) {
-        cat(paste(
-          "\nPathfinder initialization failed.",
-          "\nFalling back to default initialization.\n\n"
-        ))
-      }
-    )
-  }
-  arguments[["init_pathfinder"]] <- NULL
-  arguments[["init_pathfinder_max_lbfgs_iters"]] <- NULL
+  result <- EpiSewerJobResult(
+    fit_res = fit_res,
+    job = job,
+    stan_model = stan_model,
+    checksums = checksums
+  )
 
-  fit_res <- fit_stan(stanmodel_instance, arguments, fit_method = class(job$fit_opts$sampler))
-  options(cmdstanr_warn_inits = TRUE)
+  return(result)
+}
+
+#' The EpiSewerJobResult S4 class
+#'
+#' @description An S4 class registration for `EpiSewerJobResult` objects.
+#'   Instances are S3 objects created by [EpiSewerJobResult()]. The class
+#'   registration enables `is(x, "EpiSewerJobResult")` checks.
+#'
+#' @exportClass EpiSewerJobResult
+#' @keywords internal
+setClass("EpiSewerJobResult")
+
+#' Constructor for EpiSewerJobResult objects
+#'
+#' @param fit_res The result of model fitting, either a fitted model object or
+#'   an error object if model fitting failed.
+#' @param job The EpiSewerJob object that was run.
+#' @param stan_model The stan model that was used for fitting.
+#' @param checksums A list with checksums that uniquely identify the model,
+#'   input, inits, fit_opts and results_opts of the job.
+#'
+#' @return An EpiSewerJobResult object with the results of model fitting and
+#'   relevant information about the job and the model.
+#'
+#' @export
+#' @keywords internal
+EpiSewerJobResult <- function(fit_res, job, stan_model, checksums) {
+  result <- list()
+  result$job <- job
+  result$stan_model <- stan_model
+  result$checksums <- checksums
 
   if (!"errors" %in% names(fit_res)) {
-    result$summary <- try(summarize_fit(
-      fit = fit_res,
-      data = job$data,
-      .metainfo = job$metainfo,
-      intervals = job$results_opts$summary_intervals,
-      ndraws = job$results_opts$samples_ndraws
-    ))
-    if (job$results_opts$fitted) {
-      try(fit_res$draws(), silent = TRUE)
-      if (class(job$fit_opts$sampler) == "mcmc") {
-        try(fit_res$sampler_diagnostics(), silent = TRUE)
+    result$summary <- tryCatch(
+      summarize_fit(
+        fit = fit_res,
+        data = job$data,
+        .metainfo = job$metainfo,
+        intervals = job$results_opts$summary_intervals,
+        ndraws = job$results_opts$samples_ndraws
+      ),
+      error = function(e) {
+        cli::cli_warn(c(
+          "Summarizing the fitted model failed, the result has no valid summary.",
+          "x" = conditionMessage(e)
+        ))
+        structure(
+          paste("Error in summarize_fit:", conditionMessage(e)),
+          class = "try-error", condition = e
+        )
       }
-      try(fit_res$init(), silent = TRUE)
-      try(fit_res$profiles(), silent = TRUE)
+    )
+    if (job$results_opts$fitted) {
       result$fitted <- fit_res
     }
-    if (class(job$fit_opts$sampler) == "mcmc") {
+    if (inherits(job$fit_opts$sampler, "mcmc")) {
       result$diagnostics <- try(suppressMessages(fit_res$diagnostic_summary()))
     }
     result$runtime <- try(fit_res$time())
@@ -224,28 +270,38 @@ run.EpiSewerJob <- function(job, run_silent = FALSE) {
   }
 
   class(result) <- c("EpiSewerJobResult", class(result))
-  return(result)
+  result
 }
 
 #' @export
-run.EpiSewerJobResult <- function(job, run_silent = FALSE) {
+run.EpiSewerJobResult <- function(job, run_silent = FALSE, ...) {
   return(run(job$job, run_silent = run_silent))
 }
 
+#' Run a quick model fitting test with minimal iterations.
+#'
+#' @description Modifies sampler settings to use very few iterations and then
+#'   calls [run()]. Useful for quickly checking that a model specification is
+#'   valid and that the model can be fitted without errors.
+#'
+#' @param job An `EpiSewerJob` or `EpiSewerJobResult` object.
+#'
+#' @return An `EpiSewerJobResult` object.
 #' @export
+#' @keywords internal
 test_run <- function(job) {
   UseMethod("test_run")
 }
 
 #' @export
 test_run.EpiSewerJob <- function(job) {
-  if (class(job$fit_opts$sampler) == "mcmc") {
+  if (inherits(job$fit_opts$sampler, "mcmc")) {
     job$fit_opts$sampler$iter_warmup <- 5
     job$fit_opts$sampler$iter_sampling <- 5
     job$fit_opts$sampler$show_messages <- FALSE
     job$fit_opts$sampler$show_exceptions <- FALSE
     job$fit_opts$sampler$init_pathfinder_max_lbfgs_iters <- 10
-  } else if (class(job$fit_opts$sampler) == "pathfinder") {
+  } else if (inherits(job$fit_opts$sampler, "pathfinder")) {
     job$fit_opts$sampler$num_paths <- 1
     job$fit_opts$sampler$draws <- 10
     job$fit_opts$sampler$max_lbfgs_iters <- 10
@@ -257,26 +313,26 @@ test_run.EpiSewerJob <- function(job) {
   }
   job$fit_opts$sampler$output_dir <- withr::local_tempdir()
   job$results_opts$samples_ndraws <- 2
-  return(run(job, run_silent = TRUE))
+  run(job, run_silent = TRUE)
 }
 
 #' @export
 test_run.EpiSewerJobResult <- function(job) {
-  return(test_run(job$job))
+  test_run(job$job)
 }
 
 #' Print an EpiSewerJob.
 #' @export
 #' @keywords internal
-print.EpiSewerJob <- function(x) {
-  cat(paste0("\n",x$job_name,"\n"))
+print.EpiSewerJob <- function(x, ...) {
+  cat(paste0("\n", x$job_name, "\n"))
   cat("-----\n")
   cat(paste0(
     "Time period: ",
     x$metainfo$T_start_date, " to ", x$metainfo$T_end_date, "\n",
     "Observations: ", x$data$n_measured, " measurements on ",
     length(unique(x$data$sample_to_date)), " days\n"
-    ))
+  ))
   if (x$metainfo$forecast_horizon > 0) {
     cat(paste0(
       "Forecast horizon: ", x$metainfo$forecast_horizon, " days\n"
@@ -285,33 +341,32 @@ print.EpiSewerJob <- function(x) {
   cat("\nUse ...$model for a summary of the model specification.")
 }
 
-#' @export
-setClass("EpiSewerJobResult")
-
 #' Print an EpiSewerJobResult.
 #' @export
 #' @keywords internal
-print.EpiSewerJobResult <- function(x) {
+print.EpiSewerJobResult <- function(x, ...) {
   print(x$job)
-  if (all(c("runtime","diagnostics") %in% names(x))) {
+  if (all(c("runtime", "diagnostics") %in% names(x))) {
     cat("\n\n")
-    cat(paste0("Model fitted in ", round(x$runtime$total),
-               " seconds (", nrow(x$runtime$chains) ," chains, ",
-               x$job$fit_opts$sampler$iter_sampling, " iterations each)\n"))
+    cat(paste0(
+      "Model fitted in ", round(x$runtime$total),
+      " seconds (", nrow(x$runtime$chains), " chains, ",
+      x$job$fit_opts$sampler$iter_sampling, " iterations each)\n"
+    ))
     cat("-----")
     num_divergent <- sum(x$diagnostics$num_divergent)
-    if (num_divergent>0) cat("\nDivergent transitions:", num_divergent)
+    if (num_divergent > 0) cat("\nDivergent transitions:", num_divergent)
     num_max_treedepth <- sum(x$diagnostics$num_max_treedepth)
-    if (num_max_treedepth>0) cat("\nMaximum treedepth reached:", num_max_treedepth)
-    num_ebfmi_low <- sum(x$diagnostics$num_ebfmi_low<0.2)
-    if (num_ebfmi_low>0) cat("\nE-BFMI problems:", num_ebfmi_low)
-    if (num_divergent==0 && num_max_treedepth==0 && num_ebfmi_low==0) {
+    if (num_max_treedepth > 0) cat("\nMaximum treedepth reached:", num_max_treedepth)
+    num_ebfmi_low <- sum(x$diagnostics$num_ebfmi_low < 0.2)
+    if (num_ebfmi_low > 0) cat("\nE-BFMI problems:", num_ebfmi_low)
+    if (num_divergent == 0 && num_max_treedepth == 0 && num_ebfmi_low == 0) {
       cat("\nAll diagnostics are perfect.")
     }
   } else if ("errors" %in% names(x)) {
     cat("\n\n")
     cat("Model fitting failed:\n  ")
-    cat(paste(x$errors, collapse="\n  "))
+    cat(paste(x$errors, collapse = "\n  "))
     cat("\nDetailed sampler output can be accessed via ...$sampler_output.")
   }
 }
@@ -407,6 +462,16 @@ sewer_assumptions <- function(generation_dist = NULL,
                               residence_dist = c(1),
                               ...) {
   assumptions <- c(as.list(environment()), list(...))
+  # record which assumptions were explicitly supplied by the user, because only
+  # these are checked for conflicts with assumptions given to components
+  fn_env <- environment()
+  formal_names <- setdiff(names(formals()), "...")
+  explicit <- formal_names[!vapply(
+    formal_names,
+    function(nm) eval(call("missing", as.name(nm)), envir = fn_env),
+    logical(1)
+  )]
+  attr(assumptions, "explicit") <- c(explicit, names(list(...)))
   return(assumptions)
 }
 
@@ -443,12 +508,14 @@ sewer_assumptions <- function(generation_dist = NULL,
 #'   samples_ndraws = 100
 #' )
 #'
-#' \dontrun{ww_result <- EpiSewer(
+#' \dontrun{
+#' ww_result <- EpiSewer(
 #'   data = ww_data,
 #'   assumptions = ww_assumptions,
 #'   fit_opts = ww_fit_opts,
 #'   results_opts = ww_results_opts
-#' )}
+#' )
+#' }
 set_results_opts <- function(fitted = TRUE, summary_intervals = c(0.5, 0.95), samples_ndraws = 50) {
   opts <- as.list(environment())
   return(opts)
@@ -471,10 +538,12 @@ get_checksums <- function(job, stanmodel_instance = NULL) {
   }
   checksums$input <- digest::digest(job$data, algo = "md5")
   checksums$fit_opts <- digest::digest(
-    list_except(job$fit_opts, c("model")), algo = "md5"
-    )
+    list_except(job$fit_opts, c("model")),
+    algo = "md5"
+  )
   checksums$results_opts <- digest::digest(
-    job$results_opts, algo = "md5"
+    job$results_opts,
+    algo = "md5"
   )
   checksums$init <- digest::digest(job$init, algo = "md5")
   return(checksums)

@@ -20,11 +20,18 @@ articles:
   contents:
   - model-specification
   - detailed-example
+  - cmdstan-installation
+  - docker-backend
 - title: Modeling details
   navbar: Modeling details
   contents:
   - model-definition
   - load_per_case
+# Temporary/local vignettes (vignettes/local/, gitignored) are built but not
+# listed on the site. Do not remove: pkgdown fails on unlisted vignettes.
+- title: internal
+  contents:
+  - starts_with("local/")
 reference:
 - title: EpiSewer
   contents:
@@ -88,6 +95,7 @@ reference:
   - model_stan_opts
   - set_results_opts
   - sewer_compile
+  - sewer_pull_docker
   - run
 - title: Plotting
   desc: Functions for plotting
@@ -115,7 +123,6 @@ reference:
   desc: Utility functions
   contents:
   - component_functions
-  - modeldata_init
   - get_checksums
   - summarize_fit
 

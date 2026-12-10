@@ -27,21 +27,21 @@ require(emo)
 experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://www.tidyverse.org/lifecycle/#experimental)
 [![MIT
 license](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/adrian-lison/EpiSewer/blob/main/LICENSE.md/)
-[![DOI](https://zenodo.org/badge/676114941.svg)](https://zenodo.org/badge/latestdoi/676114941)
+[![DOI](https://img.shields.io/badge/DOI-Zenodo-blue)](https://zenodo.org/badge/latestdoi/676114941)
+[![R-CMD-check](https://github.com/adrian-lison/EpiSewer/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/adrian-lison/EpiSewer/actions/workflows/R-CMD-check.yaml)
 <!-- badges: end -->
 
 ## About
 The `EpiSewer` R package provides a Bayesian generative model to estimate
-effective reproduction numbers and other epidemiological parameters from
-concentration measurements at a wastewater treatment plant (or other sampling
-site) over time. This allows to track the transmission dynamics of a pathogen in
-the associated catchment population. The `EpiSewer` model is tailored to the
-specifics of wastewater concentration measurements, offers comprehensive
-uncertainty quantification via MCMC sampling in `stan`, and provides easily
-configurable modeling components.
+the effective reproduction number R<sub>t</sub> and other transmission 
+indicators from pathogen concentrations measured in wastewater. This enables tracking of transmission 
+dynamics both retrospectively and in real time.
+`EpiSewer` is tailored to the specifics of wastewater concentration measurements, offers comprehensive
+uncertainty quantification via MCMC sampling in `stan`, and provides easily configurable modeling components.
+See our [paper](https://doi.org/10.1038/s41467-026-75380-3) for a detailed assessment of the model's performance.
 
 ```{r, echo = FALSE}
-knitr::include_graphics("man/figures/weekly_zurich_animated.gif")
+knitr::include_graphics("man/figures/forecasting_example_IAV.gif")
 ```
 
 ## Model highlights
@@ -74,31 +74,24 @@ knitr::include_graphics("man/figures/weekly_zurich_animated.gif")
 
 ## Installing the package
 
-The development version of `EpiSewer` can be installed from GitHub as shown
-below. Please note that the package is still in early development and may be
-subject to breaking changes.
+The development version of `EpiSewer` can be installed from GitHub as shown below. Please note that the package is still in early development and may be subject to breaking changes.
 
 ```{r, eval = FALSE}
 remotes::install_github("adrian-lison/EpiSewer", dependencies = TRUE)
 ```
 
-`EpiSewer` also requires CmdStan to be installed on your system. This can be done using the `install_cmdstan()` function from `cmdstanr`. If you experience any problems installing CmdStan, see the [cmdstanr vignette](https://mc-stan.org/cmdstanr/articles/cmdstanr.html) for help. 
+`EpiSewer` requires a Stan sampling backend. There are two options:
 
-```{r, eval = FALSE}
-cmdstanr::check_cmdstan_toolchain()
-cmdstanr::install_cmdstan(cores = 2) # use more cores to speed up
-```
+- `r emo::ji("wrench")` **Install CmdStan locally**: See the [cmdstan installation vignette](https://adrian-lison.github.io/EpiSewer/articles/cmdstan-installation.html) for step-by-step instructions.
+- `r emo::ji("whale")` **Use a Docker container**: If you cannot install CmdStan on your system, you can run EpiSewer inside a pre-built Docker image. See the [docker vignette](https://adrian-lison.github.io/EpiSewer/articles/docker-backend.html) for instructions.
 
-The stan models used by EpiSewer need to be compiled for your device. This is only necessary once - after installing or updating the package - and can be done using the `sewer_compile()` function.
-```{r, eval = FALSE}
-EpiSewer::sewer_compile()
-```
-
-If the models are not successfully compiled, please ensure that `cmdstan` is properly set up and try updating it to a newer version using `cmdstanr::install_cmdstan()`. If the problem persists, please run `EpiSewer::sewer_compile(verbose = TRUE)` and post the output in a new issue on GitHub, along with your `cmdstanr::cmdstan_version()`.
+#### Snakemake workflow `r emo::ji("snake")`
+`EpiSewer` can also be used with pipeline orchestration software - see [here](https://github.com/adrian-lison/EpiSewer-snakemake) for a Snakemake workflow example.
 
 ## Introduction
 
-This is a quick introduction to using the `EpiSewer` package. To learn more about modeling with `EpiSewer`, see the [model specification](https://adrian-lison.github.io/EpiSewer/articles/model-specification.html) and [detailed example](https://adrian-lison.github.io/EpiSewer/articles/detailed-example.html) vignettes on the [package website](https://adrian-lison.github.io/EpiSewer/).
+You have installed `EpiSewer` and the stan backend, and are ready to analyze your wastewater data? Then follow the quick introduction below to learn how to use the package.
+For more details on how to customize the model, see the [model specification](https://adrian-lison.github.io/EpiSewer/articles/model-specification.html) and [detailed example](https://adrian-lison.github.io/EpiSewer/articles/detailed-example.html) vignettes on the [package website](https://adrian-lison.github.io/EpiSewer/).
 
 ### Loading the package
 
@@ -144,7 +137,7 @@ sparse by keeping only measurements that were made on
 *Mondays* and *Thursdays.* This means we will only have two measurements
 per week.
 ```{r}
-measurements_sparse <- data_zurich$measurements[,weekday := weekdays(data_zurich$measurements$date)][weekday %in% c("Monday","Thursday"),]
+measurements_sparse <- data_zurich$measurements[, weekday := weekdays(data_zurich$measurements$date)][weekday %in% c("Monday", "Thursday"), ]
 head(measurements_sparse, 10)
 ```
 
@@ -184,7 +177,7 @@ ww_data <- sewer_data(
   measurements = measurements_sparse,
   flows = data_zurich$flows,
   cases = data_zurich$cases # cases are optional
-  )
+)
 ```
 
 ### Assumptions
@@ -227,7 +220,7 @@ settings provided by `EpiSewer`. With the helper function `set_fit_opts()` we
 specify our sampling approach: we apply Hamiltonian MCMC sampling via stan,
 using 4 chains with 500 warmup and 500 sampling iterations each.
 
-Stan regularly provides updates about the progress of the sampler. The overall 
+Stan regularly provides updates about the sampling process. The overall 
 runtime will depend on your hardware resources, the size of the data, 
 the complexity of the model used, and how well the model actually fits the data.
 On a modern laptop the example below should take about 3 minutes to run.
@@ -238,18 +231,27 @@ ww_result <- EpiSewer(
   assumptions = ww_assumptions,
   fit_opts = set_fit_opts(sampler = sampler_stan_mcmc(
     iter_warmup = 500, iter_sampling = 500, chains = 4, seed = 42
-    ))
+  ))
 )
 ```
 
 `r emo::ji("bulb")` We are here using a shorthand version of the `EpiSewer()` function which uses all available default settings. To find out how the `EpiSewer` model can be customized, see the [model specification](https://adrian-lison.github.io/EpiSewer/articles/model-specification.html) and [detailed example](https://adrian-lison.github.io/EpiSewer/articles/detailed-example.html) vignettes.
 
-```{r, eval = FALSE, include = FALSE}
-saveRDS(ww_result, file.path("data", "result_example.rds"))
-```
-
-```{r, eval = TRUE, include = FALSE}
-ww_result <- readRDS(file.path("data", "result_example.rds"))
+```{r, include = FALSE}
+cache_file <- file.path("data", "result_example.rds")
+if (file.exists(cache_file)) {
+  ww_result <- readRDS(cache_file)
+} else {
+  options(mc.cores = 4)
+  ww_result <- EpiSewer(
+    data = ww_data,
+    assumptions = ww_assumptions,
+    fit_opts = set_fit_opts(sampler = sampler_stan_mcmc(
+      iter_warmup = 500, iter_sampling = 500, chains = 4, seed = 42
+    ))
+  )
+  try(saveRDS(ww_result, cache_file), silent = TRUE)
+}
 ```
 
 ### Plotting the results
@@ -352,7 +354,7 @@ signal of the infections.
 plot_infections(ww_result)
 ```
 
-Note that because we supplied case data, the estimated infections *rougly* match
+Note that because we supplied case data, the estimated infections *roughly* match
 the case numbers (plotted in blue below). Nevertheless, the infections plot shown
 here should only be used for diagnostic purposes, for example to ensure that the
 trend looks sensible and that the scale of infections is not unrealistic (not
@@ -414,29 +416,36 @@ job results used the same or different models, input data, fitting options, or i
 ww_result$checksums
 ```
 
+## Finding out more
+`EpiSewer` offers comprehensive model customization and advanced plotting features. To find out more, please consult the [package website](https://adrian-lison.github.io/EpiSewer/).
+
+```{r, echo = FALSE}
+knitr::include_graphics("man/figures/weekly_zurich_animated.gif")
+```
+
 ## Citing the package
 
-To cite `EpiSewer` in a publication, please use:
+If you are using `EpiSewer` in your work, please cite [our paper](https://doi.org/10.1038/s41467-026-75380-3):
 
 ```
-@article{lisonRobustRealtimeEstimation2025,
-  title = {Robust Real-Time Estimation of Pathogen Transmission Dynamics from Wastewater},
-  author = {Lison, Adrian and McLeod, Rachel and Huisman, Jana S. and Munday, James D. and Ort, Christoph and Julian, Timothy R. and Stadler, Tanja},
-  year = {2025},
-  journal = {medRxiv preprint},
-  doi = {10.1101/2025.10.23.25338640}
+@article{lisonRealTimeEstimation2026,
+  title = {Real-Time Estimation of Pathogen Transmission Dynamics from Wastewater},
+  author = {Lison, Adrian and McLeod, Rachel E. and Huisman, Jana S. and Munday, James D. and Ort, Christoph and Julian, Timothy R. and Stadler, Tanja},
+  year = {2026},
+  journal = {Nature Communications},
+  doi = {10.1038/s41467-026-75380-3}
 }
 ```
 
-If you use the dPCR-specific model of `EpiSewer` (see [noise_estimate_dPCR](https://adrian-lison.github.io/EpiSewer/reference/noise_estimate_dPCR.html)), please also cite:
+If you use the dPCR-specific model of `EpiSewer` (see [noise_estimate_dPCR](https://adrian-lison.github.io/EpiSewer/reference/noise_estimate_dPCR.html)), please also [this paper](https://doi.org/10.1021/acsestwater.5c01051):
 
 ```
-@article{lisonImprovingInferenceWastewaterbased2024,
-  title = {Improving Inference in Wastewater-Based Epidemiology by Modelling the Statistical Features of Digital {{PCR}}},
-  author = {Lison, Adrian and Julian, Timothy and Stadler, Tanja},
-  year = {2024},
-  journal = {bioRxiv preprint},
-  doi = {10.1101/2024.10.14.618307}
+@article{lisonImprovingInference2026,
+  title={Improving Inference from Reported Concentrations in Environmental Surveillance by Modeling the Statistical Features of Digital PCR},
+  author={Lison, Adrian and Julian, Timothy R and Stadler, Tanja},
+  journal={ACS ES\&T Water},
+  year={2026},
+  doi = {10.1021/acsestwater.5c01051}
 }
 ```
 ## Contributors

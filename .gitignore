@@ -11,7 +11,13 @@ inst/stan/*
 .httr-oauth
 .DS_Store
 
+.vscode
+.conda
+
 vignettes/*.html
 data/result_example.rds
 local/
 docs
+
+/.quarto/
+**/*.quarto_ipynb

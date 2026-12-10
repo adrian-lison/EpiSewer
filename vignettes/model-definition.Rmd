@@ -36,7 +36,7 @@ with hyperparameters $c$, $a$, and $k$.
 Here, $c$ defines the maximum possible $R_t$ (default $R_\max=6$). This link function is inspired from the epidemia package[^epidemia], but has two further hyperparameters $a$ and $k$, which are chosen such that the logistic function equals 1 at $x=1$ and also has a derivative of 1. Thus, the link function behaves roughly like the identity $f(x)=x$ around $R_t=1$, which makes the definition of adequate smoothing priors for $R_t$ easier.
 
 #### Smoothing
-$R_t$ is modeled via a time series or smoothing spline prior which ensure smoothness through temporal autocorrelation of the $R_t$ estimates.
+$R_t$ is modeled via a time series or smoothing spline prior which ensures smoothness through temporal autocorrelation of the $R_t$ estimates.
 
 ##### Option 1: Gaussian process (default)
 This option models $R_t$ using Gaussian processes (GPs) with a Matérn kernel, i.e.
@@ -48,7 +48,7 @@ This option models $R_t$ using Gaussian processes (GPs) with a Matérn kernel, i
 where $\alpha_t$ is the long-term trend, $\delta_t$ is the short-term deviation from the trend, modeled each as independent Gaussian processes with Matérn kernel $k_\nu$ and smoothness parameter $\nu=\frac{3}{2}$. Importantly, we choose priors for the kernel parameters such that the length scale $\ell_\alpha$ and magnitude $\sigma_\alpha$ of the long-term trend are in expectation much larger than those of the short-term deviation, i.e. $\ell_\delta$ and $\sigma_\delta$. By decomposing Rt into long- and short-term components, we obtain desirable behavior in real-time estimation: absent a clear signal, the short-term deviation component will revert to zero, such that Rt will follow the long-term trend.
 
 ##### Option 2: Random walk
-This option smoothes Rt using a simple random walk model, i.e.
+This option smooths Rt using a simple random walk model, i.e.
 
 \begin{equation}
 \text{link}(R_t)\,|\,R_{t-1} \sim N(\text{link}(R_{t-1}),{\sigma_{\text{link}(R)}}^2)

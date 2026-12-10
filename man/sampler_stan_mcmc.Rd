@@ -86,7 +86,7 @@ numerical error. If the messages are silenced then the
 \code{\link[cmdstanr:fit-method-output]{$output()}} method of the resulting fit object can be
 used to display the silenced messages.}
 
-\item{init_pathfinder}{Should stan's pathfinder algorihtm be used to
+\item{init_pathfinder}{Should stan's pathfinder algorithm be used to
 initialize the MCMC chains?}
 
 \item{init_pathfinder_max_lbfgs_iters}{The maximum number of iterations for

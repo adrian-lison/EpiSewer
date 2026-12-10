@@ -82,7 +82,7 @@ If we also have case data available, we can provide this to EpiSewer via
 ww_data <- sewer_data(
   cases = SARS_CoV_2_Zurich$cases
   # add further data here
-  )
+)
 ```
 
 or using the `load_per_case_calibrate()` function:

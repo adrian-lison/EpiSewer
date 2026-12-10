@@ -7,16 +7,23 @@ Authors@R:
            role = c("aut", "cre"),
            email = "adrian.lison@bsse.ethz.ch",
            comment = c(ORCID = "0000-0002-6822-8437"))
-Description: What the package does (one paragraph).
+Description: Provides a Bayesian generative model to estimate the effective
+    reproduction number (Rt) and other transmission indicators from pathogen
+    concentrations measured in wastewater, enabling both retrospective and
+    real-time tracking of transmission dynamics. The model accounts for the
+    specifics of wastewater measurements such as sewage flows, shedding
+    profiles and measurement noise, offers comprehensive uncertainty
+    quantification via MCMC sampling in 'Stan', and is built from easily
+    configurable modeling components.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.3
 Depends:
     R (>= 3.5.0)
-Imports: 
+Imports:
     cli,
     cmdstanr,
+    cowplot,
     curl,
     data.table,
     digest,
@@ -25,27 +32,33 @@ Imports:
     ggdist,
     ggplot2,
     ggpattern,
-    lazyeval,
     lifecycle,
     lubridate,
     Matrix (>= 1.5-1),
+    methods,
     purrr (>= 1.0.1),
     posterior (>= 1.6.0),
     rlang,
-    rstan,
     scales,
     splines,
     stats,
     stringr,
+    utils,
     vctrs,
     withr
 Suggests:
+    desc,
+    dplyr,
+    readr,
     testthat (>= 3.0.0),
     zoo
 Config/Needs/website:
     r-lib/pkgdown,
-    hadley/emo,
-    draw
+    hadley/emo
+Config/Needs/readme:
+    rmarkdown,
+    ropensci/allcontributors,
+    hadley/emo
 Remotes:
     stan-dev/cmdstanr
 SystemRequirements:
@@ -54,3 +67,5 @@ LazyData: true
 Config/testthat/edition: 3
 URL: https://adrian-lison.github.io/EpiSewer/, https://github.com/adrian-lison/EpiSewer
 BugReports: https://github.com/adrian-lison/EpiSewer/issues
+Config/roxygen2/version: 8.0.0
+RoxygenNote: 7.3.3
