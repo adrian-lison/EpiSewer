@@ -7,7 +7,14 @@ Authors@R:
            role = c("aut", "cre"),
            email = "adrian.lison@bsse.ethz.ch",
            comment = c(ORCID = "0000-0002-6822-8437"))
-Description: What the package does (one paragraph).
+Description: Provides a Bayesian generative model to estimate the effective
+    reproduction number (Rt) and other transmission indicators from pathogen
+    concentrations measured in wastewater, enabling both retrospective and
+    real-time tracking of transmission dynamics. The model accounts for the
+    specifics of wastewater measurements such as sewage flows, shedding
+    profiles and measurement noise, offers comprehensive uncertainty
+    quantification via MCMC sampling in 'Stan', and is built from easily
+    configurable modeling components.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
