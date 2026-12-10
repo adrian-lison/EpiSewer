@@ -22,8 +22,6 @@ real exp_mod_normal2_lpdf(vector y, vector mean, real sd, real shape) {
 /**
  * Generate exponentially modified gaussian variate given mean, sd and shape parameters
  *
- * @param y vector with observed data
- *
  * @param mean vector of means
  *
  * @param sd standard deviation (same for all entries)
@@ -33,7 +31,7 @@ real exp_mod_normal2_lpdf(vector y, vector mean, real sd, real shape) {
  * @return Vector of exponentially modified gaussian variates
  */
 array[] real exp_mod_normal2_rng(vector mean, real sd, real shape) {
-  int n = num_elements(y);
+  int n = num_elements(mean);
   real sigma = sd / sqrt(1 + shape ^ 2);
   real lambda = 1 / (shape * sigma);
   vector[n] mu = mean - shape * sigma;
