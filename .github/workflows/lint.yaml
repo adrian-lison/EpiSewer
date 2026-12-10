@@ -1,0 +1,72 @@
+on:
+  pull_request:
+    branches: [main, develop]
+
+name: lint.yaml
+
+permissions: read-all
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      # only lintr is needed: the linters that require the package and its
+      # dependencies to be installed are disabled in .lintr
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: lintr@3.2.0
+
+      - name: Lint package
+        run: |
+          lints <- lintr::lint_package()
+          print(lints)
+          if (length(lints) > 0) quit(status = 1)
+        shell: Rscript {0}
+
+  style:
+    runs-on: ubuntu-latest
+
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      # knitr is needed by styler to process Rmd files
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            styler@1.10.3
+            any::knitr
+            any::roxygen2
+
+      # dry run: reports files that styler would change, without modifying them
+      - name: Check formatting
+        run: |
+          result <- styler::style_pkg(
+            exclude_dirs = c("data-raw", "packrat", "renv"),
+            dry = "on"
+          )
+          unstyled <- result$file[result$changed %in% TRUE]
+          if (length(unstyled) > 0) {
+            message(
+              "These files are not formatted. Run `styler::style_file()` on them:\n",
+              paste("-", unstyled, collapse = "\n")
+            )
+            quit(status = 1)
+          }
+        shell: Rscript {0}
