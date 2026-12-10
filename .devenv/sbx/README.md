@@ -73,6 +73,16 @@ git log --oneline ..sandbox-episewer/<branch>
 git merge sandbox-episewer/<branch>      # or cherry-pick / open a PR
 ```
 
+To continue on a branch Claude created, check it out locally from the sandbox remote, then point its upstream at GitHub (`origin`) so that `git push` and `git pull` go there instead of into the sandbox:
+
+```bash
+git fetch sandbox-episewer
+git switch -c <branch> sandbox-episewer/<branch>
+git push -u origin <branch>              # first push to GitHub; sets the upstream to origin/<branch>
+```
+
+If the branch already exists on GitHub, run `git fetch origin` and `git branch -u origin/<branch>` instead of the push. Check the upstream with `git status -sb`, which shows `## <branch>...origin/<branch>`.
+
 ## After changing the environment
 
 When you edit `env.yml` or anything in `sbx/`, the next `sbx-run` for a *new* sandbox restages and rebuilds the kit. Existing sandboxes keep their image, so recreate them: `sbx rm episewer`, then run the command above.
