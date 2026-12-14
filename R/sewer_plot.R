@@ -1196,10 +1196,11 @@ plot_time_series <- function(results, variable, variable_name = variable,
 
 #' Plot estimated sample effects
 #'
-#' @description Plots estimated effect sizes for sample covariates with
-#'   credible intervals (by default 50% and 95%, only the outer interval is
-#'   shown). Only works if the `EpiSewer` model included sample
-#'   covariates, see e.g. [sample_effects_estimate_matrix()].
+#' @description Plots the estimated effect sizes of sample covariates with
+#'   credible intervals. Of the two intervals specified via `intervals`, only
+#'   the outer one is displayed. This function only works if the `EpiSewer`
+#'   model included sample covariates, see e.g.
+#'   [sample_effects_estimate_matrix()].
 #'
 #' @inheritParams plot_infections
 #'

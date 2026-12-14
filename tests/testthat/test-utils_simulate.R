@@ -1,8 +1,8 @@
-test_that("holt_damped_process() without damping reduces to a noisy random walk level", {
+test_that("holt_damped_process() without trend only follows the weighted cumulated noise", {
   noise <- c(0.1, -0.2, 0.3)
   y <- holt_damped_process(c(1, 0.5), alpha = 0.5, beta_star = 0.5, phi = 0, noise, 0)
   expect_length(y, length(noise) + 1)
-  # phi = 0: no trend, level follows alpha-weighted cumulated past noise
+  # for phi = 0 there is no trend, and the level follows the cumulated past noise weighted by alpha
   eps <- c(0, noise)
   level <- 1 + 0.5 * c(0, cumsum(eps[1:3]))
   expect_equal(y, level + eps)
@@ -14,7 +14,7 @@ test_that("holt_damped_process() is constant without noise and trend", {
 })
 
 test_that("holt_damped_process() propagates a trend", {
-  # undamped trend, no noise: linear-ish growth with positive slope
+  # an undamped trend without noise leads to growth with a positive slope
   y <- holt_damped_process(c(1, 0.5), 0.3, 0.3, 1, rep(0, 5), 0)
   expect_true(all(diff(y) > 0))
   # damped trend grows more slowly than the undamped one
@@ -29,7 +29,7 @@ test_that("holt_damped_process() is deterministic for fixed inputs", {
 
 test_that("holt_damped_process() integrates for higher difference orders", {
   noise <- c(0.1, -0.2, 0.3)
-  # first order: cumulative sum of the zero-order process on the differences
+  # for first order, the zero-order process is cumulated over the differences
   y1 <- holt_damped_process(c(1, 0.5, 0.1), 0.5, 0.5, 0.8, noise, 1)
   diffs <- holt_damped_process(c(0.5, 0.1), 0.5, 0.5, 0.8, noise, 0)
   expect_equal(y1, cumsum(c(1, diffs)))

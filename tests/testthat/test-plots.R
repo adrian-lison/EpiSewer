@@ -1,12 +1,12 @@
-# Smoke tests for the plotting functions: they are run on tiny test fits and
-# must return a ggplot that can be built (rendered) without error.
+# Smoke tests for the plotting functions. Each function is run on a tiny test
+# fit and must return a ggplot that can be built without error.
 
 expect_plot <- function(p) {
   expect_s3_class(p, "ggplot")
   expect_no_error(suppressWarnings(ggplot2::ggplot_build(p)))
 }
 
-# Fit once, reuse across tests
+# we fit once and reuse the result across tests
 fit_plot_example <- function(...) {
   job <- EpiSewer(
     data = ww_data_influenza_Zurich,
@@ -27,7 +27,7 @@ fit_plot_example <- function(...) {
 }
 
 res <- fit_plot_example()
-res2 <- res # a second "model" for model comparison plots
+res2 <- res # second model, used for model comparison plots
 results <- list(model_a = res, model_b = res2)
 
 # Time series ----

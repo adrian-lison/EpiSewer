@@ -1,6 +1,7 @@
-# Computes test coverage with covr and uploads it to Codecov, which serves the
-# coverage badge in the README. Runs on every push to main/develop so the
-# statistic stays up to date; PRs get a coverage report from Codecov.
+# This workflow computes the test coverage with covr and uploads it to Codecov,
+# which serves the coverage badge in the README. It runs on every push to main
+# and develop so that the badge stays up to date, and on pull requests so that
+# Codecov can report the coverage of the proposed changes.
 on:
   push:
     branches: [main, develop]
@@ -49,8 +50,9 @@ jobs:
 
       - uses: codecov/codecov-action@v5
         with:
-          # Token is required for pushes to protected branches (add CODECOV_TOKEN
-          # as a repository secret, see https://app.codecov.io/gh/adrian-lison/EpiSewer)
+          # Codecov requires a token for uploads from protected branches. You can
+          # add it as the repository secret CODECOV_TOKEN, see
+          # https://app.codecov.io/gh/adrian-lison/EpiSewer
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./cobertura.xml
           plugins: noop

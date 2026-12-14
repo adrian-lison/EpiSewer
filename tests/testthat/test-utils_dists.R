@@ -4,9 +4,9 @@ test_that("get_discrete_exponential() returns a valid PMF", {
   p <- get_discrete_exponential(exponential_mean = 3)
   expect_equal(sum(p), 1)
   expect_true(all(p >= 0))
-  # tail bin holds less than 0.5% of the mass by construction
+  # the last bin holds less than 0.5% of the mass by construction
   expect_lt(p[length(p)], 0.005)
-  # monotonically decreasing for an exponential
+  # an exponential distribution decreases monotonically
   expect_true(all(diff(p[-length(p)]) <= 0))
 })
 
@@ -25,7 +25,7 @@ test_that("get_discrete_exponential() informs if 100 days are not enough", {
   expect_length(p, 101)
 })
 
-# Gamma: parameterization ----
+# Gamma parameterization ----
 
 test_that("Gamma parameter conversions are consistent", {
   m <- 5
@@ -41,7 +41,7 @@ test_that("Gamma parameter conversions are consistent", {
   expect_equal(get_gamma_sd_alternative(shape, scale), s)
 })
 
-# Gamma: discretized ----
+# Discretized gamma ----
 
 test_that("get_discrete_gamma() returns a valid PMF", {
   p <- get_discrete_gamma(gamma_mean = 5, gamma_sd = 2)
@@ -100,13 +100,13 @@ test_that("get_discrete_gamma() informs if 100 days are not enough", {
   expect_length(p, 101)
 })
 
-# Gamma: shifted ----
+# Shifted gamma ----
 
 test_that("get_discrete_gamma_shifted() returns a PMF without mass at zero", {
   p <- get_discrete_gamma_shifted(gamma_mean = 5, gamma_sd = 2)
   expect_equal(sum(p), 1)
   expect_true(all(p >= 0))
-  # index 1 corresponds to a delay of 1 day, mean is therefore sum(k * p)
+  # index 1 corresponds to a delay of one day, so the mean is sum(k * p)
   expect_equal(dist_mean(p, include_zero = FALSE), 5, tolerance = 0.1)
 })
 
@@ -120,14 +120,14 @@ test_that("get_discrete_gamma_shifted() validates input", {
   )
 })
 
-# Log-normal: parameterization ----
+# Log-normal parameterization ----
 
 test_that("get_lognormal_mu_alternative() works from mean/sd", {
   mu <- get_lognormal_mu_alternative(unit_mean = 4, unit_sd = 2)
   sigma <- get_lognormal_sigma_alternative(
     mu, unit_mean = 4, unit_sd = 2
   )
-  # moments of the lognormal recover the inputs
+  # the moments of the log-normal recover the inputs
   expect_equal(exp(mu + sigma^2 / 2), 4)
   expect_equal(
     sqrt((exp(sigma^2) - 1) * exp(2 * mu + sigma^2)), 2
@@ -177,7 +177,7 @@ test_that("get_lognormal_sigma_alternative() validates input", {
   )
 })
 
-# Log-normal: discretized ----
+# Discretized log-normal ----
 
 test_that("get_discrete_lognormal() returns a valid PMF", {
   p <- get_discrete_lognormal(meanlog = 1, sdlog = 0.5)

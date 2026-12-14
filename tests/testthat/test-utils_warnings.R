@@ -6,7 +6,7 @@ test_that("suppress_warnings() mutes only matching warnings", {
     suppress_warnings(warning("important"), "harmless"),
     "important"
   )
-  # function-style matchers and multiple patterns
+  # matchers can be functions, and multiple patterns are combined
   expect_no_warning(
     suppress_warnings(warning("abc"), list(function(m) m == "abc", "zzz"))
   )

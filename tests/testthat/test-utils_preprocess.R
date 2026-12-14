@@ -18,9 +18,9 @@ test_that("mark_outlier_spikes_median() flags an isolated spike", {
   expect_true("is_outlier" %in% names(res))
   expect_equal(nrow(res), nrow(df))
   expect_true(res$is_outlier[30])
-  # nothing else is flagged
+  # no other measurement is flagged
   expect_equal(sum(res$is_outlier, na.rm = TRUE), 1)
-  # helper columns are removed again
+  # the helper columns are removed again
   expect_false(any(c("rolling_median", "rolling_mad", "lower_rolling_mad") %in% names(res)))
 })
 
@@ -93,7 +93,7 @@ test_that("suggest_load_per_case() accounts for ascertainment and rounds", {
     flows = d$flows, measurement_shift = 0, shift_weights = 1,
     ascertainment_prop = 0.5, signif_fig = 6
   )
-  # only half of the infections are reported -> true load per infection halves
+  # if only half of the infections are reported, the load per infection halves
   expect_equal(res, 500)
   rounded <- suggest_load_per_case(d$measurements, d$cases, flows = d$flows)
   expect_equal(rounded, signif(rounded, 2))

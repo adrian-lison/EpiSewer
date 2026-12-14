@@ -36,8 +36,9 @@ manipulated using \code{ggplot2} functions to adjust themes and scales, and to
 add further geoms.
 }
 \description{
-Plots estimated effect sizes for sample covariates with
-credible intervals (by default 50\% and 95\%, only the outer interval is
-shown). Only works if the \code{EpiSewer} model included sample
-covariates, see e.g. \code{\link[=sample_effects_estimate_matrix]{sample_effects_estimate_matrix()}}.
+Plots the estimated effect sizes of sample covariates with
+credible intervals. Of the two intervals specified via \code{intervals}, only
+the outer one is displayed. This function only works if the \code{EpiSewer}
+model included sample covariates, see e.g.
+\code{\link[=sample_effects_estimate_matrix]{sample_effects_estimate_matrix()}}.
 }
