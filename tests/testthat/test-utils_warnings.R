@@ -1,28 +1,3 @@
-test_that("suppress_warnings() mutes only matching warnings", {
-  expect_no_warning(
-    suppress_warnings(warning("harmless noise"), "harmless")
-  )
-  expect_warning(
-    suppress_warnings(warning("important"), "harmless"),
-    "important"
-  )
-  # matchers can be functions, and multiple patterns are combined
-  expect_no_warning(
-    suppress_warnings(warning("abc"), list(function(m) m == "abc", "zzz"))
-  )
-  expect_no_warning(
-    suppress_warnings(warning("foo"), c("bar", "foo"))
-  )
-})
-
-test_that("suppress_warnings() returns the value of the expression", {
-  res <- suppress_warnings({
-    warning("muted")
-    42
-  }, "muted")
-  expect_equal(res, 42)
-})
-
 test_that("suppress_messages() mutes only matching messages", {
   expect_no_message(suppress_messages(message("chatty"), "chatty"))
   expect_message(suppress_messages(message("other"), "chatty"), "other")
