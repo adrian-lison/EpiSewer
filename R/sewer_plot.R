@@ -1196,8 +1196,9 @@ plot_time_series <- function(results, variable, variable_name = variable,
 
 #' Plot estimated sample effects
 #'
-#' @description Plots estimated effect sizes for sample covariates with 95%
-#'   credible intervals. Only works if the `EpiSewer` model included sample
+#' @description Plots estimated effect sizes for sample covariates with
+#'   credible intervals (by default 50% and 95%, only the outer interval is
+#'   shown). Only works if the `EpiSewer` model included sample
 #'   covariates, see e.g. [sample_effects_estimate_matrix()].
 #'
 #' @inheritParams plot_infections
@@ -1208,12 +1209,12 @@ plot_time_series <- function(results, variable, variable_name = variable,
 #' @export
 plot_sample_effects <- function(results,
                                 facet_models = FALSE, facet_direction = "rows",
-                                model_levels = NULL) {
+                                model_levels = NULL, intervals = c(0.5, 0.95)) {
   if ("summary" %in% names(results)) {
     results <- list(results) # only one result object passed, wrap in list
   }
   data_to_plot <- combine_summaries(results, "sample_effects")
-  data_to_plot <- rename_intervals_plotting(data_to_plot, c(0.5, 0.95))
+  data_to_plot <- rename_intervals_plotting(data_to_plot, intervals)
 
   if (!is.null(model_levels)) {
     data_to_plot$model <- factor(data_to_plot$model, levels = model_levels, ordered = TRUE)
@@ -1480,6 +1481,8 @@ plot_prior_posterior <- function(result, param_name) {
       4000,
       mean = prior_params[1], sd = prior_params[2], a = 0
     )
+  } else if (prior_dist_type == "uniform") {
+    prior_draws <- runif(4000, min = prior_params[1], max = prior_params[2])
   } else if (prior_dist_type == "beta") {
     prior_draws <- rbeta(
       4000,

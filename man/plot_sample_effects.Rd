@@ -8,7 +8,8 @@ plot_sample_effects(
   results,
   facet_models = FALSE,
   facet_direction = "rows",
-  model_levels = NULL
+  model_levels = NULL,
+  intervals = c(0.5, 0.95)
 )
 }
 \arguments{
@@ -24,6 +25,10 @@ case all results are plotted together and distinguished by colors.}
 \item{model_levels}{A \code{character} vector with the names of the models to be
 included. The colors and legend will be ordered according to the order in
 \code{model_levels}.}
+
+\item{intervals}{Credible intervals to display. A numeric vector of
+probabilities, e.g. \code{c(0.5, 0.95)} (default) shows 50\% and 95\% intervals.
+Ignored if \code{draws=TRUE}.}
 }
 \value{
 A \code{ggplot} object showing the estimated effect sizes. Can be further
@@ -31,7 +36,8 @@ manipulated using \code{ggplot2} functions to adjust themes and scales, and to
 add further geoms.
 }
 \description{
-Plots estimated effect sizes for sample covariates with 95\%
-credible intervals. Only works if the \code{EpiSewer} model included sample
+Plots estimated effect sizes for sample covariates with
+credible intervals (by default 50\% and 95\%, only the outer interval is
+shown). Only works if the \code{EpiSewer} model included sample
 covariates, see e.g. \code{\link[=sample_effects_estimate_matrix]{sample_effects_estimate_matrix()}}.
 }

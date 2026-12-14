@@ -2,10 +2,7 @@
 
 test_that("get_discrete_exponential() returns a valid PMF", {
   p <- get_discrete_exponential(exponential_mean = 3)
-  # NOTE: the mass at x = maxX is currently not part of any bin, so the PMF
-  # sums to slightly less than 1 (see get_discrete_exponential()).
-  expect_lte(sum(p), 1)
-  expect_gt(sum(p), 0.99)
+  expect_equal(sum(p), 1)
   expect_true(all(p >= 0))
   # tail bin holds less than 0.5% of the mass by construction
   expect_lt(p[length(p)], 0.005)
@@ -16,7 +13,7 @@ test_that("get_discrete_exponential() returns a valid PMF", {
 test_that("get_discrete_exponential() respects maxX", {
   p <- get_discrete_exponential(exponential_mean = 3, maxX = 5)
   expect_length(p, 6)
-  expect_lte(sum(p), 1)
+  expect_equal(sum(p), 1)
   expect_true(all(p >= 0))
 })
 
@@ -277,6 +274,14 @@ test_that("check_dist() accepts valid distributions", {
 
 test_that("check_dist() pads short distributions", {
   expect_equal(check_dist(c(0.5, 0.5), min_length = 4), c(0.5, 0.5, 0, 0))
+})
+
+test_that("check_dist() warns and normalizes if probabilities do not sum to 1", {
+  expect_warning(
+    d <- check_dist(c(1, 1, 2)),
+    "does not sum to 1"
+  )
+  expect_equal(d, c(0.25, 0.25, 0.5))
 })
 
 test_that("check_dist() rejects invalid distributions", {

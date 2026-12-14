@@ -92,6 +92,8 @@ test_that("plot_concentration() works on measurements only", {
 
 test_that("plot_sample_effects() works", {
   expect_plot(plot_sample_effects(res))
+  expect_plot(plot_sample_effects(res, intervals = c(0.5, 0.95)))
+  expect_error(plot_sample_effects(res, intervals = 0.5), "exactly two")
   expect_plot(plot_sample_effects(results, facet_models = TRUE))
 })
 
@@ -102,11 +104,11 @@ test_that("plot_prior_posterior() works", {
   expect_plot(plot_prior_posterior(res, "dPCR_partition_loss_mean"))
 })
 
+test_that("plot_prior_posterior() supports uniform priors", {
+  expect_plot(plot_prior_posterior(res, "dPCR_maximum_partitions"))
+})
+
 test_that("plot_prior_posterior() validates input", {
-  expect_error(
-    plot_prior_posterior(res, "dPCR_maximum_partitions"),
-    "not supported"
-  )
   expect_error(plot_R(res, intervals = 0.5), "exactly two intervals")
   expect_error(plot_prior_posterior(list(), "R"), "results object")
   expect_error(
