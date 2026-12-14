@@ -61,7 +61,7 @@ mark_outlier_spikes_median <- function(
         align = "center", fill = NA
       ),
       rolling_mad = zoo::rollapply(
-        lag(daily_median), mad_window,
+        dplyr::lag(daily_median), mad_window,
         FUN = function(x) sd(x, na.rm = TRUE), align = "right", fill = NA
       ),
       lower_rolling_mad = quantile(

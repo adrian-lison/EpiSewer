@@ -1,4 +1,4 @@
-suppress_warnings <- function(.expr, .f, ...) {
+suppress_warnings <- function(.expr, .f_list, ...) {
   eval.parent(substitute(
     withCallingHandlers(.expr, warning = function(w) {
       cm <- conditionMessage(w)
