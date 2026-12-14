@@ -1213,6 +1213,7 @@ plot_sample_effects <- function(results,
     results <- list(results) # only one result object passed, wrap in list
   }
   data_to_plot <- combine_summaries(results, "sample_effects")
+  data_to_plot <- rename_intervals_plotting(data_to_plot, c(0.5, 0.95))
 
   if (!is.null(model_levels)) {
     data_to_plot$model <- factor(data_to_plot$model, levels = model_levels, ordered = TRUE)
