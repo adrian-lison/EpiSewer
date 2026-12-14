@@ -41,6 +41,24 @@ capabilities:
           user: "1000"
           background: true
           description: Check that all DESCRIPTION dependencies are installed (installs missing ones from CRAN)
+        # In clone mode, the host repo is mounted at /run/sandbox/source, while
+        # the clone's origin is GitHub. Register the host repo as remote `host`
+        # so the agent can fetch and rebase on the host's branches. The mount is
+        # read-only, so the remote is effectively fetch-only. Waits for
+        # the clone (up to 2 min) and is idempotent across restarts.
+        - command:
+            - /bin/bash
+            - -c
+            - >-
+              ws="${WORKSPACE_DIR:-}"; src=/run/sandbox/source;
+              [ -n "$ws" ] && [ -d "$src" ] || exit 0;
+              for i in $(seq 60); do git -C "$ws" rev-parse --git-dir >/dev/null 2>&1 && break; sleep 2; done;
+              git -C "$ws" remote get-url host >/dev/null 2>&1
+              && git -C "$ws" remote set-url host "$src"
+              || git -C "$ws" remote add host "$src"
+          user: "1000"
+          background: true
+          description: Add the host repo (/run/sandbox/source) as git remote `host`
 
   - type: com.docker.sandbox/agent-context@1
     config:

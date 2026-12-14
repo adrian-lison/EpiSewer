@@ -2,6 +2,8 @@
 
 R, CmdStan and all package dependencies live in the conda env `/opt/episewer-env`, which is already on `PATH`. `CMDSTAN` is set. Do not use `conda activate`, and do not create a new environment.
 
+Fetch `host` and rebase on `host/develop` before starting new work. Commit work to a new branch with a suitable name.
+
 **Running code and tests**
 - Load the package: `Rscript -e 'devtools::load_all()'`.
 - Run all tests: `Rscript -e 'devtools::test()'`. For one file, use `devtools::test(filter = "fit_default")`.

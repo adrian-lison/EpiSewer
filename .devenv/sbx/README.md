@@ -6,7 +6,7 @@ This folder and the kit files in `.devenv/` let Claude Code develop EpiSewer ins
 
 | File | Purpose |
 |---|---|
-| `.devenv/episewer-sbx.yaml` | Kit descriptor: network allowlist, dependency check at creation, agent instructions |
+| `.devenv/episewer-sbx.yaml` | Kit descriptor: network allowlist, startup steps (dependency check, `host` git remote), agent instructions |
 | `.devenv/episewer-sbx.dockerfile` | Recipe: builds `/opt/episewer-env` from `env.yml` and ships it as an overlay |
 | `sbx/env-sbx-exclude.txt` | Packages from `env.yml` that are *not* installed in the sandbox |
 | `sbx/env-sbx-extra.yml` | Conda packages installed *only* in the sandbox, such as lintr and styler |
@@ -39,6 +39,7 @@ The image points `CURL_CA_BUNDLE` at the system certificate bundle, which includ
 - The first run builds the kit image. The conda solve and the R packages take about 10 minutes. Later runs use the cache.
 - `--clone` runs Claude on an in-container clone of the repo. Your macOS build artifacts (`.conda/`, `inst/stan/EpiSewer_main`) never enter the sandbox, and the sandbox's Linux binaries never overwrite yours.
   - **Commit or stash local changes first.** Only committed state is cloned.
+  - The clone's `origin` is GitHub. On every start, the kit also registers your host repo (mounted at `/run/sandbox/source`) as the remote `host`, so Claude can run `git fetch host` and rebase on `host/develop` to pick up commits you made after the sandbox was created. The source is mounted read-only, so `host` is fetch-only.
 - Re-attach later with `sbx run --name episewer --env TZ=Europe/Zurich`.
 - Stop or remove the sandbox with `sbx stop episewer` or `sbx rm episewer`.
 
