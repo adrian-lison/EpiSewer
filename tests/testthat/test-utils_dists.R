@@ -17,6 +17,13 @@ test_that("get_discrete_exponential() respects maxX", {
   expect_true(all(p >= 0))
 })
 
+test_that("get_discrete_exponential() assigns each day the mass of its interval", {
+  # bin k holds P(k <= X < k + 1), and the last bin holds P(X >= maxX)
+  p <- get_discrete_exponential(exponential_mean = 3, maxX = 5)
+  rate <- 1 / 3
+  expect_equal(p, c(pexp(1:5, rate) - pexp(0:4, rate), 1 - pexp(5, rate)))
+})
+
 test_that("get_discrete_exponential() informs if 100 days are not enough", {
   expect_message(
     p <- get_discrete_exponential(exponential_mean = 100),
@@ -48,8 +55,15 @@ test_that("get_discrete_gamma() returns a valid PMF", {
   expect_equal(sum(p), 1)
   expect_true(all(p >= 0))
   expect_lt(p[length(p)], 0.005 + 1e-8)
-  # bins are indexed by the floor of the delay, so the mean is ~0.5 lower
-  expect_equal(dist_mean(p), 5 - 0.5, tolerance = 0.05)
+  # bins are indexed by the floor of the delay, so the mean is about 0.5 lower
+  expect_equal(dist_mean(p), 5 - 0.5, tolerance = 0.01)
+})
+
+test_that("get_discrete_gamma() assigns each day the mass of its interval", {
+  # bin k holds P(k <= X < k + 1), and the last bin holds P(X >= maxX)
+  p <- get_discrete_gamma(gamma_shape = 6.25, gamma_rate = 1.25, maxX = 10)
+  cdf <- function(x) pgamma(x, shape = 6.25, rate = 1.25)
+  expect_equal(p, c(cdf(1:10) - cdf(0:9), 1 - cdf(10)))
 })
 
 test_that("get_discrete_gamma() parameterizations agree", {
@@ -102,12 +116,12 @@ test_that("get_discrete_gamma() informs if 100 days are not enough", {
 
 # Shifted gamma ----
 
-test_that("get_discrete_gamma_shifted() returns a PMF without mass at zero", {
+test_that("get_discrete_gamma_shifted() returns a PMF starting at one with the given mean", {
   p <- get_discrete_gamma_shifted(gamma_mean = 5, gamma_sd = 2)
   expect_equal(sum(p), 1)
   expect_true(all(p >= 0))
   # index 1 corresponds to a delay of one day, so the mean is sum(k * p)
-  expect_equal(dist_mean(p, include_zero = FALSE), 5, tolerance = 0.1)
+  expect_equal(dist_mean(p, include_zero = FALSE), 5, tolerance = 0.01)
 })
 
 test_that("get_discrete_gamma_shifted() validates input", {
@@ -116,13 +130,14 @@ test_that("get_discrete_gamma_shifted() validates input", {
     "gamma_mean must be >1"
   )
   expect_error(
-    get_discrete_gamma_shifted(gamma_mean = 5, gamma_sd = -1)
+    get_discrete_gamma_shifted(gamma_mean = 5, gamma_sd = -1),
+    "gamma_sd must be >=0"
   )
 })
 
 # Log-normal parameterization ----
 
-test_that("get_lognormal_mu_alternative() works from mean/sd", {
+test_that("Log-normal mu and sigma from mean and sd recover the moments", {
   mu <- get_lognormal_mu_alternative(unit_mean = 4, unit_sd = 2)
   sigma <- get_lognormal_sigma_alternative(
     mu, unit_mean = 4, unit_sd = 2
@@ -196,8 +211,18 @@ test_that("get_discrete_lognormal() parameterizations agree", {
   expect_equal(
     get_discrete_lognormal(unit_mean = 4, unit_cv = 0.5, maxX = 20), ref
   )
-  # bins are indexed by the floor of the delay, so the mean is ~0.5 lower
-  expect_equal(dist_mean(ref), 4 - 0.5, tolerance = 0.1)
+  # bins are indexed by the floor of the delay, so the mean is about 0.5 lower
+  expect_equal(dist_mean(ref), 4 - 0.5, tolerance = 0.01)
+})
+
+test_that("get_discrete_lognormal() assigns each day the mass of its interval", {
+  # bin k holds P(k <= X < k + 1), and the last bin holds P(X >= maxX)
+  p <- get_discrete_lognormal(meanlog = 1, sdlog = 0.5, maxX = 10)
+  cdf <- function(x) plnorm(x, meanlog = 1, sdlog = 0.5)
+  expect_equal(p, c(cdf(1:10) - cdf(0:9), 1 - cdf(10)))
+  # without zero, the first bin holds P(X < 2)
+  p1 <- get_discrete_lognormal(meanlog = 1, sdlog = 0.5, maxX = 10, include_zero = FALSE)
+  expect_equal(p1, c(cdf(2), cdf(3:10) - cdf(2:9), 1 - cdf(10)))
 })
 
 test_that("get_discrete_lognormal() handles include_zero and maxX", {
@@ -252,6 +277,7 @@ test_that("check_beta_alternative() validates parameters", {
   expect_silent(check_beta_alternative(1, 0))
   expect_error(check_beta_alternative(0.3, 0.5), "Invalid beta distribution")
   expect_error(check_beta_alternative(1.5, 0.1), "Invalid beta distribution")
+  expect_error(check_beta_alternative(0.3, -0.1), "Invalid beta distribution")
 })
 
 # Exponential-Gamma ----
@@ -260,16 +286,16 @@ test_that("qexpgamma() returns named, increasing quantiles", {
   q <- qexpgamma(c(0.05, 0.5, 0.95), shape = 3, scale = 2)
   expect_named(q, c("5%", "50%", "95%"))
   expect_true(all(diff(q) > 0))
-  expect_equal(
-    unname(q["50%"]),
-    round(extraDistr::qlomax(0.5, kappa = 3, lambda = 0.5), 3)
-  )
+  # quantile function of the Lomax distribution with shape 3 and scale 2
+  p <- c(0.05, 0.5, 0.95)
+  expect_equal(unname(q), round(2 * ((1 - p)^(-1 / 3) - 1), 3))
 })
 
 # Validation ----
 
 test_that("check_dist() accepts valid distributions", {
-  expect_equal(check_dist(c(0.2, 0.3, 0.5)), c(0.2, 0.3, 0.5))
+  expect_no_warning(d <- check_dist(c(0.2, 0.3, 0.5)))
+  expect_equal(d, c(0.2, 0.3, 0.5))
 })
 
 test_that("check_dist() pads short distributions", {
