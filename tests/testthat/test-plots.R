@@ -146,3 +146,153 @@ test_that("plot_prior_partitions() works", {
 test_that("plot_prior_partitions() rejects unsupported input", {
   expect_error(plot_prior_partitions(noise_estimate()), "only works")
 })
+
+# Further options and input checks ----
+
+influenza_measurements_df <- function() {
+  data.table::copy(ww_data_influenza_Zurich$measurements)
+}
+
+test_that("plot_concentration() overlays and marks supplied measurements", {
+  # the outlier column of the example data is recomputed here
+  m <- mark_outlier_spikes_median(
+    influenza_measurements_df()[, !"is_outlier"], concentration
+  )
+  expect_plot(plot_concentration(res, measurements = m))
+  expect_plot(plot_concentration(res, measurements = m, mark_outliers = TRUE))
+  expect_plot(plot_concentration(
+    res, measurements = m, flows = ww_data_influenza_Zurich$flows,
+    normalized = TRUE
+  ))
+  expect_plot(plot_concentration(res, measurements = m, forecast_horizon = 3))
+  expect_plot(plot_concentration(results, measurements = m, base_model = "model_a"))
+  expect_plot(plot_concentration(
+    results, measurements = m, facet_models = TRUE, facet_direction = "cols"
+  ))
+})
+
+test_that("plot_concentration() draws a posterior predictive check", {
+  m <- influenza_measurements_df()
+  expect_plot(plot_concentration(res, measurements = m, type = "pp_check"))
+  expect_plot(plot_concentration(res, measurements = m, type = "pp_check", median = TRUE))
+  expect_plot(plot_concentration(
+    res, measurements = m, type = "pp_check", mark_outliers = TRUE
+  ))
+  expect_plot(plot_concentration(
+    results, measurements = m, type = "pp_check", base_model = "model_a"
+  ))
+  expect_plot(plot_concentration(
+    results, measurements = m, type = "pp_check", base_model = "model_a", median = TRUE
+  ))
+})
+
+test_that("plot_concentration() validates its input", {
+  m <- influenza_measurements_df()
+  flows <- data.table::copy(ww_data_influenza_Zurich$flows)
+  expect_error(plot_concentration(res, type = "histogram"), "must be either \"time\"")
+  # the example data already mark outliers, so the column is removed here
+  expect_error(
+    plot_concentration(res, measurements = m[, !"is_outlier"], mark_outliers = TRUE),
+    "a column indicating outliers is needed"
+  )
+  expect_error(
+    plot_concentration(res, measurements = m, concentration_col = "conc"),
+    "following columns must be present"
+  )
+  expect_error(
+    plot_concentration(res, measurements = m, normalized = TRUE),
+    "please provide flow data"
+  )
+  expect_error(
+    plot_concentration(res, measurements = m, flows = flows, normalized = TRUE, flow_col = "q"),
+    "following columns must be present"
+  )
+  ambiguous_flows <- rbind(flows, data.table::copy(flows)[1, flow := flow + 1])
+  expect_error(
+    plot_concentration(res, measurements = m, flows = ambiguous_flows, normalized = TRUE),
+    "duplicate dates with different values"
+  )
+  expect_error(
+    plot_concentration(res, include_noise = FALSE, normalized = TRUE),
+    "only available with measurement noise"
+  )
+  expect_error(plot_concentration(res, type = "pp_check"), "must specify both")
+  expect_error(plot_concentration(results, base_model = "model_c"), "could not be found")
+  expect_error(
+    plot_concentration(results, facet_models = TRUE, facet_direction = "diagonal"),
+    "\"rows\" or \"cols\""
+  )
+})
+
+test_that("plot_R() and plot_infections() support horizons and chain colors", {
+  expect_plot(plot_R(res, forecast_horizon = 3))
+  expect_plot(plot_infections(res, forecast_horizon = 3))
+  expect_plot(plot_R(res, draws = TRUE, ndraws = 2, color_by_chain = TRUE))
+  expect_plot(plot_infections(res, draws = TRUE, ndraws = 2, color_by_chain = TRUE))
+  expect_plot(plot_infections(results, draws = TRUE, ndraws = 2, base_model = "model_a"))
+  expect_plot(plot_infections(results, model_levels = rev(names(results))))
+  expect_plot(plot_time_series(res, variable = "R", forecast_horizon = 3))
+  expect_plot(plot_time_series(
+    results,
+    variable = "R", base_model = "model_a", facet_models = TRUE,
+    facet_direction = "cols"
+  ))
+})
+
+test_that("time series plots validate their input", {
+  expect_error(
+    plot_R(results, draws = TRUE, ndraws = 2, color_by_chain = TRUE),
+    "only available when plotting a single model"
+  )
+  expect_error(
+    plot_infections(results, draws = TRUE, ndraws = 2, color_by_chain = TRUE),
+    "only available when plotting a single model"
+  )
+  expect_error(plot_R(results, base_model = "model_c"), "could not be found")
+  expect_error(plot_infections(results, base_model = "model_c"), "could not be found")
+  expect_error(plot_time_series(results, "R", base_model = "model_c"), "could not be found")
+  expect_error(
+    plot_R(results, facet_models = TRUE, facet_direction = "diagonal"),
+    "\"rows\" or \"cols\""
+  )
+  expect_error(
+    plot_infections(results, facet_models = TRUE, facet_direction = "diagonal"),
+    "\"rows\" or \"cols\""
+  )
+})
+
+test_that("plot_growth_report() works for a given date and validates it", {
+  dates <- res$summary$days_growing[, unique(date)]
+  expect_plot(plot_growth_report(res, date = as.character(dates[length(dates) - 5])))
+  expect_error(plot_growth_report(list(), date = NULL), "To plot a growth report")
+  expect_error(plot_growth_report(res, partial_prob = 1.5), "between 0 and 1")
+  expect_error(plot_growth_report(res, date = "1900-01-01"), "not available in the model results")
+  expect_error(plot_growth_report(res, date = "yesterday"), "format %Y-%m-%d")
+})
+
+test_that("plot_prior_posterior() accepts raw parameter names", {
+  expect_plot(plot_prior_posterior(res, "nu_upsilon_a"))
+})
+
+test_that("plot_prior_posterior() requires the fitted model", {
+  without_fit <- res
+  without_fit$fitted <- NULL
+  expect_error(plot_prior_posterior(without_fit, "measurement_noise_cv"), "fitted = TRUE")
+})
+
+test_that("plot_LOD() rejects modeldata without a usable LOD model", {
+  expect_error(plot_LOD(LOD_estimate_dPCR()), "only supported for LOD_assume")
+  expect_error(plot_LOD(list(.str = list(measurements = list()))), "No LOD model")
+  expect_error(
+    plot_LOD(list(.str = list(measurements = list(LOD = list(LOD_none = c()))))),
+    "LOD_none"
+  )
+  expect_error(
+    plot_LOD(list(.str = list(measurements = list(LOD = list(LOD_estimate_dPCR = c()))))),
+    "only supported for LOD_assume"
+  )
+  expect_error(
+    plot_LOD(list(.str = list(measurements = list(LOD = list(LOD_assume = c()))))),
+    "must\\s+be present in model data"
+  )
+})

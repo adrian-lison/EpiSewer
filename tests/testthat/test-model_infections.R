@@ -88,3 +88,97 @@ test_that("non-detects at the start extend the seeding phase", {
     fixed = TRUE
   )
 })
+
+# Link functions ----
+
+build_R_job <- function(R) {
+  build_example_job(infections = model_infections(R = R))
+}
+
+test_that("the scaled logit link passes R_max and the logistic parameters to Stan", {
+  data <- build_R_job(R_estimate_gp(link = "scaled_logit", R_max = 4))$data
+  a_k <- logistic_find_a_k(4)
+  expect_equal(data$R_link, c(1, 4, a_k$a, a_k$k))
+})
+
+test_that("the inverse softplus link is the default", {
+  data <- build_R_job(R_estimate_gp())$data
+  expect_equal(data$R_link, c(0, 4, 0, 0))
+})
+
+test_that("invalid link functions and too small R_max are rejected", {
+  expect_error(
+    build_R_job(R_estimate_gp(link = "scaled_logit", R_max = 2)),
+    "maximum R value greater or equal to 3"
+  )
+  expect_error(
+    build_R_job(R_estimate_gp(link = "probit")),
+    "'probit' is not a valid link function"
+  )
+})
+
+# Seeding intercept prior ----
+
+# builds a job with a random walk seeding and records the warnings
+build_seeding_job <- function(...) {
+  warnings <- character(0)
+  job <- withCallingHandlers(
+    suppressMessages(EpiSewer(
+      data = ww_data_SARS_CoV_2_Zurich,
+      assumptions = ww_assumptions_SARS_CoV_2_Zurich,
+      infections = model_infections(seeding = seeding_estimate_rw(...)),
+      run_fit = FALSE
+    )$job),
+    warning = function(w) {
+      warnings <<- c(warnings, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  list(
+    prior = job$data$iota_log_seed_intercept_prior,
+    cases_crude = job$metainfo$initial_cases_crude,
+    warnings = gsub("\\s+", " ", paste(warnings, collapse = " "))
+  )
+}
+
+test_that("both seeding quantiles define a log-normal intercept prior", {
+  res <- build_seeding_job(intercept_prior_q5 = 10, intercept_prior_q95 = 100)
+  # the prior is specified on the log scale, so the quantiles are recovered
+  # by exponentiating the normal quantiles
+  expect_equal(
+    exp(qnorm(c(0.05, 0.95), res$prior[1], res$prior[2])), c(10, 100),
+    tolerance = 1e-6
+  )
+  expect_equal(res$warnings, "")
+})
+
+test_that("very low seeding quantiles give a warning", {
+  res <- build_seeding_job(intercept_prior_q5 = 0.5, intercept_prior_q95 = 1.5)
+  expect_match(res$warnings, "5% quantile \\(`intercept_prior_q5`\\) is very low")
+  expect_match(res$warnings, "95% quantile \\(`intercept_prior_q95`\\) is very low")
+})
+
+test_that("a single seeding quantile is combined with the crude estimate", {
+  res <- build_seeding_job(intercept_prior_q5 = 5)
+  expect_equal(res$warnings, "")
+  # the median of the prior stays at the crude estimate of initial cases
+  expect_equal(exp(res$prior[1]), res$cases_crude, tolerance = 1e-6)
+  expect_equal(exp(qnorm(0.05, res$prior[1], res$prior[2])), 5, tolerance = 1e-6)
+
+  res <- build_seeding_job(intercept_prior_q95 = 1e6)
+  expect_equal(res$warnings, "")
+  expect_equal(exp(res$prior[1]), res$cases_crude, tolerance = 1e-6)
+  expect_equal(exp(qnorm(0.95, res$prior[1], res$prior[2])), 1e6, tolerance = 1e-6)
+})
+
+test_that("a single seeding quantile that conflicts with the crude estimate moves the median", {
+  res <- build_seeding_job(intercept_prior_q5 = 1e6)
+  expect_match(res$warnings, "lower quantile \\(`intercept_prior_q5=1e\\+06`\\)")
+  # the median is set to two times the 5% quantile
+  expect_equal(exp(res$prior[1]), 2e6, tolerance = 1e-6)
+
+  res <- build_seeding_job(intercept_prior_q95 = 3)
+  expect_match(res$warnings, "upper quantile \\(`intercept_prior_q95=3`\\)")
+  # the median is set to half of the 95% quantile
+  expect_equal(exp(res$prior[1]), 1.5, tolerance = 1e-6)
+})

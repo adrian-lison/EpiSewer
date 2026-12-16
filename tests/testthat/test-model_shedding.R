@@ -71,3 +71,106 @@ test_that("load_variation_estimate() and load_variation_none() set the model", {
   expect_equal(data$load_vari, 0)
   expect_length(data$nu_zeta_prior, 0)
 })
+
+# the shedding distribution is estimated below, so it is removed from the
+# assumptions of the example data
+assumptions_no_shedding_dist <- function() {
+  assumptions <- ww_assumptions_SARS_CoV_2_Zurich
+  assumptions$shedding_dist <- NULL
+  assumptions
+}
+
+build_shedding_estimate_job <- function(...) {
+  build_config_job(list(
+    data = ww_data_SARS_CoV_2_Zurich,
+    assumptions = assumptions_no_shedding_dist(),
+    shedding = model_shedding(
+      shedding_dist = shedding_dist_estimate(
+        shedding_reference = "symptom_onset", ...
+      )
+    )
+  ))
+}
+
+test_that("shedding_dist_estimate() supports an exponential shedding profile", {
+  data <- build_shedding_estimate_job(
+    shedding_dist_mean_prior_mean = 4,
+    shedding_dist_mean_prior_sd = 0.5,
+    shedding_dist_cv_prior_mean = 1,
+    shedding_dist_cv_prior_sd = 0.1,
+    shedding_dist_type = "exponential"
+  )$data
+  expect_equal(data$shedding_dist_type, 1)
+  expect_equal(data$shedding_dist_n, 1)
+  # the initial shedding profile is the discretized exponential with the
+  # prior mean, truncated at S days
+  expect_equal(data$shedding_dist, get_discrete_exponential(4, maxX = data$S))
+  expect_length(data$shedding_dist, data$S + 1)
+  # an exponential distribution has no cv parameter, and a single prior needs
+  # no mixture weights
+  expect_length(data$shedding_dist_cv_prior, 0)
+  expect_length(data$shedding_dist_weights_prior, 0)
+})
+
+test_that("shedding_dist_estimate() supports a log-normal shedding profile", {
+  data <- build_shedding_estimate_job(
+    shedding_dist_mean_prior_mean = c(4, 5),
+    shedding_dist_mean_prior_sd = c(0.5, 0.5),
+    shedding_dist_cv_prior_mean = c(0.8, 0.9),
+    shedding_dist_cv_prior_sd = c(0.1, 0.1),
+    shedding_dist_type = "log-normal"
+  )$data
+  expect_equal(data$shedding_dist_type, 3)
+  expect_equal(data$shedding_dist_n, 2)
+  # the initial profile uses the average of the prior means
+  expect_equal(
+    data$shedding_dist,
+    get_discrete_lognormal(unit_mean = 4.5, unit_cv = 0.85, maxX = data$S)
+  )
+  expect_equal(data$shedding_dist_cv_prior, cbind(c(0.8, 0.9), c(0.1, 0.1)))
+  # without prior weights, all priors are weighted equally
+  expect_equal(data$shedding_dist_weights_prior, c(1, 1))
+})
+
+test_that("shedding_dist_estimate() validates its arguments", {
+  valid_priors <- list(
+    shedding_dist_mean_prior_mean = c(4, 5),
+    shedding_dist_mean_prior_sd = c(0.5, 0.5),
+    shedding_dist_cv_prior_mean = c(0.8, 0.9),
+    shedding_dist_cv_prior_sd = c(0.1, 0.1)
+  )
+  build_with <- function(...) {
+    args <- utils::modifyList(valid_priors, list(...))
+    do.call(build_shedding_estimate_job, args)
+  }
+  expect_error(
+    build_with(shedding_dist_type = "weibull"),
+    "`shedding_dist_type` argument is invalid"
+  )
+  expect_error(build_with(shedding_dist_cv_prior_sd = 0.1), "lengths of the provided priors")
+  expect_error(
+    build_with(prior_weights = c(1, 2, 3)),
+    "`prior_weights` argument must have the same length"
+  )
+})
+
+test_that("shedding_dist_estimate() rejects an invalid shedding reference", {
+  assumptions <- assumptions_no_shedding_dist()
+  assumptions$shedding_reference <- NULL
+  expect_error(
+    build_config_job(list(
+      data = ww_data_SARS_CoV_2_Zurich,
+      assumptions = assumptions,
+      shedding = model_shedding(
+        shedding_dist = shedding_dist_estimate(
+          shedding_dist_mean_prior_mean = 4,
+          shedding_dist_mean_prior_sd = 0.5,
+          shedding_dist_cv_prior_mean = 0.8,
+          shedding_dist_cv_prior_sd = 0.1,
+          shedding_reference = "excretion"
+        )
+      )
+    )),
+    "`shedding_reference` argument is invalid"
+  )
+})
