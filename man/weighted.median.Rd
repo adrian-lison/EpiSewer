@@ -17,4 +17,8 @@ Weighted median of the values in x
 \description{
 Compute a weighted median of values
 }
+\details{
+Returns the smallest value at which the cumulative share of the
+weights reaches 0.5 (the lower weighted median).
+}
 \keyword{internal}

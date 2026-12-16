@@ -1196,9 +1196,11 @@ plot_time_series <- function(results, variable, variable_name = variable,
 
 #' Plot estimated sample effects
 #'
-#' @description Plots estimated effect sizes for sample covariates with 95%
-#'   credible intervals. Only works if the `EpiSewer` model included sample
-#'   covariates, see e.g. [sample_effects_estimate_matrix()].
+#' @description Plots the estimated effect sizes of sample covariates with
+#'   credible intervals. Of the two intervals specified via `intervals`, only
+#'   the outer one is displayed. This function only works if the `EpiSewer`
+#'   model included sample covariates, see e.g.
+#'   [sample_effects_estimate_matrix()].
 #'
 #' @inheritParams plot_infections
 #'
@@ -1208,11 +1210,12 @@ plot_time_series <- function(results, variable, variable_name = variable,
 #' @export
 plot_sample_effects <- function(results,
                                 facet_models = FALSE, facet_direction = "rows",
-                                model_levels = NULL) {
+                                model_levels = NULL, intervals = c(0.5, 0.95)) {
   if ("summary" %in% names(results)) {
     results <- list(results) # only one result object passed, wrap in list
   }
   data_to_plot <- combine_summaries(results, "sample_effects")
+  data_to_plot <- rename_intervals_plotting(data_to_plot, intervals)
 
   if (!is.null(model_levels)) {
     data_to_plot$model <- factor(data_to_plot$model, levels = model_levels, ordered = TRUE)
@@ -1479,6 +1482,8 @@ plot_prior_posterior <- function(result, param_name) {
       4000,
       mean = prior_params[1], sd = prior_params[2], a = 0
     )
+  } else if (prior_dist_type == "uniform") {
+    prior_draws <- runif(4000, min = prior_params[1], max = prior_params[2])
   } else if (prior_dist_type == "beta") {
     prior_draws <- rbeta(
       4000,
@@ -1545,7 +1550,7 @@ plot_prior_posterior <- function(result, param_name) {
 plot_growth_report <- function(result, date = NULL, partial_prob = 0.8) {
   if (!(identical(class(result), c("EpiSewerJobResult", "list")) && "summary" %in% names(result))) {
     cli::cli_abort(paste(
-      "For prior-posterior visualization,",
+      "To plot a growth report,",
       "please supply an `EpiSewer` results object."
     ))
   }
@@ -1558,10 +1563,12 @@ plot_growth_report <- function(result, date = NULL, partial_prob = 0.8) {
     partial_delay <- which(cumsum(tddist) >= partial_prob)[1] - 1
     date_select <- result$job$metainfo$T_end_date - partial_delay
   } else {
-    # check that date is in format %Y-%m-%d
-    date_select <- tryCatch(lubridate::ymd(date), error = function(e) {
+    # check that date is in format %Y-%m-%d (ymd() returns NA with a warning
+    # for dates that cannot be parsed)
+    date_select <- suppressWarnings(lubridate::ymd(date))
+    if (length(date_select) != 1 || is.na(date_select)) {
       cli::cli_abort("The date must be in format %Y-%m-%d.")
-    })
+    }
     if (!date_select %in% result$summary$days_growing[, unique(date)]) {
       cli::cli_abort(paste0(
         "The date ", date, " is not available in the model results."

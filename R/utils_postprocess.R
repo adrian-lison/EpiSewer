@@ -245,34 +245,6 @@ get_latent_trajectories <- function(fit, var, T_shift, .metainfo,
   return(rbindlist(list(fit_draws, fit_draws_forecast))[])
 }
 
-get_summary_vector <- function(fit, var, varnames = NULL,
-                               intervals = c(0.5, 0.95)) {
-  fsummary <- fit$summary(var,
-    mean = function(x) mean(x, na.rm = TRUE),
-    median = function(x) median(x, na.rm = TRUE),
-    function(x) {
-      setNames(
-        quantile(x, (1 - rev(intervals)) / 2, na.rm = TRUE),
-        paste0("lower_", rev(intervals))
-      )
-    },
-    function(x) {
-      setNames(
-        quantile(x, (1 + intervals) / 2, na.rm = TRUE),
-        paste0("upper_", intervals)
-      )
-    }
-  )
-  if (!is.null(varnames)) {
-    if (nrow(fsummary) != length(varnames)) {
-      cli::cli_abort("Mismatch between model var and varnames", .internal = TRUE)
-    }
-    fsummary$variable <- forcats::fct_inorder(varnames, ordered = TRUE)
-  }
-  setDT(fsummary)
-  return(fsummary)
-}
-
 get_summary_vector_log <- function(fit, var, varnames = NULL,
                                    intervals = c(0.5, 0.95)) {
   fsummary <- fit$summary(var,

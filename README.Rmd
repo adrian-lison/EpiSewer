@@ -25,6 +25,7 @@ experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](h
 license](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/adrian-lison/EpiSewer/blob/main/LICENSE.md/)
 [![DOI](https://img.shields.io/badge/DOI-Zenodo-blue)](https://zenodo.org/badge/latestdoi/676114941)
 [![R-CMD-check](https://github.com/adrian-lison/EpiSewer/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/adrian-lison/EpiSewer/actions/workflows/R-CMD-check.yaml)
+[![Codecov test coverage](https://codecov.io/gh/adrian-lison/EpiSewer/graph/badge.svg)](https://app.codecov.io/gh/adrian-lison/EpiSewer)
 <!-- badges: end -->
 
 ## About

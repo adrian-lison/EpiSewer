@@ -25,7 +25,7 @@ get_discrete_exponential <- function(exponential_mean, maxX = NULL) {
   }
 
   # compute discrete distribution
-  longest <- (1 - extraDistr::pdgamma(maxX, shape = 1, rate = lambda))
+  longest <- (1 - pexp(maxX, rate = lambda))
   probs <- c(
     # all except longest (discrete)
     extraDistr::ddgamma(0:(maxX - 1), shape = 1, rate = lambda),
@@ -484,7 +484,11 @@ check_dist <- function(dist, name = "probability distribution", min_length = 1) 
       "All probabilities must be positive."
     ))
   }
-  if (!all.equal(sum(dist), 1)) {
+  total <- sum(dist)
+  if (!is.finite(total) || total <= 0) {
+    cli::cli_abort(paste("Supplied", name, "must have finite, positive total mass."))
+  }
+  if (!isTRUE(all.equal(total, 1))) {
     cli::cli_warn(paste(
       "Supplied", name, "does not sum to 1.",
       "EpiSewer will normalize the probabilities such that they sum to 1.\n"
