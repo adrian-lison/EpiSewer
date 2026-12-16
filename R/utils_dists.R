@@ -484,7 +484,11 @@ check_dist <- function(dist, name = "probability distribution", min_length = 1) 
       "All probabilities must be positive."
     ))
   }
-  if (!isTRUE(all.equal(sum(dist), 1))) {
+  total <- sum(dist)
+  if (!is.finite(total) || total <= 0) {
+    cli::cli_abort(paste("Supplied", name, "must have finite, positive total mass."))
+  }
+  if (!isTRUE(all.equal(total, 1))) {
     cli::cli_warn(paste(
       "Supplied", name, "does not sum to 1.",
       "EpiSewer will normalize the probabilities such that they sum to 1.\n"

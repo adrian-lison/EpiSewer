@@ -155,6 +155,8 @@ influenza_measurements_df <- function() {
 
 test_that("plot_concentration() overlays and marks supplied measurements", {
   # the outlier column of the example data is recomputed here
+  skip_if_not_installed("dplyr")
+  skip_if_not_installed("zoo")
   m <- mark_outlier_spikes_median(
     influenza_measurements_df()[, !"is_outlier"], concentration
   )
