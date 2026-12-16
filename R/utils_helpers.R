@@ -29,6 +29,9 @@ compareNA <- function(v1, v2) {
 #' @param x A vector with values to be aggregated
 #' @param w Weights for each entry
 #'
+#' @details Returns the smallest value at which the cumulative share of the
+#'   weights reaches 0.5 (the lower weighted median).
+#'
 #' @return Weighted median of the values in x
 #' @keywords internal
 weighted.median <- function(x, w) {
@@ -36,8 +39,7 @@ weighted.median <- function(x, w) {
   x <- x[order(x)]
 
   prob <- cumsum(w) / sum(w)
-  ps <- which.min(abs(prob - .5))
-  x[ps]
+  x[which(prob >= 0.5)[1]]
 }
 
 #' Vectorized version of `rep` with `each` argument, `each` can be a vector

@@ -13,9 +13,14 @@ test_that("compareNA() treats NA pairs as equal and other NA comparisons as FALS
 
 test_that("weighted.median() respects weights", {
   expect_equal(weighted.median(c(1, 2, 3), c(1, 1, 1)), 2)
-  expect_equal(weighted.median(c(1, 2, 10), c(1, 1, 5)), 2)
-  expect_equal(weighted.median(c(10, 2, 1), c(5, 1, 1)), 2) # order independent
+  # 10 carries 5/7 of the weight, so it is the weighted median
+  expect_equal(weighted.median(c(1, 2, 10), c(1, 1, 5)), 10)
+  expect_equal(weighted.median(c(10, 2, 1), c(5, 1, 1)), 10) # order independent
   expect_equal(weighted.median(c(1, 2, 3), c(10, 1, 1)), 1)
+  # selects the value where the cumulative weight first reaches 0.5
+  expect_equal(weighted.median(c(1, 2, 3, 4), c(1, 2, 3, 4)), 3)
+  # with a tie at exactly half the weight, the lower median is returned
+  expect_equal(weighted.median(c(1, 2, 3, 4), c(1, 1, 1, 1)), 2)
 })
 
 test_that("rep_each_v() repeats with vectorized each", {
