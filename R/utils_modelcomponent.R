@@ -133,9 +133,8 @@ verify_is_component <- function(component, arg_name) {
       all_fs, paste0("^", arg_name, "_", ".*(?<!_)$")
     )]
     if (length(arg_fs) > 0) {
-      functions <- paste0(arg_fs, "()")
       functions_cli <- paste0(
-        "{.help [", functions, "](EpiSewer::", functions, ")}"
+        "{.help [", arg_fs, "()](EpiSewer::", arg_fs, ")}"
       )
       error_msg <- paste(error_msg, "Available functions:")
       error_msg <- c(error_msg, functions_cli)

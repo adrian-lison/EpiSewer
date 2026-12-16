@@ -130,14 +130,17 @@ test_that("verify_is_component() rejects inputs that are not components", {
 })
 
 test_that("verify_is_component() lists the available helpers with intact links", {
+  withr::local_options(cli.hyperlink = FALSE, cli.hyperlink_help = FALSE)
   err <- tryCatch(verify_is_component(1, "noise"), error = identity)
   msg <- paste(conditionMessage(err), collapse = "\n")
   expect_match(msg, "Available functions")
   expect_match(msg, "noise_estimate\\(\\)")
   # helpers ending with an underscore are internal and not suggested
   expect_false(grepl("noise_estimate_\\(", msg))
-  # the help link must be closed correctly
-  expect_false(grepl("\\(\\(`", msg))
+  # the help links must name the bare help topic, so that cli renders it with
+  # exactly one pair of parentheses
+  expect_match(msg, "EpiSewer::noise_estimate\\(\\)`")
+  expect_false(grepl("\\(\\)\\(", msg))
 })
 
 test_that("verify_is_component() rejects components for another slot", {

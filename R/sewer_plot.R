@@ -1550,7 +1550,7 @@ plot_prior_posterior <- function(result, param_name) {
 plot_growth_report <- function(result, date = NULL, partial_prob = 0.8) {
   if (!(identical(class(result), c("EpiSewerJobResult", "list")) && "summary" %in% names(result))) {
     cli::cli_abort(paste(
-      "For prior-posterior visualization,",
+      "To plot a growth report,",
       "please supply an `EpiSewer` results object."
     ))
   }
@@ -1563,10 +1563,12 @@ plot_growth_report <- function(result, date = NULL, partial_prob = 0.8) {
     partial_delay <- which(cumsum(tddist) >= partial_prob)[1] - 1
     date_select <- result$job$metainfo$T_end_date - partial_delay
   } else {
-    # check that date is in format %Y-%m-%d
-    date_select <- tryCatch(lubridate::ymd(date), error = function(e) {
+    # check that date is in format %Y-%m-%d (ymd() returns NA with a warning
+    # for dates that cannot be parsed)
+    date_select <- suppressWarnings(lubridate::ymd(date))
+    if (length(date_select) != 1 || is.na(date_select)) {
       cli::cli_abort("The date must be in format %Y-%m-%d.")
-    })
+    }
     if (!date_select %in% result$summary$days_growing[, unique(date)]) {
       cli::cli_abort(paste0(
         "The date ", date, " is not available in the model results."

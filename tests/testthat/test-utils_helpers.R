@@ -43,7 +43,11 @@ test_that("place_knots_partial_window() spreads knots over the window", {
 })
 
 test_that("place_knots() returns sorted interior knots within boundary knots", {
-  k <- place_knots(50, forecast_horizon = 7, knot_distance = 7, partial_window = 6, partial_generation = 3)
+  k <- place_knots(
+    50,
+    forecast_horizon = 7, knot_distance = 7, partial_window = 6,
+    partial_generation = 3
+  )
   expect_named(k, c("interior", "boundary"))
   expect_false(is.unsorted(k$interior, strictly = TRUE))
   expect_equal(k$boundary[1], 0)
@@ -122,11 +126,15 @@ test_that("logistic_find_k() solves the unit slope equation", {
 # CLI ----
 
 test_that("cli_help() builds a help link", {
-  expect_equal(cli_help("EpiSewer"), "{.help [EpiSewer()](EpiSewer::EpiSewer())}")
+  expect_equal(cli_help("EpiSewer"), "{.help [EpiSewer()](EpiSewer::EpiSewer)}")
   expect_equal(
     cli_help("EpiSewer", label = "the main function"),
-    "{.help [the main function](EpiSewer::EpiSewer())}"
+    "{.help [the main function](EpiSewer::EpiSewer)}"
   )
+  # cli appends the parentheses, so the rendered topic has exactly one pair
+  withr::local_options(cli.hyperlink = FALSE, cli.hyperlink_help = FALSE)
+  expect_match(cli::format_inline(cli_help("sewer_compile")), "EpiSewer::sewer_compile\\(\\)`")
+  expect_no_match(cli::format_inline(cli_help("sewer_compile")), "\\(\\)\\(\\)")
 })
 
 # Sparse matrices ----
