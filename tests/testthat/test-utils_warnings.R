@@ -4,10 +4,13 @@ test_that("suppress_messages() mutes only matching messages", {
   expect_no_message(
     suppress_messages(message("abc"), list(~ .x == "abc\n"))
   )
-  expect_equal(suppress_messages({
-    message("chatty")
-    "value"
-  }, "chatty"), "value")
+  expect_equal(suppress_messages(
+    {
+      message("chatty")
+      "value"
+    },
+    "chatty"
+  ), "value")
 })
 
 test_that("suppress_messages_warnings() mutes both kinds of conditions", {

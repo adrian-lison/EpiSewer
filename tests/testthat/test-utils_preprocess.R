@@ -107,7 +107,8 @@ test_that("suggest_load_per_case() averages replicates and supports custom colum
   names(d$cases) <- c("day", "n")
   names(d$flows) <- c("day", "q")
   res <- suggest_load_per_case(
-    m, d$cases, flows = d$flows,
+    m, d$cases,
+    flows = d$flows,
     date_col = "day", concentration_col = "conc", case_col = "n", flow_col = "q",
     measurement_shift = 0, shift_weights = 1, signif_fig = 6
   )

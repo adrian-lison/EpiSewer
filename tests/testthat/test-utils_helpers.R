@@ -57,14 +57,16 @@ test_that("place_knots() returns sorted interior knots within boundary knots", {
 
 test_that("place_knots() with fix_forecast places forecast knots near the present", {
   k <- place_knots(
-    50, forecast_horizon = 7, knot_distance = 7, partial_window = 6,
+    50,
+    forecast_horizon = 7, knot_distance = 7, partial_window = 6,
     partial_generation = 3, fix_forecast = TRUE
   )
   expect_true(all(c(51, 52) %in% k$interior))
   expect_equal(k$boundary[2], max(k$interior) + 1)
   # a short horizon still gets at least three days of forecast knots
   k0 <- place_knots(
-    50, forecast_horizon = 0, knot_distance = 7, partial_window = 6,
+    50,
+    forecast_horizon = 0, knot_distance = 7, partial_window = 6,
     partial_generation = 3, fix_forecast = TRUE
   )
   expect_equal(max(k0$interior), 53)

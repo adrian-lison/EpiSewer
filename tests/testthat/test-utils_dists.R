@@ -140,7 +140,8 @@ test_that("get_discrete_gamma_shifted() validates input", {
 test_that("Log-normal mu and sigma from mean and sd recover the moments", {
   mu <- get_lognormal_mu_alternative(unit_mean = 4, unit_sd = 2)
   sigma <- get_lognormal_sigma_alternative(
-    mu, unit_mean = 4, unit_sd = 2
+    mu,
+    unit_mean = 4, unit_sd = 2
   )
   # the moments of the log-normal recover the inputs
   expect_equal(exp(mu + sigma^2 / 2), 4)
@@ -229,7 +230,8 @@ test_that("get_discrete_lognormal() handles include_zero and maxX", {
   with_zero <- get_discrete_lognormal(1, 0.5, maxX = 15)
   expect_length(with_zero, 16)
   without_zero <- get_discrete_lognormal(
-    1, 0.5, maxX = 15, include_zero = FALSE
+    1, 0.5,
+    maxX = 15, include_zero = FALSE
   )
   expect_length(without_zero, 15)
   expect_equal(sum(without_zero), 1)

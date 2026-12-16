@@ -161,13 +161,15 @@ test_that("plot_concentration() overlays and marks supplied measurements", {
   expect_plot(plot_concentration(res, measurements = m))
   expect_plot(plot_concentration(res, measurements = m, mark_outliers = TRUE))
   expect_plot(plot_concentration(
-    res, measurements = m, flows = ww_data_influenza_Zurich$flows,
+    res,
+    measurements = m, flows = ww_data_influenza_Zurich$flows,
     normalized = TRUE
   ))
   expect_plot(plot_concentration(res, measurements = m, forecast_horizon = 3))
   expect_plot(plot_concentration(results, measurements = m, base_model = "model_a"))
   expect_plot(plot_concentration(
-    results, measurements = m, facet_models = TRUE, facet_direction = "cols"
+    results,
+    measurements = m, facet_models = TRUE, facet_direction = "cols"
   ))
 })
 
@@ -176,13 +178,16 @@ test_that("plot_concentration() draws a posterior predictive check", {
   expect_plot(plot_concentration(res, measurements = m, type = "pp_check"))
   expect_plot(plot_concentration(res, measurements = m, type = "pp_check", median = TRUE))
   expect_plot(plot_concentration(
-    res, measurements = m, type = "pp_check", mark_outliers = TRUE
+    res,
+    measurements = m, type = "pp_check", mark_outliers = TRUE
   ))
   expect_plot(plot_concentration(
-    results, measurements = m, type = "pp_check", base_model = "model_a"
+    results,
+    measurements = m, type = "pp_check", base_model = "model_a"
   ))
   expect_plot(plot_concentration(
-    results, measurements = m, type = "pp_check", base_model = "model_a", median = TRUE
+    results,
+    measurements = m, type = "pp_check", base_model = "model_a", median = TRUE
   ))
 })
 
