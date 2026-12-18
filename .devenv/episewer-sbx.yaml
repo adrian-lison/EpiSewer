@@ -43,7 +43,7 @@ capabilities:
           description: Check that all DESCRIPTION dependencies are installed (installs missing ones from CRAN)
         # In clone mode, the host repo is mounted at /run/sandbox/source, while
         # the clone's origin is GitHub. Register the host repo as remote `host`
-        # so the agent can fetch and rebase on the host's branches. The mount is
+        # so the agent can fetch and branch from the host's branches. The mount is
         # read-only, so the remote is effectively fetch-only. Waits for
         # the clone (up to 2 min) and is idempotent across restarts.
         - command:
@@ -68,9 +68,10 @@ capabilities:
         # location of a linked file, and imports from outside the project are
         # not loaded without approval, so CLAUDE.local.md links to the clone's
         # own copy: it follows the checked-out branch, and host edits reach it
-        # by commit and rebase. Skills have no such restriction, so they link to
-        # the host's live, read-only copy (/run/sandbox/source) and fall back to
-        # the clone's copy. CLAUDE.local.md and .claude/ are git-excluded in
+        # by commit and a new branch from host/develop. Skills have no such
+        # restriction, so they link to the host's live, read-only copy
+        # (/run/sandbox/source) and fall back to the clone's copy.
+        # CLAUDE.local.md and .claude/ are git-excluded in
         # the clone only (.git/info/exclude), so they are never committed.
         # Idempotent across restarts.
         - command:

@@ -2,7 +2,8 @@
 
 R, CmdStan and all package dependencies live in the conda env `/opt/episewer-env`, which is already on `PATH`. `CMDSTAN` is set. Do not use `conda activate`, and do not create a new environment.
 
-Fetch `host` and rebase on `host/develop` before starting new work. Commit work to a new branch with a suitable name.
+- Before starting new work, run `git fetch host` and create a new branch with a suitable name from `host/develop` (`git switch -c <name> host/develop`). Commit your work to that branch.
+- Keep commit messages short and to the point. Focus on what the change does, not which issue it addresses. Don't reference issue numbers in commit messages.
 
 **Language**
 - When writing or reviewing documentation (roxygen, vignettes, README), inline comments, and test descriptions and comments, follow the language guide (`.devenv/sbx/language-guide.md`):

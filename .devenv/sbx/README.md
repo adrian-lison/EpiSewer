@@ -27,7 +27,7 @@ The repo has no top-level `CLAUDE.md` and no `.claude/` folder. Instead, the Cla
 | `context.md` (the clone's copy) | `CLAUDE.local.md` | at session start, together with `language-guide.md`, which it imports with `@language-guide.md` |
 | `skills/<name>/` (the host's live copy) | `.claude/skills/<name>/` | as the skill `/<name>` |
 
-- `CLAUDE.local.md` links to the clone's own `context.md`, so it follows the checked-out branch. Edits on the host reach the sandbox once you commit them and Claude rebases on `host/develop`. It cannot link to the host's live copy: Claude Code resolves `@` imports from the real location of a linked file, and does not load imports from outside the project (such as `/run/sandbox/source`) without approval.
+- `CLAUDE.local.md` links to the clone's own `context.md`, so it follows the checked-out branch. Edits on the host reach the sandbox once you commit them and Claude starts a new branch from `host/develop`. It cannot link to the host's live copy: Claude Code resolves `@` imports from the real location of a linked file, and does not load imports from outside the project (such as `/run/sandbox/source`) without approval.
 - Skills link to the host's copy, mounted live and read-only at `/run/sandbox/source`, so host edits apply to the next Claude session without a commit, and Claude cannot change them. A skill added after the sandbox started is linked at the next sandbox start (`sbx stop episewer`, then re-attach).
 - Start a new Claude session after any of these files changed.
 - `CLAUDE.local.md` and `.claude/` are git-excluded in the clone only (its `.git/info/exclude`) and listed in `.Rbuildignore`, so they are never committed and `R CMD check` ignores them.
@@ -55,7 +55,7 @@ The image points `CURL_CA_BUNDLE` at the system certificate bundle, which includ
 - The first run builds the kit image. The conda solve and the R packages take about 10 minutes. Later runs use the cache.
 - `--clone` runs Claude on an in-container clone of the repo. Your macOS build artifacts (`.conda/`, `inst/stan/EpiSewer_main`) never enter the sandbox, and the sandbox's Linux binaries never overwrite yours.
   - **Commit or stash local changes first.** Only committed state is cloned.
-  - The clone's `origin` is GitHub. On every start, the kit also registers your host repo (mounted at `/run/sandbox/source`) as the remote `host`, so Claude can run `git fetch host` and rebase on `host/develop` to pick up commits you made after the sandbox was created. The source is mounted read-only, so `host` is fetch-only.
+  - The clone's `origin` is GitHub. On every start, the kit also registers your host repo (mounted at `/run/sandbox/source`) as the remote `host`, so Claude can run `git fetch host` and branch from `host/develop` to pick up commits you made after the sandbox was created. The source is mounted read-only, so `host` is fetch-only.
 - Re-attach later with `sbx run --name episewer --env TZ=Europe/Zurich`.
 - Stop or remove the sandbox with `sbx stop episewer` or `sbx rm episewer`.
 

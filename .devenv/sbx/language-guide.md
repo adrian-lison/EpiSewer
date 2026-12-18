@@ -27,6 +27,7 @@ Write like the human package authors and avoid text that reads as AI-written. Th
 - Be concise and factual: no "you" or "we" walk-throughs, no interjections, no motivation or background that belongs in a vignette. Point to the vignette instead.
 - Title: a short phrase in sentence case. Description: one or two sentences on what the function does.
 - Code comments are short and lowercase (`# cases are optional`) and say why, not what the code obviously does.
+- Don't add comments reflecting insights from previous iterations. Comments should explain why code does something, not the history of how we got there. Avoid comments like "Changed this because previous approach had X problem".
 
 ## Do not write
 
