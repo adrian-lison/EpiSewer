@@ -6,15 +6,31 @@ This folder and the kit files in `.devenv/` let Claude Code develop EpiSewer ins
 
 | File | Purpose |
 |---|---|
-| `.devenv/episewer-sbx.yaml` | Kit descriptor: network allowlist, startup steps (dependency check, `host` git remote), agent instructions |
+| `.devenv/episewer-sbx.yaml` | Kit descriptor: network allowlist, startup steps (dependency check, `host` git remote, linking agent instructions) |
 | `.devenv/episewer-sbx.dockerfile` | Recipe: builds `/opt/episewer-env` from `env.yml` and ships it as an overlay |
 | `sbx/env-sbx-exclude.txt` | Packages from `env.yml` that are *not* installed in the sandbox |
 | `sbx/env-sbx-extra.yml` | Conda packages installed *only* in the sandbox, such as lintr and styler |
 | `sbx/env-post-sbx.R` | Sandbox counterpart of `env-post.R` (no vscDebugger) |
 | `sbx/episewer-check-deps` | Drift guard: are all DESCRIPTION dependencies installed? |
 | `sbx/episewer-site` | Builds the pkgdown site (or a single vignette with `--article NAME`) and serves it on sandbox port 8000 |
-| `sbx/context.md` | Instructions given to Claude inside the sandbox |
+| `sbx/context.md` | Instructions for Claude inside the sandbox, linked into the clone as `CLAUDE.local.md` |
+| `sbx/language-guide.md` | Language guide for documentation, comments and test descriptions, imported by `context.md` |
+| `sbx/skills/` | Claude Code skills (such as `final-check`), linked into the clone's `.claude/skills/` |
 | `sbx/sbx-run` | Host-side launcher: stages the kit under a valid name and runs `sbx run` |
+
+### Agent instructions and skills
+
+The repo has no top-level `CLAUDE.md` and no `.claude/` folder. Instead, the Claude Code configuration for the sandbox lives in `sbx/`, and on every sandbox start the kit symlinks it into the clone:
+
+| In `sbx/` | Linked into the clone as | Loaded by Claude Code |
+|---|---|---|
+| `context.md` (the clone's copy) | `CLAUDE.local.md` | at session start, together with `language-guide.md`, which it imports with `@language-guide.md` |
+| `skills/<name>/` (the host's live copy) | `.claude/skills/<name>/` | as the skill `/<name>` |
+
+- `CLAUDE.local.md` links to the clone's own `context.md`, so it follows the checked-out branch. Edits on the host reach the sandbox once you commit them and Claude rebases on `host/develop`. It cannot link to the host's live copy: Claude Code resolves `@` imports from the real location of a linked file, and does not load imports from outside the project (such as `/run/sandbox/source`) without approval.
+- Skills link to the host's copy, mounted live and read-only at `/run/sandbox/source`, so host edits apply to the next Claude session without a commit, and Claude cannot change them. A skill added after the sandbox started is linked at the next sandbox start (`sbx stop episewer`, then re-attach).
+- Start a new Claude session after any of these files changed.
+- `CLAUDE.local.md` and `.claude/` are git-excluded in the clone only (its `.git/info/exclude`) and listed in `.Rbuildignore`, so they are never committed and `R CMD check` ignores them.
 
 `env.yml` stays the single definition of the environment, and the sandbox env is **env.yml − exclusions + extras**. If a package fails to install in the sandbox (for example, no linux-aarch64 build on conda-forge):
 
