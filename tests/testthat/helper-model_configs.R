@@ -390,12 +390,19 @@ influenza_measurements <- function(...) {
 }
 
 # Data and parameter variables declared in the Stan model. The model is only
-# parsed by stanc, not compiled.
+# parsed by stanc, not compiled. cmdstanr >= 1.0.0 removed the `compile`
+# argument of cmdstan_model() and provides variables_stan_file() instead.
 stan_model_variables <- function() {
   stan_file <- system.file("stan", "EpiSewer_main.stan", package = "EpiSewer")
+  include_paths <- dirname(stan_file)
+  if (exists("variables_stan_file", envir = asNamespace("cmdstanr"))) {
+    return(cmdstanr::variables_stan_file(
+      stan_file, include_paths = include_paths
+    ))
+  }
   model <- cmdstanr::cmdstan_model(
     stan_file,
-    include_paths = dirname(stan_file), compile = FALSE
+    include_paths = include_paths, compile = FALSE
   )
   model$variables()
 }

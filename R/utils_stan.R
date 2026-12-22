@@ -50,8 +50,7 @@ get_stan_model <- function(
     )
     model_stan[["load_model"]] <- list(function() {
       cmdstanr::cmdstan_model(
-        exe_file = tools::file_path_sans_ext(model_filepath),
-        compile = FALSE
+        exe_file = tools::file_path_sans_ext(model_filepath)
       )
     })
   } else {
