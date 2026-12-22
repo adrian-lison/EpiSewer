@@ -16,6 +16,7 @@
 ^build_README\.R$
 ^docker$
 ^inst/stan/EpiSewer_main$
+^inst/stan/\.EpiSewer_main\.cmdstanr\.json$
 ^\.conda$
 ^\.lintr$
 ^vignettes/local$
