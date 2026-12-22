@@ -279,6 +279,58 @@ model_config_battery <- function() {
           load_per_case = load_per_case_calibrate(cases = cases)
         )
       )
+    },
+
+    # 17: estimated exponential shedding profile with a single prior
+    shedding_exponential = function() {
+      assumptions <- ww_assumptions_SARS_CoV_2_Zurich
+      assumptions$shedding_dist <- NULL
+      list(
+        data = ww_data_SARS_CoV_2_Zurich,
+        assumptions = assumptions,
+        shedding = model_shedding(
+          shedding_dist = shedding_dist_estimate(
+            shedding_dist_mean_prior_mean = 4,
+            shedding_dist_mean_prior_sd = 0.5,
+            shedding_dist_cv_prior_mean = 1,
+            shedding_dist_cv_prior_sd = 0.1,
+            shedding_dist_type = "exponential",
+            shedding_reference = "symptom_onset"
+          )
+        )
+      )
+    },
+
+    # 18: estimated log-normal shedding profile with equally weighted priors
+    shedding_lognormal = function() {
+      assumptions <- ww_assumptions_SARS_CoV_2_Zurich
+      assumptions$shedding_dist <- NULL
+      list(
+        data = ww_data_SARS_CoV_2_Zurich,
+        assumptions = assumptions,
+        shedding = model_shedding(
+          shedding_dist = shedding_dist_estimate(
+            shedding_dist_mean_prior_mean = c(4, 5),
+            shedding_dist_mean_prior_sd = c(0.5, 0.5),
+            shedding_dist_cv_prior_mean = c(0.8, 0.9),
+            shedding_dist_cv_prior_sd = c(0.1, 0.1),
+            shedding_dist_type = "lognormal",
+            shedding_reference = "symptom_onset"
+          )
+        )
+      )
+    },
+
+    # 19: scaled logit link for Rt, seeding prior from a single quantile
+    scaled_logit_link = function() {
+      list(
+        data = ww_data_SARS_CoV_2_Zurich,
+        assumptions = ww_assumptions_SARS_CoV_2_Zurich,
+        infections = model_infections(
+          R = R_estimate_splines(link = "scaled_logit", R_max = 4),
+          seeding = seeding_estimate_constant(intercept_prior_q95 = 1e5)
+        )
+      )
     }
   )
 }

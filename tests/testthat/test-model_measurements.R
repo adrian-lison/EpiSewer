@@ -263,3 +263,96 @@ test_that("partition observations cannot be combined with LOD_none()", {
   expect_match(msg, "non-detects (zero positive partitions) must be", fixed = TRUE)
   expect_match(msg, "LOD_estimate_dPCR()", fixed = TRUE)
 })
+
+# Input validation of the concentration measurements ----
+
+# example data without measurements, so that measurements can be passed
+# directly to concentrations_observe()
+data_without_measurements <- function() {
+  data <- ww_data_SARS_CoV_2_Zurich
+  data$measurements <- NULL
+  data
+}
+
+build_concentrations_job <- function(concentrations) {
+  data <- if (is.null(concentrations$args$measurements)) {
+    ww_data_SARS_CoV_2_Zurich
+  } else {
+    data_without_measurements()
+  }
+  build_config_job(list(
+    data = data,
+    assumptions = ww_assumptions_SARS_CoV_2_Zurich,
+    measurements = model_measurements(concentrations = concentrations)
+  ))
+}
+
+measurements_sars <- function() {
+  data.table::copy(ww_data_SARS_CoV_2_Zurich$measurements)
+}
+
+test_that("concentrations_observe() requires an integer composite window", {
+  expect_error(
+    concentrations_observe(composite_window = 1.5),
+    "must be a positive integer"
+  )
+  expect_error(
+    concentrations_observe(composite_window = 0),
+    "must be a positive integer"
+  )
+})
+
+test_that("concentrations_observe() checks the measurement columns and rows", {
+  expect_error(
+    build_concentrations_job(concentrations_observe(
+      measurements = measurements_sars(), concentration_col = "conc"
+    )),
+    "following columns must be present"
+  )
+  expect_error(
+    build_concentrations_job(concentrations_observe(
+      measurements = measurements_sars()[0]
+    )),
+    "contains no measurements"
+  )
+})
+
+test_that("duplicated dates require a replicate column", {
+  m <- measurements_sars()
+  expect_error(
+    build_concentrations_job(concentrations_observe(measurements = rbind(m, m[1]))),
+    "Duplicated dates found"
+  )
+})
+
+test_that("n_averaged can be given as a column, a scalar, or a vector", {
+  m <- measurements_sars()
+  m[, n_avg := 2]
+  data <- build_concentrations_job(concentrations_observe(
+    measurements = m, n_averaged_col = "n_avg"
+  ))$data
+  expect_equal(data$n_averaged, rep(2, data$n_measured))
+
+  data <- build_concentrations_job(concentrations_observe(n_averaged = 3))$data
+  expect_equal(data$n_averaged, rep(3, data$n_measured))
+
+  n <- data$n_measured
+  data <- build_concentrations_job(concentrations_observe(n_averaged = seq_len(n)))$data
+  expect_equal(data$n_averaged, seq_len(n))
+})
+
+test_that("invalid n_averaged specifications are rejected", {
+  m <- measurements_sars()
+  m[, n_avg := 2]
+  m[which(!is.na(concentration))[1], n_avg := NA]
+  expect_error(
+    build_concentrations_job(concentrations_observe(
+      measurements = m, n_averaged_col = "n_avg"
+    )),
+    "contains missing values"
+  )
+  expect_error(
+    build_concentrations_job(concentrations_observe(n_averaged = c(1, 2))),
+    "length of `n_averaged` must be either 1 or equal to the"
+  )
+})

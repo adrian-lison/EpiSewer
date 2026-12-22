@@ -21,3 +21,4 @@
 ^vignettes/local$
 ^\.git-blame-ignore-revs$
 ^CLAUDE\.local\.md$
+^codecov\.yml$

@@ -1,17 +1,3 @@
-suppress_warnings <- function(.expr, .f, ...) {
-  eval.parent(substitute(
-    withCallingHandlers(.expr, warning = function(w) {
-      cm <- conditionMessage(w)
-      cond <- any(sapply(.f_list, function(.f) {
-        if (is.character(.f)) grepl(.f, cm) else rlang::as_function(.f)(cm, ...)
-      }))
-      if (cond) {
-        invokeRestart("muffleWarning")
-      }
-    })
-  ))
-}
-
 suppress_messages <- function(.expr, .f_list, ...) {
   eval.parent(substitute(
     withCallingHandlers(
