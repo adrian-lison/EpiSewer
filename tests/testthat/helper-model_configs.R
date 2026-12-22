@@ -8,7 +8,6 @@
 
 model_config_battery <- function() {
   list(
-
     # 1: all defaults (concentrations_observe, noise_estimate, LOD_none,
     # outliers_estimate, sample_effects_none, flows_observe, residence default,
     # shedding/incubation assume via symptom_onset, load_per_case_calibrate
@@ -397,7 +396,8 @@ stan_model_variables <- function() {
   include_paths <- dirname(stan_file)
   if (exists("variables_stan_file", envir = asNamespace("cmdstanr"))) {
     return(cmdstanr::variables_stan_file(
-      stan_file, include_paths = include_paths
+      stan_file,
+      include_paths = include_paths
     ))
   }
   model <- cmdstanr::cmdstan_model(

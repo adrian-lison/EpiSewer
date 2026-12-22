@@ -27,13 +27,14 @@
 #' @export
 #' @keywords internal
 get_stan_model <- function(
-    model_filename = NULL,
-    model_folder = "stan",
-    profile = TRUE,
-    threads = FALSE,
-    force_recompile = FALSE,
-    package = "EpiSewer",
-    use_docker = FALSE) {
+  model_filename = NULL,
+  model_folder = "stan",
+  profile = TRUE,
+  threads = FALSE,
+  force_recompile = FALSE,
+  package = "EpiSewer",
+  use_docker = FALSE
+) {
   model_stan <- list()
 
   if (is.null(model_filename)) {
@@ -62,7 +63,7 @@ get_stan_model <- function(
     model_stan <- update_compiled_stanmodel(model_stan, force_recompile)
   }
 
-  return(model_stan)
+  model_stan
 }
 
 #' Configure the model fitting
@@ -104,7 +105,7 @@ get_stan_model <- function(
 set_fit_opts <- function(sampler = sampler_stan_mcmc(),
                          model = model_stan_opts()) {
   opts <- as.list(environment())
-  return(opts)
+  opts
 }
 
 #' Use the stan MCMC sampler
@@ -122,27 +123,28 @@ set_fit_opts <- function(sampler = sampler_stan_mcmc(),
 #' @return A `list` with settings for the MCMC sampler.
 #' @export
 sampler_stan_mcmc <- function(
-    chains = 4,
-    iter_warmup = 500,
-    iter_sampling = 500,
-    adapt_delta = 0.99,
-    max_treedepth = 15,
-    step_size = 0.01,
-    parallel_chains = NULL,
-    threads_per_chain = 1,
-    seed = 0,
-    refresh = 200,
-    show_messages = TRUE,
-    show_exceptions = FALSE,
-    init_pathfinder = TRUE,
-    init_pathfinder_max_lbfgs_iters = NULL, # nolint: object_length_linter.
-    ...) {
+  chains = 4,
+  iter_warmup = 500,
+  iter_sampling = 500,
+  adapt_delta = 0.99,
+  max_treedepth = 15,
+  step_size = 0.01,
+  parallel_chains = NULL,
+  threads_per_chain = 1,
+  seed = 0,
+  refresh = 200,
+  show_messages = TRUE,
+  show_exceptions = FALSE,
+  init_pathfinder = TRUE,
+  init_pathfinder_max_lbfgs_iters = NULL, # nolint: object_length_linter.
+  ...
+) {
   opts <- c(as.list(environment()), list(...))
   if (opts$threads_per_chain == 1) {
     opts$threads_per_chain <- NULL
   }
   class(opts) <- "mcmc"
-  return(opts)
+  opts
 }
 
 #' Use stan's pathfinder variational inference algorithm
@@ -159,20 +161,21 @@ sampler_stan_mcmc <- function(
 #' @return A `list` with settings for the pathfinder sampler.
 #' @export
 sampler_stan_pathfinder <- function(
-    draws = 4000,
-    num_paths = 4,
-    single_path_draws = NULL,
-    max_lbfgs_iters = NULL,
-    num_elbo_draws = NULL,
-    psis_resample = FALSE,
-    seed = 0,
-    refresh = 1000,
-    show_messages = TRUE,
-    show_exceptions = FALSE,
-    ...) {
+  draws = 4000,
+  num_paths = 4,
+  single_path_draws = NULL,
+  max_lbfgs_iters = NULL,
+  num_elbo_draws = NULL,
+  psis_resample = FALSE,
+  seed = 0,
+  refresh = 1000,
+  show_messages = TRUE,
+  show_exceptions = FALSE,
+  ...
+) {
   opts <- c(as.list(environment()), list(...))
   class(opts) <- "pathfinder"
-  return(opts)
+  opts
 }
 
 #' Specify details of the stan model
@@ -204,7 +207,7 @@ model_stan_opts <- function(model_filename = NULL, model_folder = "stan",
                             profile = TRUE, threads = FALSE, use_docker = FALSE,
                             force_recompile = FALSE, package = "EpiSewer") {
   opts <- as.list(environment())
-  return(opts)
+  opts
 }
 
 update_compiled_stanmodel <- function(model_stan, force_recompile = FALSE) {
@@ -273,7 +276,7 @@ update_compiled_stanmodel <- function(model_stan, force_recompile = FALSE) {
     }
   })
 
-  return(model_stan)
+  model_stan
 }
 
 #' Compile EpiSewer models
@@ -350,7 +353,7 @@ sewer_compile <- function(model = NULL, force_recompile = FALSE, verbose = FALSE
   } else {
     cli::cli_alert("All models compiled successfully.")
   }
-  return(invisible(NULL))
+  invisible(NULL)
 }
 
 #' Computes a checksum of a stanmodel, i.e. of the code from its main
@@ -384,7 +387,7 @@ get_checksum_model <- function(stanmodel, only_functions = FALSE) {
     algo = "md5",
     serialize = FALSE
   )
-  return(final_checksum)
+  final_checksum
 }
 
 #' Run stan's pathfinder algorithm to obtain improved inits.
@@ -412,10 +415,10 @@ get_pathfinder_inits <- function(stanmodel_instance, job, max_iters = NULL) {
       show_messages = FALSE, show_exceptions = FALSE
     )
   )
-  return(fit_stan(
+  fit_stan(
     stanmodel_instance, arguments,
     fit_method = "pathfinder", silent = TRUE
-  ))
+  )
 }
 
 #' Fit model via stan
@@ -444,7 +447,7 @@ fit_stan <- function(stanmodel_instance, arguments, fit_method, silent = FALSE) 
     on.exit(sink())
   }
 
-  return(tryCatch(
+  tryCatch(
     {
       fit_res <- withWarnings(suppress_messages_warnings(
         {
@@ -499,7 +502,7 @@ fit_stan <- function(stanmodel_instance, arguments, fit_method, silent = FALSE) 
       }
       list(errors = err, sampler_output = NULL)
     }
-  ))
+  )
 }
 
 #' Convert draws from a previous stan model fit to inits for MCMC sampling
@@ -638,7 +641,7 @@ fit_model <- function(job, model, model_instance, run_silent = FALSE) {
     try(fit_res$time())
   }
 
-  return(fit_res)
+  fit_res
 }
 
 #' Pull the latest EpiSewer docker image
@@ -724,7 +727,7 @@ fit_model_docker <- function(job, run_silent = FALSE) {
 
   # read and return result
   fit_res <- readRDS(result_path)
-  return(fit_res)
+  fit_res
 }
 
 #' Identify scalar variables in a stan model and write them to a text file

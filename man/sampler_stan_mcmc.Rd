@@ -57,17 +57,22 @@ threads to use in parallelized sections \emph{within} an MCMC chain (e.g., when
 using the Stan functions \code{reduce_sum()} or \code{map_rect()}). This is in
 contrast with \code{parallel_chains}, which specifies the number of chains to
 run in parallel. The actual number of CPU cores used is
-\code{parallel_chains*threads_per_chain}. For an example of using threading see
+\code{parallel_chains*threads_per_chain}. If not set, CmdStan uses one
+thread, or the value of the \code{STAN_NUM_THREADS} environment variable if
+that is set. A model built with threading pays a small, constant cost
+even when it runs on one thread, so build with threading only the models
+that use it. For an example of using threading see
 the Stan case study \href{https://mc-stan.org/users/documentation/case-studies/reduce_sum_tutorial.html}{Reduce Sum: A Minimal Example}.}
 
-\item{seed}{(positive integer(s)) A seed for the (P)RNG to pass to CmdStan.
-In the case of multi-chain sampling the single \code{seed} will automatically be
-augmented by the the run (chain) ID so that each chain uses a different
-seed. The exception is the transformed data block, which defaults to using
-same seed for all chains so that the same data is generated for all chains
-if RNG functions are used. The only time \code{seed} should be specified as a
-vector (one element per chain) is if RNG functions are used in transformed
-data and the goal is to generate \emph{different} data for each chain.}
+\item{seed}{(non-negative integer(s)) A seed for the (P)RNG to pass to
+CmdStan. In the case of multi-chain sampling the single \code{seed} will
+automatically be augmented by the run (chain) ID so that each chain uses a
+different seed. The exception is the transformed data block, which defaults
+to using same seed for all chains so that the same data is generated for
+all chains if RNG functions are used. The only time \code{seed} should be
+specified as a vector (one element per chain) is if RNG functions are used
+in transformed data and the goal is to generate \emph{different} data for each
+chain.}
 
 \item{refresh}{(non-negative integer) The number of iterations between
 printed screen updates. If \code{refresh = 0}, only error messages will be
@@ -92,12 +97,12 @@ initialize the MCMC chains?}
 \item{init_pathfinder_max_lbfgs_iters}{The maximum number of iterations for
 LBFGS during pathfinder initialization.}
 
-\item{...}{Further arguments to pass to \link[cmdstanr:cmdstanr-package]{cmdstanr::cmdstanr}.}
+\item{...}{Further arguments to pass to \link[cmdstanr:cmdstanr]{cmdstanr}.}
 }
 \value{
 A \code{list} with settings for the MCMC sampler.
 }
 \description{
-This option uses stan's NUTS sampler via \link[cmdstanr:cmdstanr-package]{cmdstanr::cmdstanr} for Markov
+This option uses stan's NUTS sampler via \link[cmdstanr:cmdstanr]{cmdstanr} for Markov
 Chain Monte Carlo (MCMC) sampling of the \code{EpiSewer} model.
 }
