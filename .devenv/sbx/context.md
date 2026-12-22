@@ -2,7 +2,8 @@
 
 R, CmdStan and all package dependencies live in the conda env `/opt/episewer-env`, which is already on `PATH`. `CMDSTAN` is set. Do not use `conda activate`, and do not create a new environment.
 
-- Before starting new work, run `git fetch host` and create a new branch with a suitable name from `host/develop` (`git switch -c <name> host/develop`). Commit your work to that branch.
+- Before starting new work, run `git fetch host` and create a local branch with a suitable name from `host/develop`: `git switch --no-track -c <name> host/develop`. Commit your work to that branch in the local clone.
+- Never push, to `host` or `origin`. `host` is a read-only mount, and the user fetches your branches from the clone.
 - Keep commit messages short and to the point. Focus on what the change does, not which issue it addresses. Don't reference issue numbers in commit messages.
 
 **Language**
