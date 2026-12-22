@@ -29,7 +29,7 @@ Run `git status --porcelain` and note whether the working tree is **clean** (no 
 ## 2. Generated files are up to date
 
 - Documentation: run `Rscript -e 'devtools::document()'`. If `man/` or `NAMESPACE` changes, the docs were stale. Keep the changes and mention them.
-- README: if `README.Rmd` changed since the base (`git diff --name-only <merge-base> -- README.Rmd`), render it: `Rscript -e 'rmarkdown::render("README.Rmd", output_format = "github_document"); unlink("README.html")'`.
+- README: if `README.Rmd` changed since the base (`git diff --name-only <merge-base> -- README.Rmd`), render it only to check that it works: `Rscript -e 'rmarkdown::render("README.Rmd", output_format = "github_document"); unlink("README.html")'`. Then discard the rendered output with `git restore README.md man/figures`, and delete any new untracked files in `man/figures/`. The rendered README is never committed.
 - Stan: if anything under `inst/stan/` changed since the base, run the fast syntax check `$CMDSTAN/bin/stanc --include-paths=inst/stan inst/stan/EpiSewer_main.stan --o=/tmp/check.hpp`, then `Rscript docker/prepare_docker.R`. If `stan_digest.txt` or the `scalar_*_vars.txt` files change, the metadata was stale.
 
 ## 3. R CMD build and R CMD check

@@ -1,3 +1,7 @@
+# Preview only: renders README.md (and the notebook) locally to check the result.
+# Do not commit the rendered output. Restore it afterwards with
+# `git restore README.md man/figures`. Edit only README.Rmd.
+
 allcontributors::add_contributors(format = "text")
 
 # Build markdown file

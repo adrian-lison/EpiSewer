@@ -57,7 +57,8 @@ R, CmdStan and all package dependencies live in the conda env `/opt/episewer-env
   3. Rebuild the full site with `episewer-site` to check that it renders and appears in the navbar.
   4. Commit the vignette and the `_pkgdown.yml` change.
 - Site builds write plot files into `vignettes/figures/`, because the vignettes set `fig.path = "figures/..."`. Do not commit new or changed files there unless the user asked to re-render the vignettes; restore or delete them before committing.
-- If `README.Rmd` changed, render `README.md` first: `Rscript -e 'rmarkdown::render("README.Rmd", output_format = "github_document"); unlink("README.html")'`.
+- Edit only `README.Rmd`. Never commit rendered output (`README.md` or the `README-*` plots in `man/figures/`).
+  - A site preview may still need a local render: `Rscript -e 'rmarkdown::render("README.Rmd", output_format = "github_document"); unlink("README.html")'`. Afterwards, restore the output with `git restore README.md man/figures` and delete any new untracked files in `man/figures/`.
 - You cannot publish ports yourself. If the user cannot reach the site, tell them to run `sbx port publish <sandbox> 8000:8000` on the host and open http://localhost:8000.
 
 **Dependencies**
