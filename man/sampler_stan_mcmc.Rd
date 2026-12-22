@@ -52,7 +52,7 @@ session by \code{options(mc.cores=value)}. If the \code{"mc.cores"} option has n
 been set then the default is \code{1}.}
 
 \item{threads_per_chain}{(positive integer) If the model was
-\link[cmdstanr:model-method-compile]{compiled} with threading support, the number of
+\link[cmdstanr:cmdstan_model]{compiled} with threading support, the number of
 threads to use in parallelized sections \emph{within} an MCMC chain (e.g., when
 using the Stan functions \code{reduce_sum()} or \code{map_rect()}). This is in
 contrast with \code{parallel_chains}, which specifies the number of chains to
