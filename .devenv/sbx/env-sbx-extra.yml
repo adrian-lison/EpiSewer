@@ -8,3 +8,7 @@ dependencies:
   - pandoc<3.8
   - r-lintr
   - r-styler
+  # Dependencies of r-ggdist, which is built from CRAN (see env-sbx-exclude.txt)
+  - r-distributional
+  - r-numderiv
+  - r-quadprog
