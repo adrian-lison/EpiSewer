@@ -513,17 +513,26 @@ fit_stan <- function(stanmodel_instance, arguments, fit_method, silent = FALSE) 
 #' @param fit A fitted model object (e.g. obtained from pathfinder).
 #' @param model The model specification, used to identify scalar parameters.
 #' @param num_chains The number of chains for which to generate inits.
+#' @param seed Seed for selecting the draws. If `NULL`, the current state of R's
+#'   random number generator is used.
 #'
 #' @return A list of inits for MCMC sampling, with one entry per chain.
 #'
 #' @keywords internal
-draws_to_init <- function(fit, model, num_chains = 4) {
+draws_to_init <- function(fit, model, num_chains = 4, seed = NULL) {
   rvars <- posterior::as_draws_rvars(fit$draws())
   # Get parameter names (exclude diagnostics ending in __)
   param_names <- names(rvars)[!grepl("__$", names(rvars))]
   scalar_params <- read_scalar_params(model)
-  lapply(seq_len(num_chains), function(i) {
-    draw_idx <- sample(posterior::ndraws(rvars), 1)
+  draw_ids <- if (is.null(seed)) {
+    sample(posterior::ndraws(rvars), num_chains, replace = TRUE)
+  } else {
+    # tie the choice of inits to the sampler seed
+    withr::with_seed(
+      seed[1], sample(posterior::ndraws(rvars), num_chains, replace = TRUE)
+    )
+  }
+  lapply(draw_ids, function(draw_idx) {
     lapply(setNames(param_names, param_names), function(p) {
       val <- posterior::draws_of(
         posterior::subset_draws(rvars[p], draw = draw_idx)[[1]]
@@ -609,7 +618,8 @@ fit_model <- function(job, model, model_instance, run_silent = FALSE) {
         options(cmdstanr_warn_inits = FALSE)
         arguments$init <- draws_to_init(
           pathfind_init, model,
-          num_chains = job$fit_opts$sampler$chains
+          num_chains = job$fit_opts$sampler$chains,
+          seed = job$fit_opts$sampler$seed
         )
       },
       error = function(e) {
