@@ -4,6 +4,7 @@ on:
     branches: [main, develop]
     paths:
       - README.Rmd
+      - inst/stan/**.stan
 
 name: build-readme.yaml
 
