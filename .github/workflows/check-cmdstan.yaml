@@ -13,7 +13,6 @@ on:
   pull_request:
     branches: [main, develop]
     paths: *stan-inputs
-  merge_group:
   schedule:
     - cron: '5 4 * * 1'
   workflow_dispatch:

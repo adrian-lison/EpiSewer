@@ -2,11 +2,9 @@
 # Need help debugging build failures? Start at https://github.com/r-lib/actions#where-to-find-help
 on:
   push:
-    branches: [main, master]
+    branches: [main]
   pull_request:
     branches: [main, develop]
-  release:
-    types: [published]
   workflow_dispatch:
 
 name: pkgdown.yaml
@@ -47,9 +45,8 @@ jobs:
 
       - name: Deploy to GitHub pages 🚀
         if: >-
-          github.event_name == 'release' ||
           github.event_name == 'push' ||
-          (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'))
+          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
         uses: JamesIves/github-pages-deploy-action@d92aa235d04922e8f08b40ce78cc5442fcfbfa2f # v4.8.0
         with:
           clean: false

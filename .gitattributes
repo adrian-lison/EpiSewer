@@ -1,0 +1,4 @@
+# Keep LF line endings for Stan files on all platforms (also on Windows with
+# core.autocrlf), since the Stan model digest is computed from the raw bytes
+*.stan text eol=lf
+inst/stan/stan_digest.txt text eol=lf
