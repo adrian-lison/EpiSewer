@@ -27,14 +27,13 @@
 #' @export
 #' @keywords internal
 get_stan_model <- function(
-  model_filename = NULL,
-  model_folder = "stan",
-  profile = TRUE,
-  threads = FALSE,
-  force_recompile = FALSE,
-  package = "EpiSewer",
-  use_docker = FALSE
-) {
+    model_filename = NULL,
+    model_folder = "stan",
+    profile = TRUE,
+    threads = FALSE,
+    force_recompile = FALSE,
+    package = "EpiSewer",
+    use_docker = FALSE) {
   model_stan <- list()
 
   if (is.null(model_filename)) {
@@ -123,22 +122,21 @@ set_fit_opts <- function(sampler = sampler_stan_mcmc(),
 #' @return A `list` with settings for the MCMC sampler.
 #' @export
 sampler_stan_mcmc <- function(
-  chains = 4,
-  iter_warmup = 500,
-  iter_sampling = 500,
-  adapt_delta = 0.99,
-  max_treedepth = 15,
-  step_size = 0.01,
-  parallel_chains = NULL,
-  threads_per_chain = 1,
-  seed = 0,
-  refresh = 200,
-  show_messages = TRUE,
-  show_exceptions = FALSE,
-  init_pathfinder = TRUE,
-  init_pathfinder_max_lbfgs_iters = NULL, # nolint: object_length_linter.
-  ...
-) {
+    chains = 4,
+    iter_warmup = 500,
+    iter_sampling = 500,
+    adapt_delta = 0.99,
+    max_treedepth = 15,
+    step_size = 0.01,
+    parallel_chains = NULL,
+    threads_per_chain = 1,
+    seed = 0,
+    refresh = 200,
+    show_messages = TRUE,
+    show_exceptions = FALSE,
+    init_pathfinder = TRUE,
+    init_pathfinder_max_lbfgs_iters = NULL, # nolint: object_length_linter.
+    ...) {
   opts <- c(as.list(environment()), list(...))
   if (opts$threads_per_chain == 1) {
     opts$threads_per_chain <- NULL
@@ -161,18 +159,17 @@ sampler_stan_mcmc <- function(
 #' @return A `list` with settings for the pathfinder sampler.
 #' @export
 sampler_stan_pathfinder <- function(
-  draws = 4000,
-  num_paths = 4,
-  single_path_draws = NULL,
-  max_lbfgs_iters = NULL,
-  num_elbo_draws = NULL,
-  psis_resample = FALSE,
-  seed = 0,
-  refresh = 1000,
-  show_messages = TRUE,
-  show_exceptions = FALSE,
-  ...
-) {
+    draws = 4000,
+    num_paths = 4,
+    single_path_draws = NULL,
+    max_lbfgs_iters = NULL,
+    num_elbo_draws = NULL,
+    psis_resample = FALSE,
+    seed = 0,
+    refresh = 1000,
+    show_messages = TRUE,
+    show_exceptions = FALSE,
+    ...) {
   opts <- c(as.list(environment()), list(...))
   class(opts) <- "pathfinder"
   opts
