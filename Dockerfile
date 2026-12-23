@@ -2,6 +2,10 @@
 #
 # Optimized for image size and efficiency using a multi-stage build.
 # Note: Cmdstan is not included in final image, only the compiled stan model is.
+#
+# To avoid GitHub API rate limits, a token can be provided as a build secret:
+# docker build --secret id=GITHUB_PAT,env=GITHUB_PAT .
+# Do not use a build argument for this, as it would be stored in the image.
 
 ARG CMDSTAN_VERSION=2.37.0
 ARG CMDSTANR_VERSION=0.9.0
@@ -15,8 +19,6 @@ ENV CMDSTAN=/opt/cmdstan-${CMDSTAN_VERSION}
 
 ARG CMDSTANR_VERSION
 ENV CMDSTANR_VERSION=${CMDSTANR_VERSION}
-
-ARG GITHUB_PAT
 
 # The following part (installation of cmdstan and cmdstanr configuration) is
 # adapted from https://github.com/storopoli/cmdstanr-docker by Jose Storopoli.
@@ -41,7 +43,8 @@ COPY docker/make/local $CMDSTAN/make/local
 RUN cd cmdstan-$CMDSTAN_VERSION && make -j2 build
 
 # Install cmdstanr
-RUN export GITHUB_PAT="${GITHUB_PAT}" \
+RUN --mount=type=secret,id=GITHUB_PAT \
+    export GITHUB_PAT="$(cat /run/secrets/GITHUB_PAT 2>/dev/null)" \
     && Rscript -e "install.packages('remotes', repos = getOption('repos'))" \
     && Rscript -e "repo <- paste0('stan-dev/cmdstanr@v', Sys.getenv('CMDSTANR_VERSION')); tok <- Sys.getenv('GITHUB_PAT', ''); if (nzchar(tok)) remotes::install_github(repo, auth_token = tok) else remotes::install_github(repo)"
 
@@ -60,12 +63,11 @@ ENV CMDSTAN_VERSION=${CMDSTAN_VERSION}
 ARG CMDSTANR_VERSION
 ENV CMDSTANR_VERSION=${CMDSTANR_VERSION}
 
-ARG GITHUB_PAT
-
 RUN echo 'options(Ncpus = max(1L, parallel::detectCores() - 1L), mc.cores = max(1L, parallel::detectCores() - 1L))' >> "${R_HOME}/etc/Rprofile.site"
 
 # Install cmdstanr + other R packages (no compiler needed at runtime)
-RUN export GITHUB_PAT="${GITHUB_PAT}" \
+RUN --mount=type=secret,id=GITHUB_PAT \
+    export GITHUB_PAT="$(cat /run/secrets/GITHUB_PAT 2>/dev/null)" \
     && Rscript -e "install.packages('remotes', repos = getOption('repos'))" \
     && Rscript -e "repo <- paste0('stan-dev/cmdstanr@v', Sys.getenv('CMDSTANR_VERSION')); tok <- Sys.getenv('GITHUB_PAT', ''); if (nzchar(tok)) remotes::install_github(repo, auth_token = tok) else remotes::install_github(repo)" \
     && Rscript -e "install.packages('stringr', dependencies=TRUE)"
