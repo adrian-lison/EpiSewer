@@ -89,18 +89,21 @@ summarize_fit <- function(fit, data, .metainfo, intervals = c(0.5, 0.95), ndraws
   gen_dist <- data$generation_dist
 
   ## add growth rate
+  # the window runs from past to present, so the most recent infections must be
+  # weighted by the start of the generation time distribution
   all_samples[, infectiousness := frollapply(
     iota, length(gen_dist),
     FUN = weighted.mean,
-    weights = gen_dist
+    w = rev(gen_dist)
   ), by = ".draw"]
   all_samples[, growth_rate := (
     log(infectiousness) - shift(log(infectiousness), type = "lag")
   ), by = ".draw"]
+  # correct for the delay from averaging, the window includes the current day
   all_samples[, growth_rate := shift(
     growth_rate,
     type = "lead",
-    n = round(weighted.mean(seq_along(gen_dist), gen_dist))
+    n = round(weighted.mean(seq_along(gen_dist) - 1, gen_dist))
   ), by = ".draw"]
 
   ## add doubling time
