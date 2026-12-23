@@ -18,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      # keep in sync across workflows, which share the CmdStan cache
+      CMDSTAN_VERSION: 2.40.0
 
     steps:
       - uses: actions/checkout@v6
@@ -32,10 +34,10 @@ jobs:
           needs: coverage
 
       - name: Install CmdStan
-        run: |
-          cmdstanr::check_cmdstan_toolchain(fix = TRUE)
-          cmdstanr::install_cmdstan(cores = 2)
-        shell: Rscript {0}
+        uses: epinowcast/actions/install-cmdstan@v1
+        with:
+          cmdstan-version: ${{ env.CMDSTAN_VERSION }}
+          num-cores: 2
 
       - name: Test coverage
         run: |

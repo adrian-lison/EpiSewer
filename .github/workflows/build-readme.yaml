@@ -36,6 +36,7 @@ jobs:
       # snapshot date forward if a dependency needs a newer package version.
       RSPM: https://packagemanager.posit.co/cran/__linux__/resolute/2026-12-15
       CRAN: https://packagemanager.posit.co/cran/2026-12-15
+      # keep in sync across workflows, which share the CmdStan cache
       CMDSTAN_VERSION: 2.40.0
     steps:
       # credentials are not persisted: the PR is created with the app token
@@ -56,12 +57,10 @@ jobs:
           needs: readme
 
       - name: Install CmdStan
-        run: |
-          cmdstanr::check_cmdstan_toolchain(fix = TRUE)
-          cmdstanr::install_cmdstan(
-            cores = 2, version = Sys.getenv("CMDSTAN_VERSION")
-          )
-        shell: Rscript {0}
+        uses: epinowcast/actions/install-cmdstan@v1
+        with:
+          cmdstan-version: ${{ env.CMDSTAN_VERSION }}
+          num-cores: 2
 
       # not in PRs, where a new issue author would make the README outdated
       - name: Update contributors

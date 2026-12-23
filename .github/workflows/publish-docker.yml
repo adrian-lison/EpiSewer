@@ -12,6 +12,9 @@ on:
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
+  # keep in sync across workflows, which share the CmdStan cache. Only used for
+  # prepare_docker.R, the version in the image is set in the Dockerfile.
+  CMDSTAN_VERSION: 2.40.0
 
 jobs:
   build-and-push-image:
@@ -42,17 +45,11 @@ jobs:
         run: install.packages(c("cmdstanr", "digest", "stringr"), repos = c("https://stan-dev.r-universe.dev", "https://cloud.r-project.org"))
         shell: Rscript {0}
 
-      - name: Cache CmdStan
-        id: cache-cmdstan
-        uses: actions/cache@v4
-        with:
-          path: ~/.cmdstan
-          key: cmdstan-${{ runner.os }}-${{ hashFiles('inst/stan/stan_digest.txt') }}
-
       - name: Install CmdStan
-        if: steps.cache-cmdstan.outputs.cache-hit != 'true'
-        run: cmdstanr::install_cmdstan()
-        shell: Rscript {0}
+        uses: epinowcast/actions/install-cmdstan@v1
+        with:
+          cmdstan-version: ${{ env.CMDSTAN_VERSION }}
+          num-cores: 2
 
       - name: Run prepare_docker.R
         run: Rscript docker/prepare_docker.R
