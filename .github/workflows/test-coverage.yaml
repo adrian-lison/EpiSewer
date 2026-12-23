@@ -1,10 +1,10 @@
 # This workflow computes the test coverage with covr and uploads it to Codecov,
 # which serves the coverage badge in the README. It runs on every push to main
-# and develop so that the badge stays up to date, and on pull requests so that
-# Codecov can report the coverage of the proposed changes.
+# so that the badge (which shows main) stays up to date, and on pull requests so
+# that Codecov can report the coverage of the proposed changes.
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
     branches: [main, develop]
   workflow_dispatch:
