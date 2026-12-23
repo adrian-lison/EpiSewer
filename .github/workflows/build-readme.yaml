@@ -28,15 +28,9 @@ concurrency:
 
 jobs:
   build-readme:
-    # same image as ubuntu-latest in the other workflows, because the CmdStan
-    # cache is shared between them and contains compiled code
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-latest
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
-      # fixed versions, so that the output only changes with the repo. Move the
-      # snapshot date forward if a dependency needs a newer package version.
-      RSPM: https://packagemanager.posit.co/cran/__linux__/resolute/2026-12-15
-      CRAN: https://packagemanager.posit.co/cran/2026-12-15
     steps:
       # credentials are not persisted: the PR is created with the app token
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -47,7 +41,6 @@ jobs:
 
       - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
         with:
-          r-version: '4.5'
           use-public-rspm: true
           extra-repositories: "https://stan-dev.r-universe.dev"
 
