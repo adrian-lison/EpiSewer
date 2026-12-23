@@ -12,7 +12,10 @@ permissions:
   contents: write
 
 jobs:
-  build-readme:
+  # the paths filter above compares the whole PR with its base, so it matches on
+  # every push once the PR has changed one of these files. This job checks if
+  # they have changed since README.md was last updated.
+  check-changes:
     # main and develop are protected, so the commit step cannot push to them:
     # skip PRs coming from develop, and manual runs on main or develop.
     # PRs from forks are skipped too: the job cannot push to a fork, and the
@@ -23,6 +26,35 @@ jobs:
         github.event.pull_request.head.repo.full_name == github.repository) ||
       (github.event_name == 'workflow_dispatch' &&
         github.ref_name != 'main' && github.ref_name != 'develop')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      build: ${{ steps.changes.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # manual runs always build
+      - name: Check for changes since the last README update
+        id: changes
+        run: |
+          last_update="$(git log -1 --format=%H -- README.md)"
+          if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] &&
+            git diff --quiet "$last_update" HEAD -- \
+              README.Rmd ':(glob)inst/stan/**/*.stan'; then
+            echo "No changes since README update $last_update"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build-readme:
+    needs: check-changes
+    if: needs.check-changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
@@ -64,8 +96,9 @@ jobs:
       - name: Install jupytext
         run: pip install jupytext
 
+      # --update keeps the cell ids, which are otherwise random in every build
       - name: Build Jupyter notebook
-        run: jupytext --to notebook README.Rmd
+        run: jupytext --to notebook --update README.Rmd
 
       # created right before the push, as app tokens expire after one hour.
       # Unlike GITHUB_TOKEN, a push with this token triggers the other
