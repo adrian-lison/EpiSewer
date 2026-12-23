@@ -27,12 +27,14 @@ concurrency:
 
 jobs:
   build-readme:
-    runs-on: ubuntu-24.04
+    # same image as ubuntu-latest in the other workflows, because the CmdStan
+    # cache is shared between them and contains compiled code
+    runs-on: ubuntu-26.04
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       # fixed versions, so that the output only changes with the repo. Move the
       # snapshot date forward if a dependency needs a newer package version.
-      RSPM: https://packagemanager.posit.co/cran/__linux__/noble/2026-12-15
+      RSPM: https://packagemanager.posit.co/cran/__linux__/resolute/2026-12-15
       CRAN: https://packagemanager.posit.co/cran/2026-12-15
       CMDSTAN_VERSION: 2.40.0
     steps:
