@@ -14,6 +14,15 @@ install_if_missing <- function(pkgs, ...) {
 # CRAN packages not taken from conda-forge
 install_if_missing(c("extraDistr"))
 
+# Excluded from the conda solve because conda-forge has no linux-aarch64 build
+# for current R (see env-sbx-exclude.txt). Its dependencies come from conda.
+install_if_missing(c("ggdist"))
+
+# install.packages() only warns on failure: fail the image build instead.
+for (pkg in c("extraDistr", "ggdist")) {
+  if (!requireNamespace(pkg, quietly = TRUE)) stop("Failed to install ", pkg)
+}
+
 # vscDebugger is deliberately omitted (no VS Code inside the sandbox).
 
 message("sbx post-installation completed.")

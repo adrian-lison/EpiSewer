@@ -50,8 +50,7 @@ get_stan_model <- function(
     )
     model_stan[["load_model"]] <- list(function() {
       cmdstanr::cmdstan_model(
-        exe_file = tools::file_path_sans_ext(model_filepath),
-        compile = FALSE
+        exe_file = tools::file_path_sans_ext(model_filepath)
       )
     })
   } else {
@@ -63,7 +62,7 @@ get_stan_model <- function(
     model_stan <- update_compiled_stanmodel(model_stan, force_recompile)
   }
 
-  return(model_stan)
+  model_stan
 }
 
 #' Configure the model fitting
@@ -105,7 +104,7 @@ get_stan_model <- function(
 set_fit_opts <- function(sampler = sampler_stan_mcmc(),
                          model = model_stan_opts()) {
   opts <- as.list(environment())
-  return(opts)
+  opts
 }
 
 #' Use the stan MCMC sampler
@@ -143,7 +142,7 @@ sampler_stan_mcmc <- function(
     opts$threads_per_chain <- NULL
   }
   class(opts) <- "mcmc"
-  return(opts)
+  opts
 }
 
 #' Use stan's pathfinder variational inference algorithm
@@ -173,7 +172,7 @@ sampler_stan_pathfinder <- function(
     ...) {
   opts <- c(as.list(environment()), list(...))
   class(opts) <- "pathfinder"
-  return(opts)
+  opts
 }
 
 #' Specify details of the stan model
@@ -205,7 +204,7 @@ model_stan_opts <- function(model_filename = NULL, model_folder = "stan",
                             profile = TRUE, threads = FALSE, use_docker = FALSE,
                             force_recompile = FALSE, package = "EpiSewer") {
   opts <- as.list(environment())
-  return(opts)
+  opts
 }
 
 update_compiled_stanmodel <- function(model_stan, force_recompile = FALSE) {
@@ -274,7 +273,7 @@ update_compiled_stanmodel <- function(model_stan, force_recompile = FALSE) {
     }
   })
 
-  return(model_stan)
+  model_stan
 }
 
 #' Compile EpiSewer models
@@ -351,7 +350,7 @@ sewer_compile <- function(model = NULL, force_recompile = FALSE, verbose = FALSE
   } else {
     cli::cli_alert("All models compiled successfully.")
   }
-  return(invisible(NULL))
+  invisible(NULL)
 }
 
 #' Computes a checksum of a stanmodel, i.e. of the code from its main
@@ -385,7 +384,7 @@ get_checksum_model <- function(stanmodel, only_functions = FALSE) {
     algo = "md5",
     serialize = FALSE
   )
-  return(final_checksum)
+  final_checksum
 }
 
 #' Run stan's pathfinder algorithm to obtain improved inits.
@@ -413,10 +412,10 @@ get_pathfinder_inits <- function(stanmodel_instance, job, max_iters = NULL) {
       show_messages = FALSE, show_exceptions = FALSE
     )
   )
-  return(fit_stan(
+  fit_stan(
     stanmodel_instance, arguments,
     fit_method = "pathfinder", silent = TRUE
-  ))
+  )
 }
 
 #' Fit model via stan
@@ -445,7 +444,7 @@ fit_stan <- function(stanmodel_instance, arguments, fit_method, silent = FALSE) 
     on.exit(sink())
   }
 
-  return(tryCatch(
+  tryCatch(
     {
       fit_res <- withWarnings(suppress_messages_warnings(
         {
@@ -500,7 +499,7 @@ fit_stan <- function(stanmodel_instance, arguments, fit_method, silent = FALSE) 
       }
       list(errors = err, sampler_output = NULL)
     }
-  ))
+  )
 }
 
 #' Convert draws from a previous stan model fit to inits for MCMC sampling
@@ -511,17 +510,26 @@ fit_stan <- function(stanmodel_instance, arguments, fit_method, silent = FALSE) 
 #' @param fit A fitted model object (e.g. obtained from pathfinder).
 #' @param model The model specification, used to identify scalar parameters.
 #' @param num_chains The number of chains for which to generate inits.
+#' @param seed Seed for selecting the draws. If `NULL`, the current state of R's
+#'   random number generator is used.
 #'
 #' @return A list of inits for MCMC sampling, with one entry per chain.
 #'
 #' @keywords internal
-draws_to_init <- function(fit, model, num_chains = 4) {
+draws_to_init <- function(fit, model, num_chains = 4, seed = NULL) {
   rvars <- posterior::as_draws_rvars(fit$draws())
   # Get parameter names (exclude diagnostics ending in __)
   param_names <- names(rvars)[!grepl("__$", names(rvars))]
   scalar_params <- read_scalar_params(model)
-  lapply(seq_len(num_chains), function(i) {
-    draw_idx <- sample(posterior::ndraws(rvars), 1)
+  draw_ids <- if (is.null(seed)) {
+    sample(posterior::ndraws(rvars), num_chains, replace = TRUE)
+  } else {
+    # tie the choice of inits to the sampler seed
+    withr::with_seed(
+      seed[1], sample(posterior::ndraws(rvars), num_chains, replace = TRUE)
+    )
+  }
+  lapply(draw_ids, function(draw_idx) {
     lapply(setNames(param_names, param_names), function(p) {
       val <- posterior::draws_of(
         posterior::subset_draws(rvars[p], draw = draw_idx)[[1]]
@@ -607,7 +615,8 @@ fit_model <- function(job, model, model_instance, run_silent = FALSE) {
         options(cmdstanr_warn_inits = FALSE)
         arguments$init <- draws_to_init(
           pathfind_init, model,
-          num_chains = job$fit_opts$sampler$chains
+          num_chains = job$fit_opts$sampler$chains,
+          seed = job$fit_opts$sampler$seed
         )
       },
       error = function(e) {
@@ -639,7 +648,7 @@ fit_model <- function(job, model, model_instance, run_silent = FALSE) {
     try(fit_res$time())
   }
 
-  return(fit_res)
+  fit_res
 }
 
 #' Pull the latest EpiSewer docker image
@@ -725,7 +734,7 @@ fit_model_docker <- function(job, run_silent = FALSE) {
 
   # read and return result
   fit_res <- readRDS(result_path)
-  return(fit_res)
+  fit_res
 }
 
 #' Identify scalar variables in a stan model and write them to a text file

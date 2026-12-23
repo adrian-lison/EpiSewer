@@ -2,13 +2,22 @@
 
 R, CmdStan and all package dependencies live in the conda env `/opt/episewer-env`, which is already on `PATH`. `CMDSTAN` is set. Do not use `conda activate`, and do not create a new environment.
 
+- Before starting new work, run `git fetch host` and create a local branch with a suitable name from `host/develop`: `git switch --no-track -c <name> host/develop`. Commit your work to that branch in the local clone.
+- Never push, to `host` or `origin`. `host` is a read-only mount, and the user fetches your branches from the clone.
+- Keep commit messages short and to the point. Focus on what the change does, not which issue it addresses. Don't reference issue numbers in commit messages.
+
+**Language**
+- When writing or reviewing documentation (roxygen, vignettes, README), inline comments, and test descriptions and comments, follow the language guide (`.devenv/sbx/language-guide.md`):
+
+@language-guide.md
+
 **Running code and tests**
 - Load the package: `Rscript -e 'devtools::load_all()'`.
 - Run all tests: `Rscript -e 'devtools::test()'`. For one file, use `devtools::test(filter = "fit_default")`.
 - `tests/testthat/setup_fit.R` runs `sewer_compile(model = "main")`. The first run compiles the Stan model, which takes about 1–2 minutes, and caches the executable at `inst/stan/EpiSewer_main`.
 - `test-docker-backend.R` skips itself, because there is no `episewer` docker image here.
 - Package check: `Rscript -e 'devtools::check(document = FALSE, vignettes = FALSE)'`.
-- When asked for a final full check, run `R CMD build .` followed by `R CMD check` on the generated source tarball (including tests and vignettes), and run `Rscript -e 'pkgdown::build_site_github_pages(install = TRUE)'` to check the full site. Report any failures or warnings.
+- When asked for a final (full) check, use the `final-check` skill (`/final-check`).
 - Documentation: `Rscript -e 'devtools::document()'`, after editing roxygen comments.
 
 **Stan models (`inst/stan/`)**
@@ -21,6 +30,7 @@ R, CmdStan and all package dependencies live in the conda env `/opt/episewer-env
 **Linting and style**
 - After editing an R file, run `Rscript -e 'lintr::lint("R/<file>.R")'` and `Rscript -e 'styler::style_file("R/<file>.R")'`.
 - Fix the lints you introduced. Do not restyle files you did not touch.
+- All changed files at once (since the branch split off `develop`, plus uncommitted work): `.claude/skills/final-check/lint-changed`. Add `--dry` to only report what styler would change.
 - Repo-wide: `lintr::lint_package()`. It uses the repo `.lintr` config.
 
 **pkgdown site (README and vignettes in the browser)**
@@ -47,7 +57,8 @@ R, CmdStan and all package dependencies live in the conda env `/opt/episewer-env
   3. Rebuild the full site with `episewer-site` to check that it renders and appears in the navbar.
   4. Commit the vignette and the `_pkgdown.yml` change.
 - Site builds write plot files into `vignettes/figures/`, because the vignettes set `fig.path = "figures/..."`. Do not commit new or changed files there unless the user asked to re-render the vignettes; restore or delete them before committing.
-- If `README.Rmd` changed, render `README.md` first: `Rscript -e 'rmarkdown::render("README.Rmd", output_format = "github_document"); unlink("README.html")'`.
+- Edit only `README.Rmd`. Never commit rendered output (`README.md` or the `README-*` plots in `man/figures/`).
+  - A site preview may still need a local render: `Rscript -e 'rmarkdown::render("README.Rmd", output_format = "github_document"); unlink("README.html")'`. Afterwards, restore the output with `git restore README.md man/figures` and delete any new untracked files in `man/figures/`.
 - You cannot publish ports yourself. If the user cannot reach the site, tell them to run `sbx port publish <sandbox> 8000:8000` on the host and open http://localhost:8000.
 
 **Dependencies**

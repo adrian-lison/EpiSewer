@@ -4,7 +4,7 @@
 \alias{draws_to_init}
 \title{Convert draws from a previous stan model fit to inits for MCMC sampling}
 \usage{
-draws_to_init(fit, model, num_chains = 4)
+draws_to_init(fit, model, num_chains = 4, seed = NULL)
 }
 \arguments{
 \item{fit}{A fitted model object (e.g. obtained from pathfinder).}
@@ -12,6 +12,9 @@ draws_to_init(fit, model, num_chains = 4)
 \item{model}{The model specification, used to identify scalar parameters.}
 
 \item{num_chains}{The number of chains for which to generate inits.}
+
+\item{seed}{Seed for selecting the draws. If \code{NULL}, the current state of R's
+random number generator is used.}
 }
 \value{
 A list of inits for MCMC sampling, with one entry per chain.

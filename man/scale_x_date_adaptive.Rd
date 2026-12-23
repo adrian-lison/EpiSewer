@@ -7,7 +7,7 @@
 scale_x_date_adaptive(...)
 }
 \arguments{
-\item{...}{Further arguments passed to \code{\link[ggplot2:scale_date]{ggplot2::scale_x_date()}}.}
+\item{...}{Further arguments passed to \code{\link[ggplot2:scale_x_date]{ggplot2::scale_x_date()}}.}
 }
 \description{
 Adaptive date scale for result plots

@@ -3,3 +3,4 @@
 # If a package is needed by EpiSewer, also install it in env-post-sbx.R.
 radian          # interactive console, IDE-only
 r-httpgd        # graphics device for the VS Code plot viewer, IDE-only
+r-ggdist        # no linux-aarch64 build for R >= 4.4 (cmdstanr 1.0 needs R >= 4.5), built from CRAN in env-post-sbx.R

@@ -16,7 +16,7 @@ to \code{\link[=EpiSewer]{EpiSewer()}}.
 This option does not model outliers in sampled concentrations.
 }
 \seealso{
-Other outlier models: 
-\code{\link{outliers_estimate}()}
+Other outlier models:
+\code{\link[=outliers_estimate]{outliers_estimate()}}
 }
 \concept{outlier models}

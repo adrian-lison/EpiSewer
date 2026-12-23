@@ -104,9 +104,22 @@ jobs:
       - name: Update docker digest file
         run: echo "${{ steps.push.outputs.digest }}" > inst/docker_digest.txt
 
+      # created right before use, as app tokens expire after one hour and the
+      # image build can take longer. Unlike GITHUB_TOKEN, a PR opened with
+      # this token triggers the other workflows (R-CMD-check, lint, ...).
+      - name: Create app token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Create pull request
         uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
         with:
+          token: ${{ steps.app-token.outputs.token }}
           commit-message: "Update docker digest to ${{ steps.push.outputs.digest }}"
           title: "Update docker digest"
           body: >
