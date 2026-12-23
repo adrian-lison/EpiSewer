@@ -635,6 +635,7 @@ fit_model <- function(job, model, model_instance, run_silent = FALSE) {
 #'   model fitting.
 #'
 #' @export
+# nocov start: needs docker
 sewer_pull_docker <- function() {
   docker_digest <- trimws(readLines(
     system.file("docker_digest.txt", package = "EpiSewer"),
@@ -653,6 +654,7 @@ sewer_pull_docker <- function() {
     cli::cli_alert("Docker image pulled successfully.")
   }
 }
+# nocov end
 
 fit_model_docker <- function(job, run_silent = FALSE) {
   # create temporary files
@@ -720,12 +722,14 @@ fit_model_docker <- function(job, run_silent = FALSE) {
 #' @param modelname The name of the stan model file.
 #'
 #' @keywords internal
+# nocov start: developer helper, see docker/prepare_docker.R
 write_scalar_vars <- function(modelfolder = "inst/stan", modelname = "EpiSewer_main.stan") {
   mod <- cmdstanr::cmdstan_model(file.path(modelfolder, modelname))
   vars <- mod$variables()$data
   scalar_vars <- names(vars)[sapply(vars, function(v) v$dimensions == 0)]
   writeLines(scalar_vars, file.path(modelfolder, "scalar_data_vars.txt"))
 }
+# nocov end
 
 #' Read scalar variables from a text file
 #'
@@ -758,12 +762,14 @@ read_scalar_vars <- function(model) {
 #' @param modelname The name of the stan model file.
 #'
 #' @keywords internal
+# nocov start: developer helper, see docker/prepare_docker.R
 write_scalar_params <- function(modelfolder = "inst/stan", modelname = "EpiSewer_main.stan") {
   mod <- cmdstanr::cmdstan_model(file.path(modelfolder, modelname))
   vars <- mod$variables()$parameters
   scalar_params <- names(vars)[sapply(vars, function(v) v$dimensions == 0)]
   writeLines(scalar_params, file.path(modelfolder, "scalar_param_vars.txt"))
 }
+# nocov end
 
 #' Read scalar parameters from a text file
 #'
@@ -821,10 +827,12 @@ get_stan_files_digest <- function(modelfolder = "inst/stan", modelname = "EpiSew
 #' @param modelname The name of the stan model file.
 #'
 #' @keywords internal
+# nocov start: developer helper, see docker/prepare_docker.R
 write_stan_digest <- function(modelfolder = "inst/stan", modelname = "EpiSewer_main.stan") {
   stan_digest <- get_stan_files_digest(modelfolder = modelfolder, modelname = modelname)
   writeLines(stan_digest, file.path(modelfolder, "stan_digest.txt"))
 }
+# nocov end
 
 #' Get the digest of the stan model files of the installed EpiSewer package
 #'

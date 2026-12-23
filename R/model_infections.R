@@ -814,6 +814,7 @@ R_estimate_splines <- function(
 #' @inherit template_model_helpers return
 #' @export
 #' @family Rt models
+# nocov start: deprecated
 R_estimate_approx <- function(
     inf_sd_prior_mu = 0.05,
     inf_sd_prior_sigma = 0.025,
@@ -829,6 +830,7 @@ R_estimate_approx <- function(
     with = "R_estimate_gp()"
   )
 }
+# nocov end
 
 #' Estimate Rt via piecewise constant changepoint model
 #'

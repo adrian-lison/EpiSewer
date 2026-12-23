@@ -1,3 +1,4 @@
+# nocov start: only runs in interactive sessions
 .onAttach <- function(...) {
   if (interactive()) {
     inform_update_available()
@@ -41,3 +42,4 @@ inform_update_available <- function() {
   }
   NULL
 }
+# nocov end
