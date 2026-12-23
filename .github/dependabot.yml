@@ -1,0 +1,14 @@
+# Updates the pinned commit SHAs of the GitHub actions in one PR per month
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    # "/" covers .github/workflows, local actions must be listed separately
+    directories:
+      - /
+      - /.github/actions/install-cmdstan
+    target-branch: develop
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ["*"]

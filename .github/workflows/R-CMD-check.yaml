@@ -5,10 +5,22 @@ on:
     branches: [main]
   pull_request:
     branches: [main, develop]
+  merge_group:
+  # catches breakage from dependency updates, and saves CmdStan caches for all
+  # platforms on main, which PRs can use
+  schedule:
+    - cron: '5 4 * * 1'
+  workflow_dispatch:
 
 name: R-CMD-check.yaml
 
 permissions: read-all
+
+# a new commit cancels the running check of the same PR or branch. The event
+# name keeps scheduled and manual runs from cancelling a push to main.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   R-CMD-check:
@@ -19,35 +31,45 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        config:
-          - {os: ubuntu-latest,   r: 'release'}
+        # PRs into main (also in the merge queue) and the weekly run are checked
+        # on all platforms, everything else only on ubuntu-latest to save compute
+        config: >-
+          ${{ fromJSON((github.event_name == 'schedule' ||
+          github.base_ref == 'main' ||
+          github.event.merge_group.base_ref == 'refs/heads/main') && '[
+            {"os": "ubuntu-latest", "r": "release"},
+            {"os": "ubuntu-latest", "r": "oldrel-1"},
+            {"os": "macos-latest", "r": "release"},
+            {"os": "windows-latest", "r": "release"}
+          ]' || '[
+            {"os": "ubuntu-latest", "r": "release"}
+          ]') }}
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-pandoc@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
 
-      - uses: r-lib/actions/setup-r@v2
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
         with:
           r-version: ${{ matrix.config.r }}
           http-user-agent: ${{ matrix.config.http-user-agent }}
+          use-public-rspm: true
+          extra-repositories: "https://stan-dev.r-universe.dev"
 
-      - uses: r-lib/actions/setup-r-dependencies@v2
+      - uses: r-lib/actions/setup-r-dependencies@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
         with:
           extra-packages: any::rcmdcheck
           needs: check
 
       - name: Install CmdStan
-        run: |
-          cmdstanr::check_cmdstan_toolchain(fix = TRUE)
-          cmdstanr::install_cmdstan(cores = 2)
-        shell: Rscript {0}
+        uses: ./.github/actions/install-cmdstan
 
-      - uses: r-lib/actions/check-r-package@v2
+      - uses: r-lib/actions/check-r-package@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
         with:
           upload-snapshots: true
           build_args: 'c("--no-manual","--compact-vignettes=gs+qpdf")'

@@ -52,6 +52,9 @@ Suggests:
     readr,
     testthat (>= 3.0.0),
     zoo
+Config/Needs/coverage:
+    covr,
+    xml2
 Config/Needs/website:
     r-lib/pkgdown
 Config/Needs/readme:

@@ -1,0 +1,65 @@
+# Compiles the Stan model and checks its syntax, including deprecation warnings.
+#
+# Adapted from https://github.com/epinowcast/epinowcast/blob/main/.github/workflows/check-cmdstan.yaml
+# Copyright (c) 2021 epinowcast authors, MIT License
+# (see https://github.com/epinowcast/epinowcast/blob/main/LICENSE.md)
+on:
+  push:
+    branches: [main, develop]
+    paths: &stan-inputs
+      - inst/stan/**
+      - .github/actions/install-cmdstan/**
+      - .github/workflows/check-cmdstan.yaml
+  pull_request:
+    branches: [main, develop]
+    paths: *stan-inputs
+  merge_group:
+  schedule:
+    - cron: '5 4 * * 1'
+  workflow_dispatch:
+
+name: check-cmdstan.yaml
+
+permissions: read-all
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-cmdstan:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
+        with:
+          use-public-rspm: true
+          extra-repositories: "https://stan-dev.r-universe.dev"
+
+      - uses: r-lib/actions/setup-r-dependencies@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
+        with:
+          extra-packages: local::.
+
+      - name: Install CmdStan
+        uses: ./.github/actions/install-cmdstan
+
+      # sewer_compile() only warns if the compilation fails, so the model is
+      # compiled directly
+      - name: Compile model and check syntax
+        run: |
+          model <- EpiSewer:::get_stan_model()$load_model[[1]]()
+          # deprecated syntax still compiles, but adds warnings to the output
+          syntax_output <- capture.output(
+            model$check_syntax(pedantic = FALSE),
+            type = "message"
+          )
+          writeLines(syntax_output)
+          stopifnot(
+            length(syntax_output) > 0,
+            all(syntax_output == "Stan program is syntactically correct")
+          )
+        shell: Rscript {0}
