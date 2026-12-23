@@ -4,6 +4,8 @@ This version improves the modeling of digital PCR (dPCR) measurements, adds a Do
 
 ## Breaking changes
 
+See `vignette("what-has-changed")` for examples of how to update your code.
+
 - The `distribution` argument of `concentrations_observe()` has been moved to the noise component. To use a distribution other than the default `"gamma"`, specify it in `noise_estimate()` or `noise_estimate_constant_var()`. The dPCR noise models select a suitable distribution automatically (#66).
 - `noise_estimate_dPCR()` now assumes fixed assay parameters, which are specified via `max_partitions`, `partition_loss_mean`, and `volume_scaled`. The previous prior arguments (`total_partitions_prior_*`, `partition_variation_prior_*`, `volume_scaled_prior_*`) and `use_taylor_approx` have been removed. To estimate the assay parameters as before, use the new `noise_estimate_dPCR_params()` (#66).
 - Outliers are now modeled by default via `outliers_estimate()`, which makes model fitting more robust. To restore the previous behavior, use `model_sampling(outliers = outliers_none())` (#65).
