@@ -176,7 +176,6 @@ run.EpiSewerJob <- function(job, run_silent = FALSE, ...) {
   stan_model <- get_stan_model(
     model_filename = job$fit_opts$model$model_filename,
     model_folder = job$fit_opts$model$model_folder,
-    profile = job$fit_opts$model$profile,
     threads = job$fit_opts$model$threads,
     force_recompile = job$fit_opts$model$force_recompile,
     package = job$fit_opts$model$package,
@@ -358,7 +357,7 @@ print.EpiSewerJobResult <- function(x, ...) {
     if (num_divergent > 0) cat("\nDivergent transitions:", num_divergent)
     num_max_treedepth <- sum(x$diagnostics$num_max_treedepth)
     if (num_max_treedepth > 0) cat("\nMaximum treedepth reached:", num_max_treedepth)
-    num_ebfmi_low <- sum(x$diagnostics$num_ebfmi_low < 0.2)
+    num_ebfmi_low <- sum(x$diagnostics$ebfmi < 0.2, na.rm = TRUE)
     if (num_ebfmi_low > 0) cat("\nE-BFMI problems:", num_ebfmi_low)
     if (num_divergent == 0 && num_max_treedepth == 0 && num_ebfmi_low == 0) {
       cat("\nAll diagnostics are perfect.")

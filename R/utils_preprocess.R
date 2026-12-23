@@ -261,8 +261,9 @@ suggest_load_per_case <- function(measurements, cases,
 
   measurements <- rbindlist(mapply(function(s, w) {
     measurements[, .(
-      date = date,
-      load = shift(load, s, NA, "lead"),
+      # shift the dates, because samples may not have been taken every day
+      date = date - s,
+      load = load,
       shift = s,
       weight = w
     )]

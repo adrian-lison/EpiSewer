@@ -14,11 +14,12 @@ example_result <- function(job, ...) {
   structure(c(list(job = job), list(...)), class = c("EpiSewerJobResult", "list"))
 }
 
+# same structure as returned by the diagnostic_summary() method of cmdstanr
 example_diagnostics <- function(divergent = 0, treedepth = 0, ebfmi = 0.5) {
   list(
     num_divergent = c(divergent, 0),
     num_max_treedepth = c(treedepth, 0),
-    num_ebfmi_low = c(ebfmi, 0.5)
+    ebfmi = c(ebfmi, 0.5)
   )
 }
 
@@ -66,6 +67,15 @@ test_that("print.EpiSewerJobResult() reports sampling problems", {
   expect_match(out, "Maximum treedepth reached: 2")
   expect_match(out, "E-BFMI problems: 1")
   expect_no_match(out, "All diagnostics are perfect")
+})
+
+test_that("print.EpiSewerJobResult() works if the E-BFMI is not available", {
+  job <- example_job()$job
+  res <- example_result(
+    job,
+    runtime = example_runtime(), diagnostics = example_diagnostics(ebfmi = NA)
+  )
+  expect_output(print(res), "Model fitted in 12 seconds")
 })
 
 test_that("print.EpiSewerJobResult() reports a failed fit", {

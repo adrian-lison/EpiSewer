@@ -76,6 +76,20 @@ test_that("suggest_load_per_case() recovers the load per case without shifts", {
   expect_equal(res, 1000)
 })
 
+test_that("suggest_load_per_case() shifts by days if samples are not taken daily", {
+  d <- make_case_data(load_per_case = 1000, flow = 50)
+  # concentrations lag behind cases by three days, sampled every third day
+  m <- d$measurements
+  m$date <- m$date + 3
+  m <- m[seq(1, nrow(m), by = 3), ]
+  res <- suggest_load_per_case(
+    m, d$cases,
+    flow_constant = 50, measurement_shift = 3, shift_weights = 1,
+    signif_fig = 6
+  )
+  expect_equal(res, 1000)
+})
+
 test_that("suggest_load_per_case() works with a constant flow", {
   d <- make_case_data(load_per_case = 1000, flow = 50)
   res <- suggest_load_per_case(
