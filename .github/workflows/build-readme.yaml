@@ -11,6 +11,7 @@ on:
       - R/**
       - data/**
       - inst/stan/**
+      - .github/actions/install-cmdstan/**
       - .github/workflows/build-readme.yaml
   pull_request:
     branches: [main]
@@ -36,8 +37,6 @@ jobs:
       # snapshot date forward if a dependency needs a newer package version.
       RSPM: https://packagemanager.posit.co/cran/__linux__/resolute/2026-12-15
       CRAN: https://packagemanager.posit.co/cran/2026-12-15
-      # keep in sync across workflows, which share the CmdStan cache
-      CMDSTAN_VERSION: 2.40.0
     steps:
       # credentials are not persisted: the PR is created with the app token
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,10 +57,7 @@ jobs:
           needs: readme
 
       - name: Install CmdStan
-        uses: epinowcast/actions/install-cmdstan@d1e06583a375decc65628efecffb68eafb5df08d # v1.5
-        with:
-          cmdstan-version: ${{ env.CMDSTAN_VERSION }}
-          num-cores: 2
+        uses: ./.github/actions/install-cmdstan
 
       # not in PRs, where a new issue author would make the README outdated
       - name: Update contributors

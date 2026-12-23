@@ -1,0 +1,49 @@
+# Adapted from https://github.com/epinowcast/actions/tree/main/install-cmdstan
+# Copyright (c) 2024 Epinowcast, MIT License
+# (see https://github.com/epinowcast/actions/blob/main/LICENSE)
+name: Install CmdStan
+description: >
+  Install CmdStan and cache it for each runner image. Requires cmdstanr to be
+  installed.
+inputs:
+  # used by all workflows. The version in the docker image is set separately in
+  # the Dockerfile.
+  cmdstan-version:
+    description: CmdStan version to install
+    default: '2.40.0'
+  num-cores:
+    description: Number of cores to use for building CmdStan
+    default: '2'
+
+runs:
+  using: composite
+  steps:
+    # e.g. ubuntu26. ImageOS is set by the runner and not in the env context.
+    - name: Get runner image
+      id: image
+      run: echo "os=${ImageOS:?}" >> "$GITHUB_OUTPUT"
+      shell: bash
+
+    # the image is part of the key, because compiled code may not work on
+    # another OS version
+    - name: Cache CmdStan
+      id: cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cmdstan/cmdstan-${{ inputs.cmdstan-version }}
+        key: cmdstan-${{ steps.image.outputs.os }}-${{ runner.arch }}-${{ inputs.cmdstan-version }}
+
+    - name: Install CmdStan
+      if: steps.cache.outputs.cache-hit != 'true'
+      env:
+        VERSION: ${{ inputs.cmdstan-version }}
+        CORES: ${{ inputs.num-cores }}
+      run: |
+        cmdstanr::check_cmdstan_toolchain()
+        cmdstanr::install_cmdstan(
+          version = Sys.getenv("VERSION"),
+          cores = as.integer(Sys.getenv("CORES"))
+        )
+        # fails if the installation was not successful
+        stopifnot(cmdstanr::cmdstan_version() == Sys.getenv("VERSION"))
+      shell: Rscript {0}

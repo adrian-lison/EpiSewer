@@ -21,8 +21,6 @@ jobs:
       group: pkgdown-${{ github.event_name != 'pull_request' || github.run_id }}
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
-      # keep in sync across workflows, which share the CmdStan cache
-      CMDSTAN_VERSION: 2.40.0
     permissions:
       contents: write
     steps:
@@ -41,10 +39,7 @@ jobs:
           needs: website
 
       - name: Install CmdStan
-        uses: epinowcast/actions/install-cmdstan@d1e06583a375decc65628efecffb68eafb5df08d # v1.5
-        with:
-          cmdstan-version: ${{ env.CMDSTAN_VERSION }}
-          num-cores: 2
+        uses: ./.github/actions/install-cmdstan
 
       - name: Build site
         run: pkgdown::build_site_github_pages(new_process = FALSE, install = FALSE)

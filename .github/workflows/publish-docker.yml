@@ -12,9 +12,6 @@ on:
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
-  # keep in sync across workflows, which share the CmdStan cache. Only used for
-  # prepare_docker.R, the version in the image is set in the Dockerfile.
-  CMDSTAN_VERSION: 2.40.0
 
 jobs:
   build-and-push-image:
@@ -47,10 +44,7 @@ jobs:
         shell: Rscript {0}
 
       - name: Install CmdStan
-        uses: epinowcast/actions/install-cmdstan@d1e06583a375decc65628efecffb68eafb5df08d # v1.5
-        with:
-          cmdstan-version: ${{ env.CMDSTAN_VERSION }}
-          num-cores: 2
+        uses: ./.github/actions/install-cmdstan
 
       - name: Run prepare_docker.R
         run: Rscript docker/prepare_docker.R
