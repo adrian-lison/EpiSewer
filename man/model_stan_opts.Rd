@@ -7,7 +7,6 @@
 model_stan_opts(
   model_filename = NULL,
   model_folder = "stan",
-  profile = TRUE,
   threads = FALSE,
   use_docker = FALSE,
   force_recompile = FALSE,
@@ -20,10 +19,6 @@ name of the model file is automatically inferred based on the model
 specification.}
 
 \item{model_folder}{(Relative) path to the folder containing the stan model.}
-
-\item{profile}{Should profiling be run during model fitting? Default is
-\code{TRUE}. If \code{FALSE}, will remove all profiling statements from the model
-before fitting. This can decrease runtime in some cases.}
 
 \item{threads}{Should multithreading be enabled? Default is \code{FALSE}, as
 \code{EpiSewer} currently does not support within-chain parallelism.}

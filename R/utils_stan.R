@@ -6,9 +6,6 @@
 #'   the default model will be loaded.
 #' @param model_folder Path to the folder containing the stan models for
 #'   `EpiSewer`.
-#' @param profile Should profiling be run during model fitting? Default is
-#'   `TRUE`. If `FALSE`, will remove all profiling statements from the model
-#'   before fitting. This can decrease runtime in some cases.
 #' @param threads Should multithreading be enabled? Default is `FALSE`, as
 #'   `EpiSewer` currently does not support within-chain parallelism.
 #' @param force_recompile If `FALSE` (default), the model is only recompiled if
@@ -29,7 +26,6 @@
 get_stan_model <- function(
     model_filename = NULL,
     model_folder = "stan",
-    profile = TRUE,
     threads = FALSE,
     force_recompile = FALSE,
     package = "EpiSewer",
@@ -57,7 +53,6 @@ get_stan_model <- function(
     model_stan[["model_folder"]] <- model_folder
     model_stan[["force_recompile"]] <- force_recompile
     model_stan[["threads"]] <- threads
-    model_stan[["profile"]] <- profile
     model_stan[["package"]] <- package
     model_stan <- update_compiled_stanmodel(model_stan, force_recompile)
   }
@@ -181,9 +176,6 @@ sampler_stan_pathfinder <- function(
 #'   name of the model file is automatically inferred based on the model
 #'   specification.
 #' @param model_folder (Relative) path to the folder containing the stan model.
-#' @param profile Should profiling be run during model fitting? Default is
-#'   `TRUE`. If `FALSE`, will remove all profiling statements from the model
-#'   before fitting. This can decrease runtime in some cases.
 #' @param threads Should multithreading be enabled? Default is `FALSE`, as
 #'   `EpiSewer` currently does not support within-chain parallelism.
 #' @param use_docker Use the model compiled in a Docker container? If `TRUE`,
@@ -201,7 +193,7 @@ sampler_stan_pathfinder <- function(
 #' @return A list with details of the stan model
 #' @export
 model_stan_opts <- function(model_filename = NULL, model_folder = "stan",
-                            profile = TRUE, threads = FALSE, use_docker = FALSE,
+                            threads = FALSE, use_docker = FALSE,
                             force_recompile = FALSE, package = "EpiSewer") {
   opts <- as.list(environment())
   opts
@@ -237,21 +229,6 @@ update_compiled_stanmodel <- function(model_stan, force_recompile = FALSE) {
       )
     }
   })
-
-  if (!model_stan$profile) {
-    stan_no_profiling_list <- lapply(1:n_models, function(i) {
-      write_stan_files_no_profiling(
-        model_path_list[[i]],
-        include_paths_list[[i]]
-      )
-    })
-    model_path_list <- lapply(1:n_models, function(i) {
-      stan_no_profiling_list[[i]]$model
-    })
-    include_paths_list <- lapply(1:n_models, function(i) {
-      stan_no_profiling_list[[i]]$include_paths
-    })
-  }
 
   cpp_options <- list()
   if (model_stan$threads) {

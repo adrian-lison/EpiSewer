@@ -176,7 +176,6 @@ run.EpiSewerJob <- function(job, run_silent = FALSE, ...) {
   stan_model <- get_stan_model(
     model_filename = job$fit_opts$model$model_filename,
     model_folder = job$fit_opts$model$model_folder,
-    profile = job$fit_opts$model$profile,
     threads = job$fit_opts$model$threads,
     force_recompile = job$fit_opts$model$force_recompile,
     package = job$fit_opts$model$package,
