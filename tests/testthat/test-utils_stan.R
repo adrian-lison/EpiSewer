@@ -64,3 +64,44 @@ test_that("fit_stan() rejects unknown sampler types", {
     "Unknown sampler type"
   )
 })
+
+# sewer_compile() ----
+
+test_that("sewer_compile() warns if the compilation fails", {
+  local_mocked_bindings(get_stan_model = function(...) stop("no compiler"))
+  capture.output(
+    expect_warning(sewer_compile("main"), "could not be compiled: EpiSewer_main.stan")
+  )
+  expect_error(sewer_compile("unknown"), "not available")
+})
+
+# fit_model_docker() ----
+
+# run fit_model_docker() with a replacement for the docker command
+fit_with_mocked_docker <- function(mock) {
+  local_mocked_bindings(system = mock, .package = "base")
+  fit_model_docker(list(data = 1), run_silent = TRUE)
+}
+
+test_that("fit_model_docker() returns the result written by the container", {
+  res <- fit_with_mocked_docker(function(command, ...) {
+    saveRDS("fitted model", file.path(tempdir(), "fit.rds"))
+    0L
+  })
+  expect_equal(res, "fitted model")
+  # the result is removed, so that it is not mistaken for that of a later run
+  expect_false(file.exists(file.path(tempdir(), "fit.rds")))
+})
+
+test_that("fit_model_docker() returns errors if the container fails", {
+  expect_warning(
+    res <- fit_with_mocked_docker(function(...) 125L),
+    "docker container failed"
+  )
+  expect_match(res$errors, "exit code 125")
+  expect_warning(
+    res <- fit_with_mocked_docker(function(...) 0L),
+    "no result file produced"
+  )
+  expect_match(res$errors, "No result file was produced")
+})

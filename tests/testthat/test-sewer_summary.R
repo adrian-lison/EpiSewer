@@ -35,7 +35,7 @@ summarize_mock_fit <- function(epsilon = NULL) {
   data <- job$data
   data$K <- 0 # no sample effects
   data$outliers <- !is.null(epsilon)
-  n_infections <- with(data, L + S + D + T)
+  n_infections <- data$L + data$S + data$D + data$T
   n_measured <- data$T
 
   truth <- data.table::data.table(

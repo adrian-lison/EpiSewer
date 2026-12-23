@@ -174,3 +174,47 @@ test_that("shedding_dist_estimate() rejects an invalid shedding reference", {
     "`shedding_reference` argument is invalid"
   )
 })
+
+test_that("load_per_case_calibrate() supports custom column names", {
+  data <- lapply(
+    ww_data_SARS_CoV_2_Zurich[c("measurements", "flows", "cases")], data.table::copy
+  )
+  data.table::setnames(data$measurements, c("date", "concentration"), c("day", "conc"))
+  data.table::setnames(data$flows, c("date", "flow"), c("day", "volume"))
+  data.table::setnames(data$cases, c("date", "cases"), c("day", "n"))
+  job <- build_config_job(list(
+    data = data,
+    assumptions = ww_assumptions_SARS_CoV_2_Zurich,
+    measurements = model_measurements(
+      concentrations = concentrations_observe(date_col = "day", concentration_col = "conc")
+    ),
+    sewage = model_sewage(flows = flows_observe(date_col = "day", flow_col = "volume")),
+    shedding = model_shedding(
+      load_per_case = load_per_case_calibrate(date_col = "day", case_col = "n")
+    )
+  ))
+  expect_equal(job$data$load_mean, build_example_job()$data$load_mean)
+})
+
+test_that("load_per_case_calibrate() needs observed flows and the case column", {
+  expect_error(
+    build_example_job(sewage = model_sewage(flows = flows_assume(flow_constant = 1e8))),
+    "requires\\s+observed\\s+flows"
+  )
+  expect_error(
+    build_example_job(shedding = model_shedding(
+      load_per_case = load_per_case_calibrate(case_col = "n")
+    )),
+    "provided\\s+cases"
+  )
+})
+
+test_that("load_per_case_calibrate() reports an unused load per case assumption", {
+  assumptions <- ww_assumptions_SARS_CoV_2_Zurich
+  assumptions$load_per_case <- 1e11
+  res <- build_job_with_messages(list(
+    data = ww_data_SARS_CoV_2_Zurich, assumptions = assumptions
+  ))
+  expect_match(res$messages, "You supplied a `load_per_case` assumption")
+  expect_equal(res$job$data$load_mean, build_example_job()$data$load_mean)
+})

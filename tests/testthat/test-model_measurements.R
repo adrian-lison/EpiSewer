@@ -356,3 +356,34 @@ test_that("invalid n_averaged specifications are rejected", {
     "length of `n_averaged` must be either 1 or equal to the"
   )
 })
+
+test_that("LOD_estimate_dPCR() requires a dPCR noise model", {
+  err <- build_error(influenza_measurements(
+    noise = noise_estimate(), LOD = LOD_estimate_dPCR()
+  ))
+  expect_match(err, "you must specify noise")
+})
+
+test_that("pre-replicate noise requires replicate measurements", {
+  expect_error(
+    build_example_job(measurements = model_measurements(
+      noise = noise_estimate(replicates = TRUE)
+    )),
+    "can\\s+only\\s+be\\s+estimated\\s+with\\s+replicate"
+  )
+})
+
+# match_obs_dist() --------------------------------------------------------
+
+test_that("match_obs_dist() supports aliases and ignores the case", {
+  expect_equal(match_obs_dist("lnorm"), match_obs_dist("log-normal"))
+  expect_equal(match_obs_dist("LogNormal"), match_obs_dist("log-normal"))
+  expect_error(match_obs_dist("weibull"), "following distributions are supported")
+})
+
+test_that("match_obs_dist() advises against misspecified distributions", {
+  expect_message(dist <- match_obs_dist("truncated_normal"), "biased mean")
+  expect_equal(dist, 2)
+  expect_message(dist <- match_obs_dist("norm"), "negative concentrations")
+  expect_equal(dist, 3)
+})

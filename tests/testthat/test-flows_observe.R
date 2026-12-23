@@ -67,3 +67,28 @@ test_that("flows_observe() imputes flow values missing for unsampled and future 
     all(!is.na(md_flow$flow))
   )
 })
+
+test_that("flows_observe() only accepts duplicate dates with identical flows", {
+  flows <- data.table::copy(ww_data_SARS_CoV_2_Zurich$flows)
+  md_flow <- compile_with_flows(flows_observe(flows = flows))
+  md_duplicates <- compile_with_flows(flows_observe(flows = rbind(flows, flows[1:5])))
+  expect_equal(md_duplicates$flow, md_flow$flow)
+  ambiguous <- rbind(flows, data.table::copy(flows)[1, flow := flow + 1])
+  expect_error(
+    compile_with_flows(flows_observe(flows = ambiguous)),
+    "duplicate dates with different values"
+  )
+})
+
+test_that("flows_observe() rejects zero flows and missing columns", {
+  flows <- data.table::copy(ww_data_SARS_CoV_2_Zurich$flows)
+  expect_error(
+    compile_with_flows(flows_observe(flows = flows, flow_col = "volume")),
+    "provided flow"
+  )
+  flows[3, flow := 0]
+  expect_error(
+    compile_with_flows(flows_observe(flows = flows)),
+    "must not contain zero flows"
+  )
+})

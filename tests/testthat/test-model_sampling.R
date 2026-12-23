@@ -51,3 +51,17 @@ test_that("sample_effects_estimate_matrix() uses the design matrix", {
   expect_equal(data$K, 2)
   expect_equal(unname(data$X), unname(design_matrix))
 })
+
+test_that("sample_effects_estimate_matrix() needs a row for each modeled and forecasted day", {
+  n_days <- build_example_job()$data$T
+  sampling <- model_sampling(sample_effects = sample_effects_estimate_matrix(
+    design_matrix = matrix(seq_len(n_days) / n_days, ncol = 1)
+  ))
+  expect_equal(build_example_job(sampling = sampling)$data$K, 1)
+  expect_error(
+    build_example_job(
+      sampling = sampling, forecast = model_forecast(horizon = horizon_assume(7))
+    ),
+    "Mismatch: Modeled time period"
+  )
+})
