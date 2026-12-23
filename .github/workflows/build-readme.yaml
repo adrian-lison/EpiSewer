@@ -40,25 +40,25 @@ jobs:
       CMDSTAN_VERSION: 2.40.0
     steps:
       # credentials are not persisted: the PR is created with the app token
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: r-lib/actions/setup-pandoc@v2
+      - uses: r-lib/actions/setup-pandoc@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
 
-      - uses: r-lib/actions/setup-r@v2
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
         with:
           r-version: '4.5'
           use-public-rspm: true
           extra-repositories: "https://stan-dev.r-universe.dev"
 
-      - uses: r-lib/actions/setup-r-dependencies@v2
+      - uses: r-lib/actions/setup-r-dependencies@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
         with:
           extra-packages: local::.
           needs: readme
 
       - name: Install CmdStan
-        uses: epinowcast/actions/install-cmdstan@v1
+        uses: epinowcast/actions/install-cmdstan@d1e06583a375decc65628efecffb68eafb5df08d # v1.5
         with:
           cmdstan-version: ${{ env.CMDSTAN_VERSION }}
           num-cores: 2
@@ -75,7 +75,7 @@ jobs:
           unlink("README.html")
         shell: Rscript {0}
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.x"
 
