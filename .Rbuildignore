@@ -24,3 +24,4 @@
 ^CLAUDE\.local\.md$
 ^codecov\.yml$
 ^data/result_example\.rds$
+^\.gitattributes$
