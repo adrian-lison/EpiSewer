@@ -6,7 +6,8 @@ on:
   pull_request:
     branches: [main, develop]
   merge_group:
-  # catches breakage from dependency updates
+  # catches breakage from dependency updates, and saves CmdStan caches for all
+  # platforms on main, which PRs can use
   schedule:
     - cron: '5 4 * * 1'
   workflow_dispatch:
@@ -30,10 +31,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # PRs into main (also in the merge queue) are checked on all platforms,
-        # everything else only on ubuntu-latest to save compute
+        # PRs into main (also in the merge queue) and the weekly run are checked
+        # on all platforms, everything else only on ubuntu-latest to save compute
         config: >-
-          ${{ fromJSON((github.base_ref == 'main' ||
+          ${{ fromJSON((github.event_name == 'schedule' ||
+          github.base_ref == 'main' ||
           github.event.merge_group.base_ref == 'refs/heads/main') && '[
             {"os": "ubuntu-latest", "r": "release"},
             {"os": "ubuntu-latest", "r": "oldrel-1"},
