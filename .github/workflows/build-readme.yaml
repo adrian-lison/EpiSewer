@@ -1,74 +1,51 @@
+# Push to develop: renders the README and opens a PR into develop if it changed.
+# Manual run: the same, with a PR into the branch that the run was started on.
+# PR into main: only checks that the README renders and is up to date.
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [main, develop]
-    paths:
+  push:
+    branches: [develop]
+    paths: &readme-inputs
       - README.Rmd
-      - inst/stan/**.stan
+      - DESCRIPTION
+      - R/**
+      - data/**
+      - inst/stan/**
+      - .github/workflows/build-readme.yaml
+  pull_request:
+    branches: [main]
+    paths: *readme-inputs
 
 name: build-readme.yaml
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: build-readme-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  # the paths filter above compares the whole PR with its base, so it matches on
-  # every push once the PR has changed one of these files. This job checks if
-  # they have changed since README.md was last updated.
-  check-changes:
-    # main and develop are protected, so the commit step cannot push to them:
-    # skip PRs coming from develop, and manual runs on main or develop.
-    # PRs from forks are skipped too: the job cannot push to a fork, and the
-    # app's secrets are not available to them.
-    if: >-
-      (github.event_name == 'pull_request' &&
-        github.head_ref != 'develop' &&
-        github.event.pull_request.head.repo.full_name == github.repository) ||
-      (github.event_name == 'workflow_dispatch' &&
-        github.ref_name != 'main' && github.ref_name != 'develop')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    outputs:
-      build: ${{ steps.changes.outputs.build }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref }}
-          fetch-depth: 0
-          persist-credentials: false
-
-      # manual runs always build
-      - name: Check for changes since the last README update
-        id: changes
-        run: |
-          last_update="$(git log -1 --format=%H -- README.md)"
-          if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] &&
-            git diff --quiet "$last_update" HEAD -- \
-              README.Rmd ':(glob)inst/stan/**/*.stan'; then
-            echo "No changes since README update $last_update"
-            echo "build=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "build=true" >> "$GITHUB_OUTPUT"
-          fi
-
   build-readme:
-    needs: check-changes
-    if: needs.check-changes.outputs.build == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      # fixed versions, so that the output only changes with the repo. Move the
+      # snapshot date forward if a dependency needs a newer package version.
+      RSPM: https://packagemanager.posit.co/cran/__linux__/noble/2026-12-15
+      CRAN: https://packagemanager.posit.co/cran/2026-12-15
+      CMDSTAN_VERSION: 2.40.0
     steps:
-      # credentials are not persisted: the push at the end uses the app token
+      # credentials are not persisted: the PR is created with the app token
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.head_ref }}
           persist-credentials: false
 
       - uses: r-lib/actions/setup-pandoc@v2
 
       - uses: r-lib/actions/setup-r@v2
         with:
+          r-version: '4.5'
           use-public-rspm: true
 
       - uses: r-lib/actions/setup-r-dependencies@v2
@@ -79,12 +56,19 @@ jobs:
       - name: Install CmdStan
         run: |
           cmdstanr::check_cmdstan_toolchain(fix = TRUE)
-          cmdstanr::install_cmdstan(cores = 2)
+          cmdstanr::install_cmdstan(
+            cores = 2, version = Sys.getenv("CMDSTAN_VERSION")
+          )
+        shell: Rscript {0}
+
+      # not in PRs, where a new issue author would make the README outdated
+      - name: Update contributors
+        if: github.event_name != 'pull_request'
+        run: allcontributors::add_contributors(format = "text")
         shell: Rscript {0}
 
       - name: Build README
         run: |
-          allcontributors::add_contributors(format = "text")
           rmarkdown::render("README.Rmd", output_format = "github_document")
           unlink("README.html")
         shell: Rscript {0}
@@ -94,41 +78,75 @@ jobs:
           python-version: "3.x"
 
       - name: Install jupytext
-        run: pip install jupytext
+        run: pip install jupytext==1.19.8
 
       # --update keeps the cell ids, which are otherwise random in every build
       - name: Build Jupyter notebook
         run: jupytext --to notebook --update README.Rmd
 
-      # created right before the push, as app tokens expire after one hour.
-      # Unlike GITHUB_TOKEN, a push with this token triggers the other
-      # workflows (R-CMD-check, lint, ...) on the new commit.
+      # sampled numbers can differ slightly between runners. Numbers and
+      # checksums in the code output are therefore masked in the comparison.
+      - name: Check that README is up to date
+        if: github.event_name == 'pull_request'
+        run: |
+          mask <- function(lines) {
+            output <- startsWith(lines, "#>")
+            masked <- gsub("\\b[0-9a-f]{32}\\b", "<checksum>", lines[output])
+            masked <- gsub("-?[0-9]+(\\.[0-9]+)?(e[-+]?[0-9]+)?", "<number>", masked)
+            lines[output] <- gsub("\\s+", " ", masked)
+            lines
+          }
+          committed <- system2("git", c("show", "HEAD:README.md"), stdout = TRUE)
+          rendered <- readLines("README.md")
+          changed <- system2("git", c("diff", "--name-only"), stdout = TRUE)
+          system2("git", c("--no-pager", "diff", "--", "README.md"))
+          if (!identical(mask(committed), mask(rendered))) {
+            cat(
+              "::error::README.md is outdated. Run this workflow manually on",
+              "the source branch of this PR to update it.\n"
+            )
+            quit(status = 1)
+          }
+          if (length(changed) > 0) {
+            cat(
+              "::warning::Only numbers, checksums, figures or the notebook changed:",
+              paste(changed, collapse = ", "), "\n"
+            )
+          } else {
+            cat("README is up to date\n")
+          }
+        shell: Rscript {0}
+
+      # created right before use, as app tokens expire after one hour. Unlike
+      # GITHUB_TOKEN, a PR opened with this token triggers the other workflows
+      # (R-CMD-check, lint, ...).
       - name: Create app token
         id: app-token
+        if: github.event_name != 'pull_request'
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.BOT_CLIENT_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
           permission-contents: write
+          permission-pull-requests: write
 
-      - name: Commit and push changes
-        env:
-          APP_TOKEN: ${{ steps.app-token.outputs.token }}
-          BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: |
-          git config --local user.name "github-actions[bot]"
-          git config --local user.email "github-actions[bot]@users.noreply.github.com"
-          git add README.md README.Rmd README.ipynb man/figures/README-*.png
-          if git diff --staged --quiet; then
-            echo "README is up to date"
-            exit 0
-          fi
-          # the push below triggers this workflow again; if the README still
-          # changes on top of its own update, the build is not reproducible,
-          # and committing again would loop
-          if [ "$(git log -1 --format=%s)" = "chore: update README" ]; then
-            echo "::warning::README changed again after its own update, not committing"
-            exit 0
-          fi
-          git commit -m "chore: update README"
-          git push "https://x-access-token:${APP_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:${BRANCH}"
+      # does nothing if the README did not change, and updates the PR if there
+      # already is one for this branch
+      - name: Create pull request
+        if: github.event_name != 'pull_request'
+        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          commit-message: "chore: update README"
+          title: "Update README"
+          body: >
+            Automated update of the rendered README, its figures and the
+            notebook, built from `${{ github.sha }}`.
+          branch: update-readme/${{ github.ref_name }}
+          base: ${{ github.ref_name }}
+          delete-branch: true
+          add-paths: |
+            README.md
+            README.Rmd
+            README.ipynb
+            man/figures/README-*.png
