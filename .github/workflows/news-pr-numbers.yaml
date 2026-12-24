@@ -1,0 +1,67 @@
+# Adds missing PR numbers to NEWS.md and opens a PR into develop if it changed.
+# Entries are written on feature branches, before their PR number is known.
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop]
+    paths:
+      - NEWS.md
+      - .github/scripts/add_news_pr_numbers.R
+      - .github/workflows/news-pr-numbers.yaml
+
+name: news-pr-numbers.yaml
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: news-pr-numbers
+  cancel-in-progress: true
+
+jobs:
+  news-pr-numbers:
+    runs-on: ubuntu-latest
+    steps:
+      # git blame needs the full history. Credentials are not persisted: the PR
+      # is created with the app token
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: develop
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
+        with:
+          use-public-rspm: true
+
+      - name: Add PR numbers
+        id: news
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: Rscript .github/scripts/add_news_pr_numbers.R
+
+      # unlike GITHUB_TOKEN, a PR opened with this token triggers the other
+      # workflows (R-CMD-check, lint, ...)
+      - name: Create app token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # does nothing if NEWS.md did not change, and updates the PR if there
+      # already is one
+      - name: Create pull request
+        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          commit-message: "Add PR numbers to NEWS.md"
+          title: "Add PR numbers to NEWS.md"
+          body: ${{ steps.news.outputs.report }}
+          branch: update-news-pr-numbers
+          base: develop
+          delete-branch: true
+          add-paths: NEWS.md
