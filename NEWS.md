@@ -43,6 +43,6 @@ See `vignette("what-has-changed")` for examples of how to update your code.
 
 ## Documentation and data
 
-- New vignettes `vignette("cmdstan-installation")` and `vignette("docker-backend")` on setting up the backend for model fitting.
+- New vignettes `vignette("cmdstan-installation")` and `vignette("docker-backend")` on setting up the backend for model fitting (#69, #74).
 - The README is now also available as a Jupyter notebook, which can for example be run in Google Colab (#91).
 - Added a fitted example model for SARS-CoV-2 in Zurich (`ww_result_SARS_CoV_2_Zurich`), and added the number of positive droplets to the influenza example data (#66, #71).
