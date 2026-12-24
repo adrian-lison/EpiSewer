@@ -42,7 +42,7 @@ To find breaking changes, look at exported functions in particular: removed or r
 
 - Add entries under the top heading `# EpiSewer (development version)`. If the top heading is a released version, add a new development version heading above it.
 - Use the existing subsections (Breaking changes, Model, Model fitting, User interface and plotting, Bug fixes, Documentation and data), and omit empty ones.
-- Be concise. Cover all breaking changes and other important changes for users, and group related changes into one bullet. Leave out CI, linting, tests, developer tooling, and fixes to features that were never released.
+- Be concise. Cover all breaking changes, including those described in the vignette, and other important changes for users, and group related changes into one bullet. Leave out CI, linting, tests, developer tooling, and fixes to features that were never released.
 - For bug fixes that affect results, state what was wrong and which results are affected.
 - Add the PR number (`(#99)`) only if it is known. Never guess it.
 
@@ -50,7 +50,7 @@ To find breaking changes, look at exported functions in particular: removed or r
 
 This vignette shows users how to update their code. Most branches do not need a new entry.
 
-- Include only the really important breaking changes from the user interface perspective. Everything else belongs in `NEWS.md` only.
+- Include only the really important breaking changes from the user interface perspective. They are listed in `NEWS.md` as well: the vignette explains them in more detail and never replaces the `NEWS.md` entry. Less important breaking changes and all other changes are only listed in `NEWS.md`.
 - Order from newest to oldest, both the version sections and the changes within them. Add new entries at the top of `## Development version`, and create that section if it is missing.
 - Give each change its own `###` heading that states what is different now, followed by a short explanation of what changed and why.
 - If users have to edit their code, show short code examples under "Before:" and "Now:".
