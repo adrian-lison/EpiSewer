@@ -1,6 +1,6 @@
 ---
 name: final-check
-description: Final full check of the current branch before it is handed back. Styles and lints the R files changed since the branch split off develop (plus uncommitted work), checks that generated docs and Stan metadata are up to date, then runs R CMD build and R CMD check on the tarball and builds the full pkgdown site. Commits its own fixes as a separate commit if the tree was clean, and reports all failures, warnings and notes. Use when the user asks for a final check or a final full check.
+description: Final full check of the current branch before it is handed back. Styles and lints the R files changed since the branch split off develop (plus uncommitted work), checks that generated docs and Stan metadata are up to date, updates NEWS.md and the "What has changed" vignette, then runs R CMD build and R CMD check on the tarball and builds the full pkgdown site. Commits its own changes separately if the tree was clean, and reports all failures, warnings and notes. Use when the user asks for a final check or a final full check.
 argument-hint: "[lint-only] [--base REF]"
 ---
 
@@ -8,12 +8,12 @@ argument-hint: "[lint-only] [--base REF]"
 
 Run the steps below in order, from the repo root. Arguments: `$ARGUMENTS`
 
-- If the arguments contain `lint-only`, run only steps 0, 1 and 5 (with the same commit rules), then report.
-- If they contain `--base REF`, pass it to `lint-changed` and use REF as the base in step 2.
+- If the arguments contain `lint-only`, run only steps 0, 1 and 6 (with the same commit rules), then report.
+- If they contain `--base REF`, pass it to `lint-changed` and use REF as the base in steps 2 and 3.
 
 ## 0. Record the starting state
 
-Run `git status --porcelain` and note whether the working tree is **clean** (no output). This decides in step 5 whether the check's own changes get committed. Uncommitted or untracked work from before the check makes the tree not clean.
+Run `git status --porcelain` and note whether the working tree is **clean** (no output). This decides in step 6 whether the check's own changes get committed. Uncommitted or untracked work from before the check makes the tree not clean.
 
 ## 1. Style and lint the changed files
 
@@ -32,7 +32,36 @@ Run `git status --porcelain` and note whether the working tree is **clean** (no 
 - README: if `README.Rmd` changed since the base (`git diff --name-only <merge-base> -- README.Rmd`), render it only to check that it works: `Rscript -e 'rmarkdown::render("README.Rmd", output_format = "github_document"); unlink("README.html")'`. Then discard the rendered output with `git restore README.md man/figures`, and delete any new untracked files in `man/figures/`. The rendered README is never committed.
 - Stan: if anything under `inst/stan/` changed since the base, run the fast syntax check `$CMDSTAN/bin/stanc --include-paths=inst/stan inst/stan/EpiSewer_main.stan --o=/tmp/check.hpp`, then `Rscript docker/prepare_docker.R`. If `stan_digest.txt` or the `scalar_*_vars.txt` files change, the metadata was stale.
 
-## 3. R CMD build and R CMD check
+## 3. NEWS.md and the "What has changed" vignette
+
+Review all changes since the base (`git log <merge-base>..HEAD`, `git diff <merge-base>`, plus uncommitted work) and check whether `NEWS.md` and `vignettes/what-has-changed.Rmd` cover them. Add what is missing and correct entries that the branch has made outdated. If nothing is relevant for users, leave both files unchanged and say so in the report. Follow the language guide (`.devenv/sbx/language-guide.md`).
+
+To find breaking changes, look at exported functions in particular: removed or renamed functions and arguments, changed defaults, and changed meaning or output. Verify each claim against the code, not only against commit messages.
+
+**`NEWS.md`**
+
+- Add entries under the top heading `# EpiSewer (development version)`. If the top heading is a released version, add a new development version heading above it.
+- Use the existing subsections (Breaking changes, Model, Model fitting, User interface and plotting, Bug fixes, Documentation and data), and omit empty ones.
+- Be concise. Cover all breaking changes and other important changes for users, and group related changes into one bullet. Leave out CI, linting, tests, developer tooling, and fixes to features that were never released.
+- For bug fixes that affect results, state what was wrong and which results are affected.
+- Add the PR number (`(#99)`) only if it is known. Never guess it.
+
+**`vignettes/what-has-changed.Rmd`**
+
+This vignette shows users how to update their code. Most branches do not need a new entry.
+
+- Include only the really important breaking changes from the user interface perspective. Everything else belongs in `NEWS.md` only.
+- Order from newest to oldest, both the version sections and the changes within them. Add new entries at the top of `## Development version`, and create that section if it is missing.
+- Give each change its own `###` heading that states what is different now, followed by a short explanation of what changed and why.
+- If users have to edit their code, show short code examples under "Before:" and "Now:".
+- If only a default has changed, do not use "Before:" and "Now:", because this can look like a recommendation to undo the change. Instead, show one code block under "The new default is equivalent to:". Encourage users to keep the new default, and mention how to return to the old setting only in the text, e.g. for cases where comparability with earlier results is important.
+- Warn explicitly if existing code still runs but now behaves differently.
+- Do not remind users to run `sewer_compile()`, as the model is recompiled automatically when needed.
+- Code is only shown and never executed (`{r, eval = FALSE}`). Run the new "Now:" and default examples once yourself to check that they work.
+
+If the vignette was changed, rerun `lint-changed` from step 1.
+
+## 4. R CMD build and R CMD check
 
 Build and check in a temporary directory, so no tarball or `.Rcheck` folder lands in the repo:
 
@@ -45,7 +74,7 @@ cd "$tmp" && R CMD build "$repo" && R CMD check --no-manual EpiSewer_*.tar.gz
 - `--no-manual` skips the PDF manual, which needs LaTeX. Drop it when `pdflatex` is available.
 - Afterwards, read `$tmp/EpiSewer.Rcheck/00check.log`. On failures, also read `00install.out` and `tests/testthat.Rout.fail` there.
 
-## 4. Full pkgdown site
+## 5. Full pkgdown site
 
 ```bash
 Rscript -e 'pkgdown::build_site_github_pages(install = TRUE)'
@@ -54,15 +83,16 @@ Rscript -e 'pkgdown::build_site_github_pages(install = TRUE)'
 - Output goes to `docs/`, which is gitignored.
 - The build writes plot files into `vignettes/figures/`. Unless the user asked to re-render the vignettes, restore changed files there with `git restore vignettes/figures` and delete new untracked ones, so they do not end up in a commit.
 
-## 5. Commit the check's changes
+## 6. Commit the check's changes
 
 Decide by the state recorded in step 0:
 
-- **Clean at the start, and the check changed files:** commit them as one separate commit.
-  1. Stage everything except plot files and temporary vignettes: `git add -A -- . ':!vignettes/figures' ':!vignettes/local'`.
-  2. Review `git diff --cached --stat`. Unstage anything that is not a result of the check, such as build outputs or compiled executables.
-  3. Commit with the subject `Style, lint and regenerate docs (final check)`. In the body, list briefly what was done, such as restyled files, lint fixes and regenerated `man/` pages. Do not add AI attribution lines.
-  4. Commit even if step 3 or 4 failed: their failures are not caused by these fixes. Report the failures clearly.
+- **Clean at the start, and the check changed files:** commit them separately from the earlier work, in up to two commits.
+  1. If step 3 changed `NEWS.md` or the vignette, commit these files first: `git add NEWS.md vignettes/what-has-changed.Rmd`, with the subject `Update NEWS.md` or `Update NEWS.md and breaking changes vignette`.
+  2. Stage everything else except plot files and temporary vignettes: `git add -A -- . ':!vignettes/figures' ':!vignettes/local'`.
+  3. Review `git diff --cached --stat`. Unstage anything that is not a result of the check, such as build outputs or compiled executables.
+  4. If anything is staged, commit with the subject `Style, lint and regenerate docs (final check)`. In the body, list briefly what was done, such as restyled files, lint fixes and regenerated `man/` pages. Do not add AI attribution lines.
+  5. Commit even if step 4 or 5 failed: their failures are not caused by these fixes. Report the failures clearly.
 - **Clean at the start, and the check changed nothing:** do not commit.
 - **Not clean at the start:** do not commit. Styler also restyled the earlier uncommitted work, so the check's changes cannot be separated from it. Report what the check changed and let the user decide.
 
@@ -72,14 +102,15 @@ In every case:
 - Never amend, squash or rebase existing commits.
 - Never commit `vignettes/figures/` or `vignettes/local/`.
 
-## 6. Report
+## 7. Report
 
 Give a short summary with one line per step:
 
 - Step 1: files restyled, lints fixed (count and kind), any lints left.
 - Step 2: whether docs, README or Stan metadata were stale, and which files changed.
-- Step 3: the final `Status:` line of `00check.log`, and every ERROR, WARNING and NOTE with its text.
-- Step 4: whether the site built, and any warnings.
-- Step 5: the commit hash and subject, or why nothing was committed.
+- Step 3: the entries added or changed in `NEWS.md` and the vignette, so the user can review the wording, or that no update was needed.
+- Step 4: the final `Status:` line of `00check.log`, and every ERROR, WARNING and NOTE with its text.
+- Step 5: whether the site built, and any warnings.
+- Step 6: the hash and subject of each commit, or why nothing was committed.
 
 End with `git status --short`, so any changes left uncommitted are visible.
