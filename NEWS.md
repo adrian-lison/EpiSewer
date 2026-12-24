@@ -1,6 +1,6 @@
 # EpiSewer (development version)
 
-This version improves the modeling of digital PCR (dPCR) measurements, adds a Docker backend for model fitting, and fixes several bugs, including one that affected growth rate estimates. After updating, recompile the model via `sewer_compile()`.
+This version improves the modeling of digital PCR (dPCR) measurements, adds a Docker backend for model fitting, and fixes several bugs, including one that affected growth rate estimates.
 
 ## Breaking changes
 

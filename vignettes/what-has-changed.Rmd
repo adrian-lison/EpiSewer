@@ -9,9 +9,6 @@ breaking changes and shows how to update your code, starting with the most recen
 version. For a complete list of changes, including new features and bug fixes,
 see the [changelog](https://adrian-lison.github.io/EpiSewer/news/index.html).
 
-💡 Remember to run `sewer_compile()` after updating the package, as the model
-usually has to be recompiled for a new version.
-
 ## Development version
 
 ### The noise distribution is specified in the noise component
@@ -100,44 +97,37 @@ to `noise_estimate_dPCR_params()`.
 
 `EpiSewer` now accounts for outliers in the measurements by default, because
 unusually high concentrations can otherwise distort the estimated transmission
-dynamics. This means that results can differ from earlier versions even if your
-code stays the same. If you prefer not to model outliers, you now have to specify
-this explicitly.
+dynamics.
 
-Before:
+The new default is equivalent to:
 
 ```{r, eval = FALSE}
-model_sampling() # did not model outliers
+model_sampling(outliers = outliers_estimate())
 ```
 
-Now:
-
-```{r, eval = FALSE}
-model_sampling(outliers = outliers_none())
-```
+We recommend using the new default, so you don't have to change your code. Note
+that results can differ from earlier versions, however. If close comparability
+with earlier results is important, you can still turn off the outlier model via
+`outliers_none()`.
 
 ## Version 0.0.4
 
 ### Gaussian processes are the default smoothing prior for Rt
 
 The effective reproduction number is now smoothed using Gaussian processes by
-default, which is faster and gives more robust estimates in real time. Previously,
-smoothing splines were used. You can still select the splines explicitly.
+default, which is faster and gives more robust estimates in real time than the
+smoothing splines used previously.
 
-Before:
-
-```{r, eval = FALSE}
-model_infections() # used R_estimate_splines()
-```
-
-Now:
+The new default is equivalent to:
 
 ```{r, eval = FALSE}
-model_infections(R = R_estimate_splines())
+model_infections(R = R_estimate_gp())
 ```
 
-Note that `R_estimate_splines()` was also revised in this version (see below), so
-its results will not be identical to those from earlier versions.
+We recommend using the new default here as well. Smoothing splines are still
+available via `R_estimate_splines()`, but they were also revised in this version
+(see below), so their results will not be identical to those from earlier
+versions.
 
 ### Arguments of the Rt smoothing priors have new names
 
