@@ -21,13 +21,15 @@ run <- function(command, args) {
 }
 
 # PRs merged into develop or main that contain the commit. PRs between develop
-# and main only sync the branches, so they are never the source of an entry.
+# and main (including those of the release workflows) only sync the branches, so
+# they are never the source of an entry.
 find_prs <- function(commit) {
   jq <- paste(
     ".[] | select(.merged_at != null)",
     '| select(.base.ref == "develop" or .base.ref == "main")',
     "| select((.head.repo.full_name != .base.repo.full_name)",
     'or (.head.ref != "develop" and .head.ref != "main"))',
+    '| select(.head.ref | test("^(release|start-dev)/v[0-9.]+$") | not)',
     '| "\\(.number) \\(.base.ref)"'
   )
   out <- run("gh", c(

@@ -44,7 +44,7 @@ To find breaking changes, look at exported functions in particular: removed or r
 
 **`NEWS.md`**
 
-- Add entries under the top heading `# EpiSewer (development version)`. If the top heading is a released version, add a new development version heading above it.
+- Add entries under the top heading `# EpiSewer (development version)`. If the top heading is a released version, add a new development version heading above it. On a hotfix branch whose version is already higher than on `host/main`, add them under the heading of this new version instead.
 - Use the existing subsections (Breaking changes, Model, Model fitting, User interface and plotting, Bug fixes, Documentation and data), and omit empty ones.
 - Be concise. Cover all breaking changes, including those described in the vignette, and other important changes for users, and group related changes into one bullet. Leave out CI, linting, tests, developer tooling, and fixes to features that were never released.
 - For bug fixes that affect results, state what was wrong and which results are affected.
@@ -116,6 +116,6 @@ Give a short summary with one line per step:
 - Step 4: the final `Status:` line of `00check.log`, and every ERROR, WARNING and NOTE with its text.
 - Step 5: whether the site built, and any warnings.
 - Step 6: the hash and subject of each commit, or why nothing was committed.
-- The base that was used. For a hotfix, also remind the user to merge `main` back into `develop` with a merge commit after the PR has been merged.
+- The base that was used. For a hotfix, also say whether the version in `DESCRIPTION` is higher than on `host/main`, which is required if package code changed. Remind the user to run the workflow "Publish release" on `main` after the PR has been merged, and to merge the PR it opens into `develop` with a merge commit.
 
 End with `git status --short`, so any changes left uncommitted are visible.

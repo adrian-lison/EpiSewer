@@ -10,6 +10,61 @@ R code files have one of three prefixes:
 -   `sewer_`: Model-specific functions and information
 -   `utils_`: General utility code, not specific to the modeling
 
+## Versions and releases
+
+Features are merged into `develop`, and `main` only receives releases and
+hotfixes. Every PR into `main` that changes package code comes with a new
+version, so that a version number identifies exactly one state of the code.
+PRs that only change documentation or CI do not need a new version.
+
+On `develop`, the version has a fourth component (e.g. `0.1.0.9000`), which
+marks unreleased code. Feature PRs do not change the version, but add their
+user-facing changes to `NEWS.md` under `# EpiSewer (development version)`.
+
+Until version 1.0.0, we use the following convention:
+
+- **Patch** (0.1.1): bug fixes only
+- **Minor** (0.2.0): new features or breaking changes. Breaking changes are
+  listed first in `NEWS.md`.
+
+### Making a release
+
+1. Run the workflow "Prepare release" on `develop` and select `patch`, `minor`
+   or `major`. It sets the version on a new branch `release/vX.Y.Z` and opens a
+   PR into `main` with the entries from `NEWS.md`.
+2. Merge the PR with a merge commit (no squash or rebase), so that the branches
+   do not diverge.
+3. If the Stan model or the Docker image has changed, wait for the workflow
+   "Publish docker backend" and merge its PR with the new Docker digest.
+4. Run the workflow "Publish release" on `main`. It tags `main`, creates the
+   GitHub release, and opens a PR into `develop` that merges `main` back and
+   sets the next development version. Merge this PR with a merge commit as well.
+
+If a feature branch was started before the release, please check after merging
+`develop` into it that its `NEWS.md` entries are still under the development
+version.
+
+### Making a hotfix
+
+1. Create a branch `hotfix/<name>` from `main`, fix the bug, and describe the
+   fix in `NEWS.md` under a new top heading `# EpiSewer (development version)`.
+2. Run `Rscript .github/scripts/release.R bump patch` and commit the changes.
+3. Open a PR into `main`, and continue with step 2 of a normal release.
+
+### Merging `main` back manually
+
+If a hotfix conflicts with changes on `develop`, "Publish release" still creates
+the release, but cannot open the PR into `develop`. In this case, merge `main`
+on a new branch from `develop`. The script resolves the conflicts in the version
+and in `NEWS.md`, and all other conflicts must be resolved by hand:
+
+```bash
+git fetch origin
+git switch --no-track -c start-dev/vX.Y.Z.9000 origin/develop
+git merge --no-ff --no-commit origin/main
+Rscript .github/scripts/release.R start-dev origin/main
+```
+
 ## Model components and modeldata
 
 ### Model components

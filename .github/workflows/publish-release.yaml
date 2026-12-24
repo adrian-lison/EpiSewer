@@ -1,0 +1,168 @@
+# Manual run on main, after a release or hotfix PR has been merged: tags main,
+# creates the GitHub release from NEWS.md, and opens a PR that merges main back
+# into develop and sets the next development version.
+on:
+  workflow_dispatch:
+
+name: Publish release
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: publish-release
+
+jobs:
+  publish-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check branch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run this workflow on main"
+          exit 1
+
+      # git blame needs the full history. Credentials are not persisted: the
+      # tag is pushed with the app token
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
+        with:
+          use-public-rspm: true
+
+      # The numbers are only added to the release notes, not committed. This is
+      # needed for hotfixes, whose PR number is not known before merging.
+      - name: Get version and release notes
+        id: notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          Rscript .github/scripts/add_news_pr_numbers.R
+          Rscript .github/scripts/release.R notes > "$RUNNER_TEMP/notes.md"
+          version="$(sed -n 's/^Version: *//p' DESCRIPTION)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # a tag on the same commit is left over from a failed run
+      - name: Check that the version has not been released
+        env:
+          VERSION: ${{ steps.notes.outputs.version }}
+        run: |
+          tagged="$(git rev-parse --quiet --verify "refs/tags/v$VERSION^{commit}" || true)"
+          if [ -n "$tagged" ] && [ "$tagged" != "$GITHUB_SHA" ]; then
+            echo "::error::v$VERSION has already been released. Every release needs a new version."
+            exit 1
+          fi
+
+      # the package only works with the docker image in inst/docker_digest.txt,
+      # which is updated by a separate PR after the image has been built
+      - name: Check that the docker digest is up to date
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          run="$(gh run list --workflow publish-docker.yml --branch main --limit 1 \
+            --json status,conclusion,url --jq '.[] | "\(.status) \(.conclusion) \(.url)"')"
+          case "$run" in
+            "" | "completed success "*) ;;
+            *)
+              echo "::error::The last run of \"Publish docker backend\" has not succeeded (yet): $run"
+              exit 1
+              ;;
+          esac
+          pr="$(gh pr list --base main --head update-docker-digest --state open \
+            --json url --jq '.[].url')"
+          if [ -n "$pr" ]; then
+            echo "::error::Merge the PR with the new docker digest first: $pr"
+            exit 1
+          fi
+
+      - name: Create app token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Tag main and create release
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          VERSION: ${{ steps.notes.outputs.version }}
+        run: |
+          gh auth setup-git
+          git tag --force "v$VERSION" "$GITHUB_SHA"
+          git push origin "refs/tags/v$VERSION"
+          gh release create "v$VERSION" --verify-tag \
+            --title "EpiSewer v$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+
+  # separate job, so that it can be rerun on its own if it fails
+  start-dev-version:
+    needs: publish-release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: develop
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
+        with:
+          use-public-rspm: true
+
+      # Conflicts in the version and the development sections are resolved by
+      # the script. It is taken from main, where it is up to date.
+      - name: Merge main and set development version
+        id: merge
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git show "$GITHUB_SHA:.github/scripts/release.R" > "$RUNNER_TEMP/release.R"
+
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" HEAD; then
+            git merge --no-ff --no-commit "$GITHUB_SHA" || git rev-parse --verify MERGE_HEAD
+          fi
+          version="$(Rscript "$RUNNER_TEMP/release.R" start-dev "$GITHUB_SHA")"
+          git add DESCRIPTION NEWS.md vignettes/what-has-changed.Rmd
+          if [ -n "$(git ls-files --unmerged)" ]; then
+            git diff --name-only --diff-filter=U
+            echo "::error::The release is published, but main cannot be merged into develop automatically. Merge it manually as described in CONTRIBUTING.md."
+            exit 1
+          fi
+          git commit -m "Merge main into develop and set version to $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # unlike GITHUB_TOKEN, a PR opened with this token triggers the other
+      # workflows (R-CMD-check, lint, ...)
+      - name: Create app token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # peter-evans/create-pull-request is not used here, because it does not
+      # keep merge commits
+      - name: Create pull request
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          VERSION: ${{ steps.merge.outputs.version }}
+        run: |
+          body="$RUNNER_TEMP/body.md"
+          cat > "$body" <<END_OF_BODY
+          Merges \`main\` back into \`develop\` after the release and sets the version to $VERSION.
+
+          - **Use a merge commit** (no squash or rebase), so that \`main\` and \`develop\` do not diverge.
+          - Please check \`NEWS.md\` and \`vignettes/what-has-changed.Rmd\`: the development version should only contain entries that were not part of the release.
+          END_OF_BODY
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/start-dev/v$VERSION"
+          gh pr create --base develop --head "start-dev/v$VERSION" \
+            --title "Start development version $VERSION" --body-file "$body"
