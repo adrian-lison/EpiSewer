@@ -3,6 +3,10 @@
 R, CmdStan and all package dependencies live in the conda env `/opt/episewer-env`, which is already on `PATH`. `CMDSTAN` is set. Do not use `conda activate`, and do not create a new environment.
 
 - Before starting new work, run `git fetch host` and create a local branch with a suitable name from `host/develop`: `git switch --no-track -c <name> host/develop`. Commit your work to that branch in the local clone.
+- If the user asks for a **hotfix**, use `main` as the reference instead of `develop`: `git switch --no-track -c hotfix/<name> host/main`.
+  - Always use the prefix `hotfix/`, because the final check and `lint-changed` use it to select `host/main` as the base.
+  - Keep the change minimal, and do not merge or cherry-pick anything from `develop`.
+  - When you hand back the work, remind the user to merge the PR into `main` and then `main` back into `develop` with a merge commit (no squash or cherry-pick), so that `develop` gets the fix and its `NEWS.md` entry gets the right PR number.
 - Never push, to `host` or `origin`. `host` is a read-only mount, and the user fetches your branches from the clone.
 - Keep commit messages short and to the point. Focus on what the change does, not which issue it addresses. Don't reference issue numbers in commit messages.
 
@@ -30,7 +34,7 @@ R, CmdStan and all package dependencies live in the conda env `/opt/episewer-env
 **Linting and style**
 - After editing an R file, run `Rscript -e 'lintr::lint("R/<file>.R")'` and `Rscript -e 'styler::style_file("R/<file>.R")'`.
 - Fix the lints you introduced. Do not restyle files you did not touch.
-- All changed files at once (since the branch split off `develop`, plus uncommitted work): `.claude/skills/final-check/lint-changed`. Add `--dry` to only report what styler would change.
+- All changed files at once (since the branch split off `develop`, or `main` for `hotfix/` branches, plus uncommitted work): `.claude/skills/final-check/lint-changed`. Add `--dry` to only report what styler would change.
 - Repo-wide: `lintr::lint_package()`. It uses the repo `.lintr` config.
 
 **pkgdown site (README and vignettes in the browser)**

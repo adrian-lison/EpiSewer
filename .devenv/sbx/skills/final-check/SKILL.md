@@ -1,6 +1,6 @@
 ---
 name: final-check
-description: Final full check of the current branch before it is handed back. Styles and lints the R files changed since the branch split off develop (plus uncommitted work), checks that generated docs and Stan metadata are up to date, updates NEWS.md and the "What has changed" vignette, then runs R CMD build and R CMD check on the tarball and builds the full pkgdown site. Commits its own changes separately if the tree was clean, and reports all failures, warnings and notes. Use when the user asks for a final check or a final full check.
+description: Final full check of the current branch before it is handed back. Styles and lints the R files changed since the branch split off develop, or main for hotfix branches (plus uncommitted work), checks that generated docs and Stan metadata are up to date, updates NEWS.md and the "What has changed" vignette, then runs R CMD build and R CMD check on the tarball and builds the full pkgdown site. Commits its own changes separately if the tree was clean, and reports all failures, warnings and notes. Use when the user asks for a final check or a final full check.
 argument-hint: "[lint-only] [--base REF]"
 ---
 
@@ -9,7 +9,9 @@ argument-hint: "[lint-only] [--base REF]"
 Run the steps below in order, from the repo root. Arguments: `$ARGUMENTS`
 
 - If the arguments contain `lint-only`, run only steps 0, 1 and 6 (with the same commit rules), then report.
-- If they contain `--base REF`, pass it to `lint-changed` and use REF as the base in steps 2 and 3.
+- The base is `host/develop`, or `host/main` if the current branch is named `hotfix/...`. `lint-changed` selects it automatically and prints it as `Base:`. Use the same base and merge base in steps 2 and 3.
+- If the arguments contain `--base REF`, pass it to `lint-changed` and use REF as the base instead.
+- If the user calls the work a hotfix but the branch has no `hotfix/` prefix, use `--base host/main`.
 
 ## 0. Record the starting state
 
@@ -21,7 +23,7 @@ Run `git status --porcelain` and note whether the working tree is **clean** (no 
 .claude/skills/final-check/lint-changed
 ```
 
-- It collects the `.R`, `.Rmd`, `.qmd` and `.Rprofile` files changed since the merge base with `host/develop` (falling back to `develop`, then `origin/develop`), plus uncommitted and untracked files. It restyles them in place with styler and lints them with lintr, using the repo's `.lintr`.
+- It collects the `.R`, `.Rmd`, `.qmd` and `.Rprofile` files changed since the merge base with the base branch (falling back to the local branch, then the one on `origin`), plus uncommitted and untracked files. It restyles them in place with styler and lints them with lintr, using the repo's `.lintr`.
 - Fix every reported lint by editing the code, then rerun the script until it reports no lints. The lint job in CI fails on any lint, so pre-existing lints in changed files need fixing too.
 - Do not silence lints with `# nolint` or by changing `.lintr`, unless a lint cannot reasonably be fixed. Then ask the user first.
 - Only the changed files are touched. Do not restyle or lint-fix other files.
@@ -35,6 +37,8 @@ Run `git status --porcelain` and note whether the working tree is **clean** (no 
 ## 3. NEWS.md and the "What has changed" vignette
 
 Review all changes since the base (`git log <merge-base>..HEAD`, `git diff <merge-base>`, plus uncommitted work) and check whether `NEWS.md` and `vignettes/what-has-changed.Rmd` cover them. Add what is missing and correct entries that the branch has made outdated. If nothing is relevant for users, leave both files unchanged and say so in the report. Follow the language guide (`.devenv/sbx/language-guide.md`).
+
+If one of the two files does not exist at the base of a hotfix, do not create it, because this would conflict with the version on `develop`. Give the proposed entry in the report instead.
 
 To find breaking changes, look at exported functions in particular: removed or renamed functions and arguments, changed defaults, and changed meaning or output. Verify each claim against the code, not only against commit messages.
 
@@ -112,5 +116,6 @@ Give a short summary with one line per step:
 - Step 4: the final `Status:` line of `00check.log`, and every ERROR, WARNING and NOTE with its text.
 - Step 5: whether the site built, and any warnings.
 - Step 6: the hash and subject of each commit, or why nothing was committed.
+- The base that was used. For a hotfix, also remind the user to merge `main` back into `develop` with a merge commit after the PR has been merged.
 
 End with `git status --short`, so any changes left uncommitted are visible.
