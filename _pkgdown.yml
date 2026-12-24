@@ -22,6 +22,7 @@ articles:
   - detailed-example
   - cmdstan-installation
   - docker-backend
+  - what-has-changed
 - title: Modeling details
   navbar: Modeling details
   contents:

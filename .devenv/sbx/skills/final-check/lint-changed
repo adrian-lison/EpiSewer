@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Style (styler) and lint (lintr) the R files changed on the current branch:
-# everything since its merge base with develop, plus uncommitted and untracked
-# (not gitignored) files. Covers .R, .Rmd, .qmd and .Rprofile files, and
-# mirrors the lint and style jobs in .github/workflows/lint.yaml: styler skips
-# data-raw/, and lintr only checks the folders lintr::lint_package() covers.
+# everything since its merge base with develop (or with main, for branches named
+# hotfix/*), plus uncommitted and untracked (not gitignored) files. Covers .R,
+# .Rmd, .qmd and .Rprofile files, and mirrors the lint and style jobs in
+# .github/workflows/lint.yaml: styler skips data-raw/, and lintr only checks the
+# folders lintr::lint_package() covers.
 #
 # Usage: lint-changed [--base REF] [--dry]
 #   --base REF  compare against REF instead of the first existing one of
-#               host/develop, develop, origin/develop
+#               host/develop, develop, origin/develop (main for hotfix/*)
 #   --dry       only report files that styler would change; do not modify them
 #
 # Exit status: 0 if all files are styled and lint-free, 1 if lints remain (or,
@@ -20,7 +21,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --base) base="${2:?--base needs a ref}"; shift 2 ;;
     --dry) dry=1; shift ;;
-    -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "lint-changed: unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -28,11 +29,15 @@ done
 cd "$(git rev-parse --show-toplevel)"
 
 if [ -z "$base" ]; then
-  for ref in host/develop develop origin/develop; do
+  case "$(git branch --show-current)" in
+    hotfix/*) target=main ;;
+    *) target=develop ;;
+  esac
+  for ref in "host/$target" "$target" "origin/$target"; do
     if git rev-parse --verify -q "$ref^{commit}" >/dev/null; then base="$ref"; break; fi
   done
 fi
-[ -n "$base" ] || { echo "lint-changed: no develop branch found; pass --base REF" >&2; exit 2; }
+[ -n "$base" ] || { echo "lint-changed: no $target branch found; pass --base REF" >&2; exit 2; }
 git rev-parse --verify -q "$base^{commit}" >/dev/null ||
   { echo "lint-changed: not a valid ref: $base" >&2; exit 2; }
 mb="$(git merge-base "$base" HEAD)"
