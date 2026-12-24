@@ -54,9 +54,8 @@ This vignette shows users how to update their code. Most branches do not need a 
 - Order from newest to oldest, both the version sections and the changes within them. Add new entries at the top of `## Development version`, and create that section if it is missing.
 - Give each change its own `###` heading that states what is different now, followed by a short explanation of what changed and why.
 - If users have to edit their code, show short code examples under "Before:" and "Now:".
-- If only a default has changed, do not use "Before:" and "Now:", because this can look like a recommendation to undo the change. Instead, show one code block under "The new default is equivalent to:". Encourage users to keep the new default, and mention how to return to the old setting only in the text, e.g. for cases where comparability with earlier results is important.
+- If only a default has changed, do not use "Before:" and "Now:", because this can look like a recommendation to undo the change. Instead, show one code block under "The new default is equivalent to:". Mention how to return to the old setting only in the text, e.g. for cases where comparability with earlier results is important.
 - Warn explicitly if existing code still runs but now behaves differently.
-- Do not remind users to run `sewer_compile()`, as the model is recompiled automatically when needed.
 - Code is only shown and never executed (`{r, eval = FALSE}`). Run the new "Now:" and default examples once yourself to check that they work.
 
 If the vignette was changed, rerun `lint-changed` from step 1.
