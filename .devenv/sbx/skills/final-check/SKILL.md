@@ -49,7 +49,7 @@ To find breaking changes, look at exported functions in particular: removed or r
 - Be concise. Cover all breaking changes, including those described in the vignette, and other important changes for users, and group related changes into one bullet. Leave out CI, linting, tests, developer tooling, and fixes to features that were never released.
 - For bug fixes that affect results, state what was wrong and which results are affected.
 - Do not add PR numbers to new entries. The workflow `news-pr-numbers.yaml` adds them after the PR has been merged. Keep existing numbers.
-- Write each entry on a single line, and do not reword entries from earlier PRs that have no number yet. The workflow uses the commit that last changed the line to find the PR.
+- Write each entry on a single line, and, if possible, avoid rewording entries from earlier PRs that have no number yet. The workflow uses the commit that last changed the line to find the PR.
 
 **`vignettes/what-has-changed.Rmd`**
 
