@@ -20,11 +20,13 @@ sampler_stan_pathfinder(
 }
 \arguments{
 \item{draws}{(positive integer) Number of draws to return after performing
-pareto smooted importance sampling (PSIS). This should be smaller than
-\code{single_path_draws * num_paths} (future versions of CmdStan will throw a
-warning).}
+Pareto smoothed importance sampling (PSIS). This should be smaller than
+\code{single_path_draws * num_paths}.}
 
-\item{num_paths}{(positive integer) Number of single pathfinders to run.}
+\item{num_paths}{(positive integer) Number of single pathfinders to run. The
+default is \code{4}. The paths are run sequentially unless the model was
+compiled with \code{cpp_options = list(stan_threads = TRUE)} and \code{threads} is set, so running multiple paths in parallel requires
+both.}
 
 \item{single_path_draws}{(positive integer) Number of draws a single
 pathfinder should return. The number of draws PSIS sampling samples from
@@ -36,18 +38,19 @@ for LBFGS.}
 \item{num_elbo_draws}{(positive integer) Number of draws to make when
 calculating the ELBO of the approximation at each iteration of LBFGS.}
 
-\item{psis_resample}{(logical) Whether to perform pareto smoothed importance sampling.
+\item{psis_resample}{(logical) Whether to perform Pareto smoothed importance sampling.
 If \code{TRUE}, the number of draws returned will be equal to \code{draws}.
 If \code{FALSE}, the number of draws returned will be equal to \code{single_path_draws * num_paths}.}
 
-\item{seed}{(positive integer(s)) A seed for the (P)RNG to pass to CmdStan.
-In the case of multi-chain sampling the single \code{seed} will automatically be
-augmented by the the run (chain) ID so that each chain uses a different
-seed. The exception is the transformed data block, which defaults to using
-same seed for all chains so that the same data is generated for all chains
-if RNG functions are used. The only time \code{seed} should be specified as a
-vector (one element per chain) is if RNG functions are used in transformed
-data and the goal is to generate \emph{different} data for each chain.}
+\item{seed}{(non-negative integer(s)) A seed for the (P)RNG to pass to
+CmdStan. In the case of multi-chain sampling the single \code{seed} will
+automatically be augmented by the run (chain) ID so that each chain uses a
+different seed. The exception is the transformed data block, which defaults
+to using same seed for all chains so that the same data is generated for
+all chains if RNG functions are used. The only time \code{seed} should be
+specified as a vector (one element per chain) is if RNG functions are used
+in transformed data and the goal is to generate \emph{different} data for each
+chain.}
 
 \item{refresh}{(non-negative integer) The number of iterations between
 printed screen updates. If \code{refresh = 0}, only error messages will be

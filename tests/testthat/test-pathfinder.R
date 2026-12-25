@@ -1,4 +1,3 @@
-
 test_that("Default model can be fitted with Pathfinder", {
   job <- EpiSewer(
     data = ww_data_SARS_CoV_2_Zurich,
@@ -10,8 +9,7 @@ test_that("Default model can be fitted with Pathfinder", {
   )
   job <- suppressWarnings(test_run(job))
   expect_true(check_result_valid(job))
-}
-)
+})
 
 test_that("Default model can be fitted with Pathfinder initialization", {
   job <- EpiSewer(
@@ -24,5 +22,4 @@ test_that("Default model can be fitted with Pathfinder initialization", {
   )
   job <- suppressWarnings(test_run(job))
   expect_true(check_result_valid(job))
-}
-)
+})

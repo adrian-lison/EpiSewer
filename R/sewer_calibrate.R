@@ -1,6 +1,6 @@
 #' Compute crude estimate of load by date of infections
 #'
-#' @description The function smoothes the measured loads using a loess smoother
+#' @description The function smooths the measured loads using a loess smoother
 #'   on the log scale and shifts them backward by the mean total delay to obtain
 #'   a crude estimate of the loads by date of infection. This is useful for
 #'   different calibration purposes, such as determining a suitable
@@ -30,8 +30,7 @@ get_load_curve_crude <- function(
     measured_concentrations, measure_to_sample, sample_to_date, flow,
     total_delay_dist, max_shift = NULL, T_start_date, impute_zero = NA,
     impute_zero_runs = FALSE,
-    interpolate = TRUE, loess_window = 56, plot_smoothed_curve = FALSE
-    ) {
+    interpolate = TRUE, loess_window = 56, plot_smoothed_curve = FALSE) {
   # Estimate total delay between infections and concentration at sampling site
   total_delay <- round(dist_mean(total_delay_dist))
 
@@ -43,7 +42,7 @@ get_load_curve_crude <- function(
   )
   loads[, load := concentration * flow]
 
-  load_all_dates <- seq(min(loads$date, na.rm = T), max(loads$date, na.rm = T), 1)
+  load_all_dates <- seq(min(loads$date, na.rm = TRUE), max(loads$date, na.rm = TRUE), 1)
 
   # cumulative load count
   setorderv(loads, "date")
@@ -56,14 +55,14 @@ get_load_curve_crude <- function(
   } else if (impute_zero > 0) {
     if (impute_zero_runs) {
       n_run <- 0
-      for (t in nrow(loads):1) { # backward in time
+      for (t in rev(seq_len(nrow(loads)))) { # backward in time
         if (loads[t, concentration] == 0) {
           n_run <- n_run + 1
           # if n zeros have been observed in a row, the posterior expectation
           # for the concentration will be 1/(LOD_expected_scale*n)
-          loads[t, concentration := impute_zero/n_run]
+          loads[t, concentration := impute_zero / n_run]
         } else {
-            n_run <- 0
+          n_run <- 0
         }
       }
     } else {
@@ -80,7 +79,7 @@ get_load_curve_crude <- function(
     load = mean(load, na.rm = TRUE),
     load_cum = max(load_cum, na.rm = TRUE),
     detect = max(detect, na.rm = TRUE)
-    ), by = date]
+  ), by = date]
 
   # Log-linear interpolation of missing dates
   if (interpolate) {
@@ -92,11 +91,11 @@ get_load_curve_crude <- function(
       load_cum = exp(approx(
         loads$date, log(loads$load_cum),
         xout = load_all_dates, method = "constant"
-        )$y)
+      )$y)
     )
     loads[interpolated == FALSE, detect := detect_temp]
   } else {
-    loads[,interpolated := FALSE]
+    loads[, interpolated := FALSE]
   }
 
   # Smooth loads using LOESS
@@ -106,32 +105,33 @@ get_load_curve_crude <- function(
     na.action = na.exclude,
     span = loess_window / nrow(loads),
     control = loess.control(surface = "direct")
-    )
+  )
   if (is.null(max_shift)) {
     max_shift <- total_delay
   }
   dates_predict <- seq(
     min(loads$date) - (max_shift - total_delay), max(loads$date) + total_delay, 1
-    )
+  )
   loads_smoothed <- exp(predict(
-    loess_fit, newdata = data.table(date = dates_predict), se = FALSE
-    ))
+    loess_fit,
+    newdata = data.table(date = dates_predict), se = FALSE
+  ))
 
   # Calculate the load curve by date of infections
   loads_by_infection <- data.table(
     date_index = dates_predict - total_delay, # accounting for delay
     date = T_start_date - 1 + dates_predict - total_delay,
     load = loads_smoothed,
-    load_cum_obs = c(rep(0,length(dates_predict)-nrow(loads)),loads$load_cum),
-    detect = c(rep(NA,length(dates_predict)-nrow(loads)),loads$detect)
-    )
+    load_cum_obs = c(rep(0, length(dates_predict) - nrow(loads)), loads$load_cum),
+    detect = c(rep(NA, length(dates_predict) - nrow(loads)), loads$detect)
+  )
 
-  count_detect_runs <- function(detect){
-    sapply(1:length(detect), function(i) {
+  count_detect_runs <- function(detect) {
+    sapply(seq_along(detect), function(i) {
       if (all(detect[i:length(detect)])) {
-        return(length(detect) - i + 1)
+        length(detect) - i + 1
       } else {
-        return(which.min(detect[i:length(detect)])[1] - 1)
+        which.min(detect[i:length(detect)])[1] - 1
       }
     })
   }
@@ -140,17 +140,18 @@ get_load_curve_crude <- function(
   if (plot_smoothed_curve) {
     print(
       ggplot(loads, aes(x = date, y = load)) +
-        geom_point(data = loads[interpolated==FALSE,]) +
-        geom_point(data = loads[interpolated==TRUE,], color = "grey", shape = 4) +
+        geom_point(data = loads[interpolated == FALSE, ]) +
+        geom_point(data = loads[interpolated == TRUE, ], color = "grey", shape = 4) +
         geom_line(
           data = data.table(date = dates_predict, load = loads_smoothed),
           color = "red"
         ) +
         geom_line(
-          data = loads_by_infection, aes(x=date_index),
+          data = loads_by_infection, aes(x = date_index),
           color = "blue"
         ) +
-        xlab("Date") + ylab("Load") +
+        xlab("Date") +
+        ylab("Load") +
         theme_minimal()
     )
   }
@@ -176,5 +177,5 @@ get_infection_curve_crude <- function(load_curve_crude, load_per_case) {
   infection_curve_crude <- copy(load_curve_crude)
   infection_curve_crude[, infections := load / load_per_case]
   infection_curve_crude[, load := NULL]
-  return(infection_curve_crude)
+  infection_curve_crude
 }

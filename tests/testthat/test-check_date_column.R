@@ -26,7 +26,7 @@ test_that("check_date_column() accepts valid Date objects", {
   dt <- data.table(
     date = as.Date(c("2022-01-01", "2022-01-02", "2022-01-03")),
     dummy = c(1, 2, 3)
-    )
+  )
   result <- check_date_column(dt, "date")
 
   expect_s3_class(result[["date"]], "Date")
@@ -35,7 +35,10 @@ test_that("check_date_column() accepts valid Date objects", {
 })
 
 test_that("check_date_column() converts POSIXct to Date with message", {
-  dt <- data.table(date = as.POSIXct(c("2022-01-01 12:00:00", "2022-01-02 12:00:00", "2022-01-03 12:00:00"), tz = "UTC"))
+  dt <- data.table(date = as.POSIXct(
+    c("2022-01-01 12:00:00", "2022-01-02 12:00:00", "2022-01-03 12:00:00"),
+    tz = "UTC"
+  ))
 
   expect_message(
     result <- check_date_column(dt, "date"),
@@ -50,7 +53,7 @@ test_that("check_date_column() converts POSIXlt to Date with message", {
   dt <- as.data.table(data.frame(date = as.POSIXlt(as.POSIXct(
     c("2022-01-01 12:00:00", "2022-01-02 12:00:00", "2022-01-03 12:00:00"),
     tz = "UTC"
-    ))))
+  ))))
 
   expect_message(
     result <- check_date_column(dt, "date"),

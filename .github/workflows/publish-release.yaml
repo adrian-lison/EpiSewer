@@ -1,0 +1,240 @@
+# Manual run on main, after a release or hotfix PR has been merged: tags main,
+# creates the GitHub release from NEWS.md, and opens a PR that merges main back
+# into develop and sets the next development version.
+on:
+  workflow_dispatch:
+
+name: Publish release
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: publish-release
+
+jobs:
+  publish-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check branch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run this workflow on main"
+          exit 1
+
+      # git blame needs the full history. Credentials are not persisted: the
+      # tag is pushed with the app token
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
+        with:
+          use-public-rspm: true
+
+      # The numbers are only added to the release notes, not committed. This is
+      # needed for hotfixes, whose PR number is not known before merging.
+      - name: Get version and release notes
+        id: notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          Rscript .github/scripts/add_news_pr_numbers.R
+          Rscript .github/scripts/release.R notes > "$RUNNER_TEMP/notes.md"
+          version="$(sed -n 's/^Version: *//p' DESCRIPTION)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # A tag on the same commit is left over from a failed run. The checks below
+      # have passed in that run and are skipped, as main can have moved since.
+      - name: Check that the version has not been released
+        id: tag
+        env:
+          VERSION: ${{ steps.notes.outputs.version }}
+        run: |
+          tagged="$(git rev-parse --quiet --verify "refs/tags/v$VERSION^{commit}" || true)"
+          if [ -n "$tagged" ] && [ "$tagged" != "$GITHUB_SHA" ]; then
+            echo "::error::v$VERSION has already been released. Every release needs a new version."
+            exit 1
+          fi
+          echo "exists=$([ -n "$tagged" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      # the package only works with the docker image in inst/docker_digest.txt,
+      # which is updated by a separate PR after the image has been built
+      - name: Check that the docker digest is up to date
+        if: steps.tag.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          run="$(gh run list --workflow publish-docker.yml --branch main --limit 1 \
+            --json status,conclusion,url --jq '.[] | "\(.status) \(.conclusion) \(.url)"')"
+          case "$run" in
+            "" | "completed success "*) ;;
+            *)
+              echo "::error::The last run of \"Publish docker backend\" has not succeeded (yet): $run"
+              exit 1
+              ;;
+          esac
+          pr="$(gh pr list --base main --head update-docker-digest --state open \
+            --json url --jq '.[].url')"
+          if [ -n "$pr" ]; then
+            echo "::error::Merge the PR with the new docker digest first: $pr"
+            exit 1
+          fi
+          # The PR can also have been closed without merging. The image tag main
+          # belongs to the last build on main, so it is not compared if there was
+          # no build on main yet.
+          if [ -n "$run" ]; then
+            image="ghcr.io/${GITHUB_REPOSITORY,,}:main"
+            published="$(docker buildx imagetools inspect "$image" --format '{{.Manifest.Digest}}')"
+            committed="$(tr -d '[:space:]' < inst/docker_digest.txt)"
+            if [ "$published" != "$committed" ]; then
+              echo "::error::inst/docker_digest.txt contains $committed, but the last image built on main is $published. Run \"Publish docker backend\" on main and merge its PR."
+              exit 1
+            fi
+          fi
+
+      # the checks above use the current state of the repository, but the commit
+      # on which the workflow was started is released
+      - name: Check that main has not changed
+        if: steps.tag.outputs.exists == 'false'
+        run: |
+          current="$(git ls-remote origin refs/heads/main | cut -f 1)"
+          if [ "$current" != "$GITHUB_SHA" ]; then
+            echo "::error::main has changed since this workflow was started. Run it again on main."
+            exit 1
+          fi
+
+      - name: Create app token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Tag main and create release
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          VERSION: ${{ steps.notes.outputs.version }}
+        run: |
+          gh auth setup-git
+          git tag --force "v$VERSION" "$GITHUB_SHA"
+          git push origin "refs/tags/v$VERSION"
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "The release v$VERSION already exists"
+          else
+            gh release create "v$VERSION" --verify-tag \
+              --title "EpiSewer v$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+
+  # separate job, so that it can be rerun on its own if it fails
+  start-dev-version:
+    needs: publish-release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: develop
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
+        with:
+          use-public-rspm: true
+
+      # when this job is rerun, the branch or the PR can already exist
+      - name: Check for existing branch and PR
+        id: existing
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="$(git show "$GITHUB_SHA:DESCRIPTION" | sed -n 's/^Version: *//p').9000"
+          branch="start-dev/v$version"
+          pr="$(gh pr list --base develop --head "$branch" --state all \
+            --json state,url --jq '.[] | select(.state != "CLOSED") | .url')"
+          if [ -n "$pr" ]; then
+            echo "The PR already exists: $pr"
+          fi
+          pushed=false
+          if git show-ref --quiet --verify "refs/remotes/origin/$branch"; then
+            if ! git merge-base --is-ancestor "$GITHUB_SHA" "origin/$branch"; then
+              echo "::error::The branch $branch already exists, but does not contain the release. Delete it and rerun this job."
+              exit 1
+            fi
+            pushed=true
+          fi
+          {
+            echo "version=$version"
+            echo "branch=$branch"
+            echo "pr=$pr"
+            echo "pushed=$pushed"
+          } >> "$GITHUB_OUTPUT"
+
+      # Conflicts in the version and the development sections are resolved by
+      # the script. It is taken from main, where it is up to date.
+      - name: Merge main and set development version
+        if: steps.existing.outputs.pr == '' && steps.existing.outputs.pushed == 'false'
+        env:
+          BRANCH: ${{ steps.existing.outputs.branch }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git show "$GITHUB_SHA:.github/scripts/release.R" > "$RUNNER_TEMP/release.R"
+
+          git switch -c "$BRANCH"
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" HEAD; then
+            git merge --no-ff --no-commit "$GITHUB_SHA" || git rev-parse --verify MERGE_HEAD
+          fi
+          # fails if there are conflicts that the script cannot resolve
+          if version="$(Rscript "$RUNNER_TEMP/release.R" start-dev "$GITHUB_SHA")"; then
+            git add DESCRIPTION NEWS.md vignettes/what-has-changed.Rmd
+          else
+            version=""
+          fi
+          if [ -z "$version" ] || [ -n "$(git ls-files --unmerged)" ]; then
+            git diff --name-only --diff-filter=U
+            echo "::error::The release is published, but main cannot be merged into develop automatically. Merge it manually as described in CONTRIBUTING.md."
+            exit 1
+          fi
+          git commit -m "Merge main into develop and set version to $version"
+
+      # unlike GITHUB_TOKEN, a PR opened with this token triggers the other
+      # workflows (R-CMD-check, lint, ...)
+      - name: Create app token
+        id: app-token
+        if: steps.existing.outputs.pr == ''
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # peter-evans/create-pull-request is not used here, because it does not
+      # keep merge commits
+      - name: Create pull request
+        if: steps.existing.outputs.pr == ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          VERSION: ${{ steps.existing.outputs.version }}
+          BRANCH: ${{ steps.existing.outputs.branch }}
+          PUSHED: ${{ steps.existing.outputs.pushed }}
+        run: |
+          body="$RUNNER_TEMP/body.md"
+          cat > "$body" <<END_OF_BODY
+          Merges \`main\` back into \`develop\` after the release and sets the version to $VERSION.
+
+          - **Use a merge commit** (no squash or rebase), so that \`main\` and \`develop\` do not diverge.
+          - **Merge this PR before any other PR into \`develop\`.** Otherwise, new entries in \`NEWS.md\` can end up under the released version. If another PR has already been merged, please check that its entries are under the development version.
+          - Please check \`NEWS.md\` and \`vignettes/what-has-changed.Rmd\`: the development version should only contain entries that were not part of the release.
+          END_OF_BODY
+          gh auth setup-git
+          if [ "$PUSHED" = false ]; then
+            git push origin "$BRANCH"
+          fi
+          gh pr create --base develop --head "$BRANCH" \
+            --title "Start development version $VERSION" --body-file "$body"

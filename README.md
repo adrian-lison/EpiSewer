@@ -11,6 +11,8 @@ experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](h
 license](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/adrian-lison/EpiSewer/blob/main/LICENSE.md/)
 [![DOI](https://img.shields.io/badge/DOI-Zenodo-blue)](https://zenodo.org/badge/latestdoi/676114941)
 [![R-CMD-check](https://github.com/adrian-lison/EpiSewer/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/adrian-lison/EpiSewer/actions/workflows/R-CMD-check.yaml)
+[![Codecov test
+coverage](https://codecov.io/gh/adrian-lison/EpiSewer/graph/badge.svg)](https://app.codecov.io/gh/adrian-lison/EpiSewer)
 <!-- badges: end -->
 
 ## About
@@ -161,7 +163,7 @@ artificially sparse by keeping only measurements that were made on
 per week.
 
 ``` r
-measurements_sparse <- data_zurich$measurements[,weekday := weekdays(data_zurich$measurements$date)][weekday %in% c("Monday","Thursday"),]
+measurements_sparse <- data_zurich$measurements[, weekday := weekdays(data_zurich$measurements$date)][weekday %in% c("Monday", "Thursday"), ]
 head(measurements_sparse, 10)
 #>           date concentration  weekday
 #>         <Date>         <num>   <char>
@@ -251,7 +253,7 @@ ww_data <- sewer_data(
   measurements = measurements_sparse,
   flows = data_zurich$flows,
   cases = data_zurich$cases # cases are optional
-  )
+)
 ```
 
 ### Assumptions
@@ -310,7 +312,7 @@ ww_result <- EpiSewer(
   assumptions = ww_assumptions,
   fit_opts = set_fit_opts(sampler = sampler_stan_mcmc(
     iter_warmup = 500, iter_sampling = 500, chains = 4, seed = 42
-    ))
+  ))
 )
 ```
 
@@ -444,7 +446,7 @@ plot_infections(ww_result)
 <img src="man/figures/README-infections-1.png" alt="" width="100%" />
 
 Note that because we supplied case data, the estimated infections
-*rougly* match the case numbers (plotted in blue below). Nevertheless,
+*roughly* match the case numbers (plotted in blue below). Nevertheless,
 the infections plot shown here should only be used for diagnostic
 purposes, for example to ensure that the trend looks sensible and that
 the scale of infections is not unrealistic (not millions of infections
@@ -514,7 +516,7 @@ ww_result$job$model
 #> 
 #> shedding
 #>  |- incubation_dist_assume
-#>  |- shedding_dist_assume (shedding_reference = symptom_onset)
+#>  |- shedding_dist_assume
 #>  |- load_per_case_calibrate
 #>  |- load_variation_estimate
 #> 
@@ -522,7 +524,11 @@ ww_result$job$model
 #>  |- generation_dist_assume
 #>  |- R_estimate_gp
 #>  |- seeding_estimate_rw
-#>  |- infection_noise_estimate (overdispersion = TRUE)
+#>  |- infection_noise_estimate
+#> 
+#> forecast
+#>  |- horizon_none
+#>  |- damping_assume
 ```
 
 ➡️ Check out the [model
@@ -553,11 +559,11 @@ number.
 head(ww_result$summary$R, 5)
 #>          date     mean   median lower_0.95 lower_0.5 upper_0.5 upper_0.95
 #>        <Date>    <num>    <num>      <num>     <num>     <num>      <num>
-#> 1: 2021-12-03 1.041682 1.038992  0.7659975 0.9446526  1.134036   1.350692
-#> 2: 2021-12-04 1.042748 1.038827  0.7755440 0.9513116  1.131919   1.346471
-#> 3: 2021-12-05 1.044001 1.039777  0.7874364 0.9543437  1.132151   1.335327
-#> 4: 2021-12-06 1.045449 1.044896  0.7976320 0.9588722  1.129238   1.332912
-#> 5: 2021-12-07 1.047096 1.047486  0.8045988 0.9617819  1.130224   1.326906
+#> 1: 2021-12-03 1.040244 1.042154  0.7536514 0.9502472  1.136214   1.318208
+#> 2: 2021-12-04 1.040953 1.041038  0.7547557 0.9538513  1.135350   1.310356
+#> 3: 2021-12-05 1.041868 1.042565  0.7640982 0.9571836  1.134284   1.302878
+#> 4: 2021-12-06 1.043015 1.041965  0.7755372 0.9628844  1.131136   1.295955
+#> 5: 2021-12-07 1.044411 1.043693  0.7848521 0.9653198  1.131120   1.289006
 #>        type seeding
 #>      <fctr>  <lgcl>
 #> 1: estimate    TRUE
@@ -582,7 +588,7 @@ ww_result$fitted$diagnostic_summary()
 #> [1] 0 0 0 0
 #> 
 #> $ebfmi
-#> [1] 0.8409685 0.9463659 0.8608124 0.9331239
+#> [1] 0.9817331 0.9484199 1.1161158 0.9108959
 ```
 
 Finally, the `checksums` attribute gives us several checksums that
@@ -594,10 +600,10 @@ is not `NULL`), then the results should also be identical.
 ``` r
 ww_result$checksums
 #> $model
-#> [1] "9e1475ec1197cd29ff81d4f5a3f48928"
+#> [1] "33130093af5e340d2a546e654e572465"
 #> 
 #> $input
-#> [1] "67660031772057ad86e6cdff143c8832"
+#> [1] "6179c1bab6c0135a9ec80845f4e20899"
 #> 
 #> $fit_opts
 #> [1] "bfdedc2ea8d89b577ad57b86ac83e706"
@@ -606,7 +612,7 @@ ww_result$checksums
 #> [1] "e92f83d0ca5d22b3bb5849d62c5412ee"
 #> 
 #> $init
-#> [1] "4494611d40e53efdda644ca85a2fa9e9"
+#> [1] "a388cd6abd32b23b05602dbaed341d91"
 ```
 
 ## Finding out more
@@ -652,7 +658,7 @@ please also [this paper](https://doi.org/10.1021/acsestwater.5c01051):
 
 All contributions to this project are gratefully acknowledged using the
 [`allcontributors` package](https://github.com/ropensci/allcontributors)
-following the [all-contributors](https://allcontributors.org)
+following the [allcontributors](https://allcontributors.org)
 specification. Contributions of any kind are welcome!
 
 ### Code
@@ -664,13 +670,14 @@ specification. Contributions of any kind are welcome!
 
 <a href="https://github.com/adrian-lison/EpiSewer/issues?q=is%3Aissue+author%3Aseabbs">seabbs</a>,
 <a href="https://github.com/adrian-lison/EpiSewer/issues?q=is%3Aissue+author%3Aigoldsteinh">igoldsteinh</a>,
-<a href="https://github.com/adrian-lison/EpiSewer/issues?q=is%3Aissue+author%3Ajamesmbaazam">jamesmbaazam</a>
+<a href="https://github.com/adrian-lison/EpiSewer/issues?q=is%3Aissue+author%3Ajamesmbaazam">jamesmbaazam</a>,
+<a href="https://github.com/adrian-lison/EpiSewer/issues?q=is%3Aissue+author%3AJRudyRay">JRudyRay</a>
 
 ### Issue Contributors
 
 <a href="https://github.com/adrian-lison/EpiSewer/issues?q=is%3Aissue+commenter%3ASamuelBrand1">SamuelBrand1</a>,
-<a href="https://github.com/adrian-lison/EpiSewer/issues?q=is%3Aissue+commenter%3AOrthomyxoviridae">Orthomyxoviridae</a>,
-<a href="https://github.com/adrian-lison/EpiSewer/issues?q=is%3Aissue+commenter%3Akaitejohnson">kaitejohnson</a>
+<a href="https://github.com/adrian-lison/EpiSewer/issues?q=is%3Aissue+commenter%3Akaitejohnson">kaitejohnson</a>,
+<a href="https://github.com/adrian-lison/EpiSewer/issues?q=is%3Aissue+commenter%3AOrthomyxoviridae">Orthomyxoviridae</a>
 
 <!-- markdownlint-enable -->
 

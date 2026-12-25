@@ -7,7 +7,6 @@
 get_stan_model(
   model_filename = NULL,
   model_folder = "stan",
-  profile = TRUE,
   threads = FALSE,
   force_recompile = FALSE,
   package = "EpiSewer",
@@ -21,11 +20,7 @@ the default model will be loaded.}
 \item{model_folder}{Path to the folder containing the stan models for
 \code{EpiSewer}.}
 
-\item{profile}{Should profiling be run during model fitting? Default is
-\code{TRUE}. If \code{FALSE}, will remove all profiling statements from the model
-before fitting. This can decrease runtime in some cases.}
-
-\item{threads}{Should multihreading be enabled? Default is \code{FALSE}, as
+\item{threads}{Should multithreading be enabled? Default is \code{FALSE}, as
 \code{EpiSewer} currently does not support within-chain parallelism.}
 
 \item{force_recompile}{If \code{FALSE} (default), the model is only recompiled if

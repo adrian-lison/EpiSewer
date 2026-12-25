@@ -14,7 +14,8 @@ A list with three components:
 \itemize{
 \item \code{w}: A numeric vector of non-zero values from the matrix.
 \item \code{v}: An integer vector of column indices corresponding to the non-zero values (1-based).
-\item \code{u}: An integer vector of row pointers indicating the start of each row in the non-zero values vector (1-based).
+\item \code{u}: An integer vector of row pointers indicating the start of each row in
+the non-zero values vector (1-based).
 }
 }
 \description{

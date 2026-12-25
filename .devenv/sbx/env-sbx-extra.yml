@@ -1,0 +1,15 @@
+# Conda packages installed in the sbx sandbox in addition to ../env.yml
+name: episewer-sbx-extra
+channels:
+  - conda-forge
+dependencies:
+  - tzdata
+  # rmarkdown and pkgdown still use flags deprecated since Pandoc 3.8.
+  - pandoc<3.8
+  # same versions as in .github/workflows/lint.yaml
+  - r-lintr=3.2.0
+  - r-styler=1.10.3
+  # Dependencies of r-ggdist, which is built from CRAN (see env-sbx-exclude.txt)
+  - r-distributional
+  - r-numderiv
+  - r-quadprog

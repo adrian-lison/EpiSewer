@@ -4,6 +4,8 @@ inst/stan/*
 !inst/stan/functions/*.*
 !inst/stan/gptools/
 !inst/stan/gptools/*.*
+# build records written by cmdstanr >= 1.0.0 next to compiled models
+inst/stan/.*.cmdstanr.json
 
 .Rproj.user
 .Rhistory
@@ -19,3 +21,5 @@ data/result_example.rds
 local/
 docs
 
+/.quarto/
+**/*.quarto_ipynb

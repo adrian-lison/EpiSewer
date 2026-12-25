@@ -160,7 +160,7 @@ ww_sampling <- model_sampling(
 )
 ```
 
-The sampling module currently has two component. The outlier component
+The sampling module currently has two components. The outlier component
 allows to automatically detect outlier observations during model
 fitting, making transmission dynamic estimates more robust. The sample
 effects component allows to model the effects of sample characteristics

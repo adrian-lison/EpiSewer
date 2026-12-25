@@ -12,6 +12,16 @@
 ^CONTRIBUTING\.md$
 ^Dockerfile$
 ^README\.Rmd$
+^README\.ipynb$
 ^build_README\.R$
 ^docker$
 ^inst/stan/EpiSewer_main$
+^inst/stan/\.EpiSewer_main\.cmdstanr\.json$
+^\.conda$
+^\.lintr$
+^vignettes/local$
+^\.git-blame-ignore-revs$
+^CLAUDE\.local\.md$
+^codecov\.yml$
+^data/result_example\.rds$
+^\.gitattributes$

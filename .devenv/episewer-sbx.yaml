@@ -1,0 +1,92 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: EpiSewer dev environment
+description: >-
+  R + CmdStan toolchain (conda env built from .devenv/env.yml) for developing,
+  testing and linting the EpiSewer R package and its Stan models.
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    description: CRAN, GitHub (remotes), r-universe and conda-forge for package installs
+    config:
+      runtime:
+        allow:
+          - cloud.r-project.org
+          - cran.rstudio.com
+          - "*.r-project.org"
+          - "*.r-universe.dev"
+          - github.com
+          - api.github.com
+          - codeload.github.com
+          - "*.githubusercontent.com"
+          - conda.anaconda.org
+          - "*.anaconda.org"
+          - mc-stan.org
+          # pkgdown::build_site(): JS/CSS assets from CDNs, and package lookup
+          # on Bioconductor (for the sidebar links)
+          - cdnjs.cloudflare.com
+          - cdn.jsdelivr.net
+          - www.bioconductor.org
+          # cross-package links in reference pages (other packages' pkgdown sites)
+          - "*.r-lib.org"
+          - "*.tidyverse.org"
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        # Runs on every sandbox start, in the background (the clone is not yet
+        # available at install time). Log: /tmp/episewer-check-deps.log
+        - command: ["/bin/bash", "-c", "/opt/episewer-env/bin/episewer-check-deps --install > /tmp/episewer-check-deps.log 2>&1"]
+          user: "1000"
+          background: true
+          description: Check that all DESCRIPTION dependencies are installed (installs missing ones from CRAN)
+        # In clone mode, the host repo is mounted at /run/sandbox/source, while
+        # the clone's origin is GitHub. Register the host repo as remote `host`
+        # so the agent can fetch and branch from the host's branches. The mount is
+        # read-only, so the remote is effectively fetch-only. Waits for
+        # the clone (up to 2 min) and is idempotent across restarts.
+        - command:
+            - /bin/bash
+            - -c
+            - >-
+              ws="${WORKSPACE_DIR:-}"; src=/run/sandbox/source;
+              [ -n "$ws" ] && [ -d "$src" ] || exit 0;
+              for i in $(seq 60); do git -C "$ws" rev-parse --git-dir >/dev/null 2>&1 && break; sleep 2; done;
+              git -C "$ws" remote get-url host >/dev/null 2>&1
+              && git -C "$ws" remote set-url host "$src"
+              || git -C "$ws" remote add host "$src"
+          user: "1000"
+          background: true
+          description: Add the host repo (/run/sandbox/source) as git remote `host`
+        # Claude Code config for the clone, built from .devenv/sbx/ (the repo
+        # itself has no CLAUDE.md and no .claude/ folder):
+        #   CLAUDE.local.md          -> .devenv/sbx/context.md (the clone's copy)
+        #   .claude/skills/<name>/   -> sbx/skills/<name>/ (the host's live copy)
+        # Claude Code loads CLAUDE.local.md at session start; context.md in turn
+        # imports @language-guide.md. Imports are resolved from the real
+        # location of a linked file, and imports from outside the project are
+        # not loaded without approval, so CLAUDE.local.md links to the clone's
+        # own copy: it follows the checked-out branch, and host edits reach it
+        # by commit and a new branch from host/develop. Skills have no such
+        # restriction, so they link to the host's live, read-only copy
+        # (/run/sandbox/source) and fall back to the clone's copy.
+        # CLAUDE.local.md and .claude/ are git-excluded in
+        # the clone only (.git/info/exclude), so they are never committed.
+        # Idempotent across restarts.
+        - command:
+            - /bin/bash
+            - -c
+            - >-
+              ws="${WORKSPACE_DIR:-}"; [ -n "$ws" ] || exit 0;
+              for i in $(seq 60); do git -C "$ws" rev-parse --git-dir >/dev/null 2>&1 && break; sleep 2; done;
+              ln -sfn .devenv/sbx/context.md "$ws/CLAUDE.local.md";
+              kit=/run/sandbox/source/.devenv/sbx; [ -d "$kit/skills" ] || kit="$ws/.devenv/sbx";
+              mkdir -p "$ws/.claude/skills";
+              for d in "$kit"/skills/*/; do [ -d "$d" ] && ln -sfn "${d%/}" "$ws/.claude/skills/$(basename "$d")"; done;
+              ex="$(git -C "$ws" rev-parse --git-path info/exclude)"; case "$ex" in /*) ;; *) ex="$ws/$ex";; esac;
+              mkdir -p "$(dirname "$ex")";
+              for p in CLAUDE.local.md /.claude/; do grep -qxF "$p" "$ex" 2>/dev/null || echo "$p" >> "$ex"; done
+          user: "1000"
+          background: true
+          description: Link context.md and the skills from .devenv/sbx into the clone

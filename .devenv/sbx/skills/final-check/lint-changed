@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Style (styler) and lint (lintr) the R files changed on the current branch:
+# everything since its merge base with develop (or with main, for branches named
+# hotfix/*), plus uncommitted and untracked (not gitignored) files. Covers .R,
+# .Rmd, .qmd and .Rprofile files, and mirrors the lint and style jobs in
+# .github/workflows/lint.yaml: styler skips data-raw/, and lintr only checks the
+# folders lintr::lint_package() covers.
+#
+# Usage: lint-changed [--base REF] [--dry]
+#   --base REF  compare against REF instead of the first existing one of
+#               host/develop, develop, origin/develop (main for hotfix/*)
+#   --dry       only report files that styler would change; do not modify them
+#
+# Exit status: 0 if all files are styled and lint-free, 1 if lints remain (or,
+# with --dry, files need styling), 2 on usage errors.
+set -euo pipefail
+
+base=""
+dry=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --base) base="${2:?--base needs a ref}"; shift 2 ;;
+    --dry) dry=1; shift ;;
+    -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "lint-changed: unknown option: $1" >&2; exit 2 ;;
+  esac
+done
+
+cd "$(git rev-parse --show-toplevel)"
+
+if [ -z "$base" ]; then
+  case "$(git branch --show-current)" in
+    hotfix/*) target=main ;;
+    *) target=develop ;;
+  esac
+  for ref in "host/$target" "$target" "origin/$target"; do
+    if git rev-parse --verify -q "$ref^{commit}" >/dev/null; then base="$ref"; break; fi
+  done
+fi
+[ -n "$base" ] || { echo "lint-changed: no $target branch found; pass --base REF" >&2; exit 2; }
+git rev-parse --verify -q "$base^{commit}" >/dev/null ||
+  { echo "lint-changed: not a valid ref: $base" >&2; exit 2; }
+mb="$(git merge-base "$base" HEAD)"
+
+# `git diff <commit>` compares the working tree (staged and unstaged) with the
+# merge base; deleted files are left out.
+files=()
+while IFS= read -r f; do
+  [ -f "$f" ] && files+=("$f")
+done < <(
+  { git diff --name-only --diff-filter=d "$mb"; git ls-files --others --exclude-standard; } |
+    grep -Ei '\.(r|rmd|qmd|rprofile)$' | sort -u || true
+)
+
+echo "Base: $base (merge base ${mb:0:8})"
+if [ ${#files[@]} -eq 0 ]; then
+  echo "No changed R files."
+  exit 0
+fi
+printf 'Changed R files (%d):\n' "${#files[@]}"
+printf '  %s\n' "${files[@]}"
+
+Rscript --vanilla - "$dry" "${files[@]}" <<'EOF'
+args <- commandArgs(trailingOnly = TRUE)
+dry <- args[1] == "1"
+files <- args[-1]
+status <- 0L
+
+# styler: same directory exclusions as the style job in lint.yaml
+to_style <- files[!grepl("^(data-raw|renv|packrat)/", files)]
+if (length(to_style) > 0) {
+  invisible(utils::capture.output(
+    res <- styler::style_file(to_style, dry = if (dry) "on" else "off")
+  ))
+  changed <- res$file[res$changed %in% TRUE]
+  if (length(changed) == 0) {
+    cat("\nstyler: all files already styled.\n")
+  } else if (dry) {
+    cat("\nstyler: these files need styling:\n", paste0("  ", changed, "\n"), sep = "")
+    status <- 1L
+  } else {
+    cat("\nstyler: restyled these files:\n", paste0("  ", changed, "\n"), sep = "")
+  }
+}
+
+# lintr: only the directories lintr::lint_package() covers (so not README.Rmd),
+# with the repo's .lintr (linters and exclusions)
+to_lint <- files[grepl("^(R|tests|inst|vignettes|data-raw|demo|exec)/", files)]
+lints <- lapply(to_lint, lintr::lint)
+n <- sum(lengths(lints))
+if (n == 0) {
+  cat("\nlintr: no lints.\n")
+} else {
+  cat(sprintf("\nlintr: %d lint(s):\n\n", n))
+  for (l in lints) if (length(l) > 0) print(l)
+  status <- 1L
+}
+quit(status = status)
+EOF

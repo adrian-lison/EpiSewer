@@ -14,10 +14,6 @@ knitr::opts_chunk$set(
 )
 ```
 
-```{r, eval = TRUE, include = FALSE}
-require(emo)
-```
-
 <a href='https://adrian-lison.github.io/EpiSewer/'><img src='man/figures/EpiSewer_logo.png' align="right" width="95" alt="EpiSewer package website"/></a>
 
 # EpiSewer: Estimate Epidemiological Parameters from Wastewater Measurements
@@ -29,6 +25,7 @@ experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](h
 license](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/adrian-lison/EpiSewer/blob/main/LICENSE.md/)
 [![DOI](https://img.shields.io/badge/DOI-Zenodo-blue)](https://zenodo.org/badge/latestdoi/676114941)
 [![R-CMD-check](https://github.com/adrian-lison/EpiSewer/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/adrian-lison/EpiSewer/actions/workflows/R-CMD-check.yaml)
+[![Codecov test coverage](https://codecov.io/gh/adrian-lison/EpiSewer/graph/badge.svg)](https://app.codecov.io/gh/adrian-lison/EpiSewer)
 <!-- badges: end -->
 
 ## About
@@ -46,31 +43,31 @@ knitr::include_graphics("man/figures/forecasting_example_IAV.gif")
 
 ## Model highlights
 **Measurements**  
-`r emo::ji("star")` Non-daily / missing measurements  
-`r emo::ji("star")` Multiple measurements (replicates) per sample  
-`r emo::ji("star")` Multi-day composite samples  
-`r emo::ji("star")` Accurate dPCR noise model  
-`r emo::ji("star")` Limit of detection (LOD) model  
+⭐ Non-daily / missing measurements  
+⭐ Multiple measurements (replicates) per sample  
+⭐ Multi-day composite samples  
+⭐ Accurate dPCR noise model  
+⭐ Limit of detection (LOD) model  
 
 **Sampling**  
-`r emo::ji("star")` Integrated outlier detection  
-`r emo::ji("star")` Sample batch effects (e.g. weekday or age-of-sample effects)  
+⭐ Integrated outlier detection  
+⭐ Sample batch effects (e.g. weekday or age-of-sample effects)  
 
 **Sewer**  
-`r emo::ji("star")` Flow normalization  
-`r emo::ji("star")` Sewer residence time distributions  
+⭐ Flow normalization  
+⭐ Sewer residence time distributions  
 
 **Shedding**  
-`r emo::ji("star")` Shedding load distributions (with uncertainty)  
-`r emo::ji("star")` Individual-level shedding load variation
+⭐ Shedding load distributions (with uncertainty)  
+⭐ Individual-level shedding load variation
 
 **Infections**  
-`r emo::ji("star")` Stochastic infection model with overdispersion  
-`r emo::ji("star")` Flexible $R_t$ smoothing (Gaussian process, random walk, exponential smoothing, splines, changepoint models)  
-`r emo::ji("star")` Transmission indicators: $R_t$, growth rate, doubling time, and more  
+⭐ Stochastic infection model with overdispersion  
+⭐ Flexible $R_t$ smoothing (Gaussian process, random walk, exponential smoothing, splines, changepoint models)  
+⭐ Transmission indicators: $R_t$, growth rate, doubling time, and more  
 
 **Forecast**  
-`r emo::ji("star")` Probabilistic forecasts of $R_t$, infections, concentrations and more
+⭐ Probabilistic forecasts of $R_t$, infections, concentrations and more
 
 ## Installing the package
 
@@ -82,10 +79,10 @@ remotes::install_github("adrian-lison/EpiSewer", dependencies = TRUE)
 
 `EpiSewer` requires a Stan sampling backend. There are two options:
 
-- `r emo::ji("wrench")` **Install CmdStan locally**: See the [cmdstan installation vignette](https://adrian-lison.github.io/EpiSewer/articles/cmdstan-installation.html) for step-by-step instructions.
-- `r emo::ji("whale")` **Use a Docker container**: If you cannot install CmdStan on your system, you can run EpiSewer inside a pre-built Docker image. See the [docker vignette](https://adrian-lison.github.io/EpiSewer/articles/docker-backend.html) for instructions.
+- 🔧 **Install CmdStan locally**: See the [cmdstan installation vignette](https://adrian-lison.github.io/EpiSewer/articles/cmdstan-installation.html) for step-by-step instructions.
+- 🐳 **Use a Docker container**: If you cannot install CmdStan on your system, you can run EpiSewer inside a pre-built Docker image. See the [docker vignette](https://adrian-lison.github.io/EpiSewer/articles/docker-backend.html) for instructions.
 
-#### Snakemake workflow `r emo::ji("snake")`
+#### Snakemake workflow 🐍
 `EpiSewer` can also be used with pipeline orchestration software - see [here](https://github.com/adrian-lison/EpiSewer-snakemake) for a Snakemake workflow example.
 
 ## Introduction
@@ -137,7 +134,7 @@ sparse by keeping only measurements that were made on
 *Mondays* and *Thursdays.* This means we will only have two measurements
 per week.
 ```{r}
-measurements_sparse <- data_zurich$measurements[,weekday := weekdays(data_zurich$measurements$date)][weekday %in% c("Monday","Thursday"),]
+measurements_sparse <- data_zurich$measurements[, weekday := weekdays(data_zurich$measurements$date)][weekday %in% c("Monday", "Thursday"), ]
 head(measurements_sparse, 10)
 ```
 
@@ -150,7 +147,7 @@ in both cases).
 ```{r}
 data_zurich$flows
 ```
-`r emo::ji("exclamation_mark")` Note: It's not a problem if you only have flow
+❗ Note: It's not a problem if you only have flow
 data on dates with measurements. However, for each measured date, there must
 also be a flow value. If flow information is missing for measured dates, please
 make sure to impute it using a suitable method before passing it to `EpiSewer`
@@ -177,7 +174,7 @@ ww_data <- sewer_data(
   measurements = measurements_sparse,
   flows = data_zurich$flows,
   cases = data_zurich$cases # cases are optional
-  )
+)
 ```
 
 ### Assumptions
@@ -208,7 +205,7 @@ ww_assumptions <- sewer_assumptions(
 )
 ```
 
-`r emo::ji("bulb")` Sometimes, shedding load distributions are instead specified
+💡 Sometimes, shedding load distributions are instead specified
 in *days since infection*. In that case, you can use `shedding_reference =
 "infection"` and don’t need to supply an incubation period distribution.
 
@@ -231,11 +228,11 @@ ww_result <- EpiSewer(
   assumptions = ww_assumptions,
   fit_opts = set_fit_opts(sampler = sampler_stan_mcmc(
     iter_warmup = 500, iter_sampling = 500, chains = 4, seed = 42
-    ))
+  ))
 )
 ```
 
-`r emo::ji("bulb")` We are here using a shorthand version of the `EpiSewer()` function which uses all available default settings. To find out how the `EpiSewer` model can be customized, see the [model specification](https://adrian-lison.github.io/EpiSewer/articles/model-specification.html) and [detailed example](https://adrian-lison.github.io/EpiSewer/articles/detailed-example.html) vignettes.
+💡 We are here using a shorthand version of the `EpiSewer()` function which uses all available default settings. To find out how the `EpiSewer` model can be customized, see the [model specification](https://adrian-lison.github.io/EpiSewer/articles/model-specification.html) and [detailed example](https://adrian-lison.github.io/EpiSewer/articles/detailed-example.html) vignettes.
 
 ```{r, include = FALSE}
 cache_file <- file.path("data", "result_example.rds")
@@ -328,7 +325,7 @@ have already been growing for 3 weeks or longer.
 plot_growth_report(ww_result, date = "2022-02-19")
 ```
 
-`r emo::ji("bulb")` `EpiSewer` also provides further indicators of transmission dynamics,
+💡 `EpiSewer` also provides further indicators of transmission dynamics,
 see e.g. `plot_growth_rate()` and `plot_doubling_time()`. These can
 however be more volatile and sometimes difficult to interpret.
 
@@ -354,7 +351,7 @@ signal of the infections.
 plot_infections(ww_result)
 ```
 
-Note that because we supplied case data, the estimated infections *rougly* match
+Note that because we supplied case data, the estimated infections *roughly* match
 the case numbers (plotted in blue below). Nevertheless, the infections plot shown
 here should only be used for diagnostic purposes, for example to ensure that the
 trend looks sensible and that the scale of infections is not unrealistic (not
@@ -389,7 +386,7 @@ In particular, we can print a concise summary of the modeling details (the `EpiS
 ```{r}
 ww_result$job$model
 ```
-`r emo::ji("right_arrow")` Check out the [model specification](https://adrian-lison.github.io/EpiSewer/articles/model-specification.html) and [detailed example](https://adrian-lison.github.io/EpiSewer/articles/detailed-example.html) vignettes to better understand the modeling details and customize the `EpiSewer` model.
+➡️ Check out the [model specification](https://adrian-lison.github.io/EpiSewer/articles/model-specification.html) and [detailed example](https://adrian-lison.github.io/EpiSewer/articles/detailed-example.html) vignettes to better understand the modeling details and customize the `EpiSewer` model.
 
 The `summary` attribute stores summarized results for important parameters from the model.
 ```{r}
@@ -450,12 +447,13 @@ If you use the dPCR-specific model of `EpiSewer` (see [noise_estimate_dPCR](http
 ```
 ## Contributors
 
-
 <!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
+
 <!-- prettier-ignore-start -->
+
 <!-- markdownlint-disable -->
 
-All contributions to this project are gratefully acknowledged using the [`allcontributors` package](https://github.com/ropensci/allcontributors) following the [all-contributors](https://allcontributors.org) specification. Contributions of any kind are welcome!
+All contributions to this project are gratefully acknowledged using the [`allcontributors` package](https://github.com/ropensci/allcontributors) following the [allcontributors](https://allcontributors.org) specification. Contributions of any kind are welcome!
 
 ### Code
 
@@ -470,7 +468,8 @@ All contributions to this project are gratefully acknowledged using the [`allcon
 
 <a href="https://github.com/adrian-lison/EpiSewer/issues?q=is%3Aissue+author%3Aseabbs">seabbs</a>, 
 <a href="https://github.com/adrian-lison/EpiSewer/issues?q=is%3Aissue+author%3Aigoldsteinh">igoldsteinh</a>, 
-<a href="https://github.com/adrian-lison/EpiSewer/issues?q=is%3Aissue+author%3Ajamesmbaazam">jamesmbaazam</a>
+<a href="https://github.com/adrian-lison/EpiSewer/issues?q=is%3Aissue+author%3Ajamesmbaazam">jamesmbaazam</a>, 
+<a href="https://github.com/adrian-lison/EpiSewer/issues?q=is%3Aissue+author%3AJRudyRay">JRudyRay</a>
 
 
 
@@ -478,12 +477,13 @@ All contributions to this project are gratefully acknowledged using the [`allcon
 
 
 <a href="https://github.com/adrian-lison/EpiSewer/issues?q=is%3Aissue+commenter%3ASamuelBrand1">SamuelBrand1</a>, 
-<a href="https://github.com/adrian-lison/EpiSewer/issues?q=is%3Aissue+commenter%3AOrthomyxoviridae">Orthomyxoviridae</a>, 
-<a href="https://github.com/adrian-lison/EpiSewer/issues?q=is%3Aissue+commenter%3Akaitejohnson">kaitejohnson</a>
+<a href="https://github.com/adrian-lison/EpiSewer/issues?q=is%3Aissue+commenter%3Akaitejohnson">kaitejohnson</a>, 
+<a href="https://github.com/adrian-lison/EpiSewer/issues?q=is%3Aissue+commenter%3AOrthomyxoviridae">Orthomyxoviridae</a>
 
 
 <!-- markdownlint-enable -->
-<!-- prettier-ignore-end -->
-<!-- ALL-CONTRIBUTORS-LIST:END -->
 
+<!-- prettier-ignore-end -->
+
+<!-- ALL-CONTRIBUTORS-LIST:END -->
 

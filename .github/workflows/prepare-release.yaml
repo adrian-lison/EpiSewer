@@ -1,0 +1,124 @@
+# Manual run on develop: sets the release version on a new branch release/vX.Y.Z
+# and opens a PR into main, described by the entries in NEWS.md.
+# After the PR has been merged, run "Publish release" on main.
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "patch: bug fixes only. minor: new features or breaking changes"
+        type: choice
+        options: [patch, minor, major]
+        required: true
+
+name: Prepare release
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: prepare-release
+
+jobs:
+  prepare-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check branch
+        if: github.ref != 'refs/heads/develop'
+        run: |
+          echo "::error::Run this workflow on develop"
+          exit 1
+
+      # the full history is needed for git blame and to compare with main.
+      # Credentials are not persisted: the branch is pushed with the app token
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # otherwise the version and NEWS.md on develop can be outdated
+      - name: Check that develop contains main
+        run: |
+          if ! git merge-base --is-ancestor origin/main HEAD; then
+            echo "::error::main has commits that are not on develop. Merge main into develop first, using a merge commit."
+            exit 1
+          fi
+
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
+        with:
+          use-public-rspm: true
+
+      # in case the PR of news-pr-numbers.yaml has not been merged yet
+      - name: Add missing PR numbers to NEWS.md
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: Rscript .github/scripts/add_news_pr_numbers.R
+
+      - name: Set release version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          version="$(Rscript .github/scripts/release.R bump "$BUMP")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check that there is no such release yet
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ -n "$(git tag --list "v$VERSION")" ]; then
+            echo "::error::The tag v$VERSION already exists"
+            exit 1
+          fi
+          open="$(gh pr list --base main --state open --limit 100 --json url,headRefName \
+            --jq '.[] | select(.headRefName | startswith("release/")) | .url')"
+          if [ -n "$open" ]; then
+            echo "::error::There already is an open release PR. Close it and delete its branch to start again:" $open
+            exit 1
+          fi
+          if git show-ref --quiet --verify "refs/remotes/origin/release/v$VERSION"; then
+            echo "::error::The branch release/v$VERSION already exists. Delete it to start again."
+            exit 1
+          fi
+
+      # unlike GITHUB_TOKEN, a PR opened with this token triggers the other
+      # workflows (R-CMD-check, lint, ...)
+      - name: Create app token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # peter-evans/create-pull-request is not used here, because it would
+      # rebase the changes onto main
+      - name: Create pull request
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "release/v$VERSION"
+          git commit -am "Set version to $VERSION"
+
+          body="$RUNNER_TEMP/body.md"
+          cat > "$body" <<END_OF_INTRO
+          Release of EpiSewer v$VERSION.
+
+          - Last changes to the release, e.g. to \`NEWS.md\`, can be committed to the branch \`release/v$VERSION\`.
+          - **Use a merge commit** (no squash or rebase), so that \`main\` and \`develop\` do not diverge.
+          - After merging, wait for the "Publish docker backend" workflow and merge its PR with the new docker digest, if there is one. Then run "Publish release" on \`main\`.
+
+          ---
+
+          END_OF_INTRO
+          Rscript .github/scripts/release.R notes >> "$body"
+
+          gh auth setup-git
+          git push origin "release/v$VERSION"
+          gh pr create --base main --head "release/v$VERSION" \
+            --title "Release v$VERSION" --body-file "$body"

@@ -36,7 +36,7 @@ for the limit of detection using a hurdle model. Modeling options:
 }}
 }
 \value{
-A \code{modeldata} object containing the data and specifications of the
+A module object containing the components of the
 \code{measurements} module.
 }
 \description{
