@@ -6,7 +6,7 @@ R, CmdStan and all package dependencies live in the conda env `/opt/episewer-env
 - If the user asks for a **hotfix**, use `main` as the reference instead of `develop`: `git switch --no-track -c hotfix/<name> host/main`.
   - Always use the prefix `hotfix/`, because the final check and `lint-changed` use it to select `host/main` as the base.
   - Keep the change minimal, and do not merge or cherry-pick anything from `develop`.
-  - If package code changed, set the new version as the last step: add the fix to `NEWS.md` under `# EpiSewer (development version)`, then run `Rscript .github/scripts/release.R bump patch` and commit.
+  - If package code changed, set the new version as the last step: add the fix to `NEWS.md` under `# EpiSewer (development version)`, then run `Rscript .github/scripts/release.R bump patch` and commit. This only works once 0.1.0 has been released. Before that, `main` has neither the script nor `NEWS.md`: ask the user how to handle the version.
   - When you hand back the work, remind the user to merge the PR into `main` with a merge commit, run the workflow "Publish release" on `main`, and merge the PR it opens into `develop` with a merge commit (no squash or cherry-pick), so that `develop` gets the fix and its `NEWS.md` entry gets the right PR number. If package code did not change, there is no release, and `main` is merged back into `develop` directly.
 - Never change the version on feature branches. Releases are described in `CONTRIBUTING.md`.
 - Never push, to `host` or `origin`. `host` is a read-only mount, and the user fetches your branches from the clone.

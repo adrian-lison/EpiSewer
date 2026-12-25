@@ -38,13 +38,18 @@ Until version 1.0.0, we use the following convention:
    "Publish docker backend" and merge its PR with the new Docker digest.
 4. Run the workflow "Publish release" on `main`. It tags `main`, creates the
    GitHub release, and opens a PR into `develop` that merges `main` back and
-   sets the next development version. Merge this PR with a merge commit as well.
+   sets the next development version. Merge this PR with a merge commit as well,
+   and before any other PR into `develop`. Otherwise, new entries in `NEWS.md`
+   can end up under the released version.
 
 If a feature branch was started before the release, please check after merging
 `develop` into it that its `NEWS.md` entries are still under the development
 version.
 
 ### Making a hotfix
+
+Note that these steps only work once version 0.1.0 has been released, because
+`main` does not contain the release script and workflows before that.
 
 1. Create a branch `hotfix/<name>` from `main`, fix the bug, and describe the
    fix in `NEWS.md` under a new top heading `# EpiSewer (development version)`.
@@ -55,8 +60,7 @@ version.
 
 If a hotfix conflicts with changes on `develop`, "Publish release" still creates
 the release, but cannot open the PR into `develop`. In this case, merge `main`
-on a new branch from `develop`. The script resolves the conflicts in the version
-and in `NEWS.md`, and all other conflicts must be resolved by hand:
+on a new branch from `develop`:
 
 ```bash
 git fetch origin
@@ -64,6 +68,12 @@ git switch --no-track -c start-dev/vX.Y.Z.9000 origin/develop
 git merge --no-ff --no-commit origin/main
 Rscript .github/scripts/release.R start-dev origin/main
 ```
+
+The script sets the development version and resolves the conflicts between the
+version sections in `NEWS.md` and the "What has changed" vignette. Other
+conflicts remain marked in the files and are listed by the script or by
+`git status`. Resolve them by hand (without running the script again, as this
+would overwrite your changes), commit the merge, and open a PR into `develop`.
 
 ## Model components and modeldata
 
