@@ -20,24 +20,27 @@ run <- function(command, args) {
   out
 }
 
-# PRs merged into develop or main that contain the commit. PRs between develop
-# and main (including those of the release workflows) only sync the branches, so
-# they are never the source of an entry.
+# PRs merged into develop or main that contain the commit. PRs that merge develop
+# and main into each other only sync the branches, so they are never the source
+# of an entry. A release PR contains the commits of all PRs in the release, so it
+# is only the source if there is no other PR, i.e. for commits on its own branch.
 find_prs <- function(commit) {
   jq <- paste(
     ".[] | select(.merged_at != null)",
     '| select(.base.ref == "develop" or .base.ref == "main")',
     "| select((.head.repo.full_name != .base.repo.full_name)",
     'or (.head.ref != "develop" and .head.ref != "main"))',
-    '| select(.head.ref | test("^(release|start-dev)/v[0-9.]+$") | not)',
-    '| "\\(.number) \\(.base.ref)"'
+    '| select(.head.ref | startswith("start-dev/v") | not)',
+    '| "\\(.number) \\(.base.ref) \\(.head.ref)"'
   )
   out <- run("gh", c(
     "api", "--paginate", paste0("repos/", repo, "/commits/", commit, "/pulls"),
     "--jq", jq
   ))
+  is_release <- grepl("^[0-9]+ main release/v", out)
+  if (!all(is_release)) out <- out[!is_release]
   prs <- sub(" .*", "", out)
-  into_develop <- endsWith(out, " develop")
+  into_develop <- grepl("^[0-9]+ develop ", out)
   # a hotfix can be merged into both branches via separate PRs
   if (any(into_develop)) prs[into_develop] else prs
 }
