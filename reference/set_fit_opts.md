@@ -47,9 +47,11 @@ ww_fit_opts <- set_fit_opts(
   )
 )
 
-if (FALSE) ww_result <- EpiSewer(
+if (FALSE) { # \dontrun{
+ww_result <- EpiSewer(
   data = ww_data,
   assumptions = ww_assumptions,
   fit_opts = ww_fit_opts
-) # \dontrun{}
+)
+} # }
 ```

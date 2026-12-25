@@ -6,7 +6,7 @@ to a list of inits that can be used for MCMC sampling.
 ## Usage
 
 ``` r
-draws_to_init(fit, model, num_chains = 4)
+draws_to_init(fit, model, num_chains = 4, seed = NULL)
 ```
 
 ## Arguments
@@ -22,6 +22,11 @@ draws_to_init(fit, model, num_chains = 4)
 - num_chains:
 
   The number of chains for which to generate inits.
+
+- seed:
+
+  Seed for selecting the draws. If `NULL`, the current state of R's
+  random number generator is used.
 
 ## Value
 

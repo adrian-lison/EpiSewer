@@ -8,7 +8,6 @@ Loads a specific stan model for model fitting in `EpiSewer`.
 get_stan_model(
   model_filename = NULL,
   model_folder = "stan",
-  profile = TRUE,
   threads = FALSE,
   force_recompile = FALSE,
   package = "EpiSewer",
@@ -27,15 +26,9 @@ get_stan_model(
 
   Path to the folder containing the stan models for `EpiSewer`.
 
-- profile:
-
-  Should profiling be run during model fitting? Default is `TRUE`. If
-  `FALSE`, will remove all profiling statements from the model before
-  fitting. This can decrease runtime in some cases.
-
 - threads:
 
-  Should multihreading be enabled? Default is `FALSE`, as `EpiSewer`
+  Should multithreading be enabled? Default is `FALSE`, as `EpiSewer`
   currently does not support within-chain parallelism.
 
 - force_recompile:

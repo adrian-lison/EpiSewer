@@ -71,27 +71,31 @@ sampler_stan_mcmc(
 - threads_per_chain:
 
   (positive integer) If the model was
-  [compiled](https://mc-stan.org/cmdstanr/reference/model-method-compile.html)
+  [compiled](https://mc-stan.org/cmdstanr/reference/cmdstan_model.html)
   with threading support, the number of threads to use in parallelized
   sections *within* an MCMC chain (e.g., when using the Stan functions
   `reduce_sum()` or `map_rect()`). This is in contrast with
   `parallel_chains`, which specifies the number of chains to run in
   parallel. The actual number of CPU cores used is
-  `parallel_chains*threads_per_chain`. For an example of using threading
-  see the Stan case study [Reduce Sum: A Minimal
+  `parallel_chains*threads_per_chain`. If not set, CmdStan uses one
+  thread, or the value of the `STAN_NUM_THREADS` environment variable if
+  that is set. A model built with threading pays a small, constant cost
+  even when it runs on one thread, so build with threading only the
+  models that use it. For an example of using threading see the Stan
+  case study [Reduce Sum: A Minimal
   Example](https://mc-stan.org/users/documentation/case-studies/reduce_sum_tutorial.html).
 
 - seed:
 
-  (positive integer(s)) A seed for the (P)RNG to pass to CmdStan. In the
-  case of multi-chain sampling the single `seed` will automatically be
-  augmented by the the run (chain) ID so that each chain uses a
-  different seed. The exception is the transformed data block, which
-  defaults to using same seed for all chains so that the same data is
-  generated for all chains if RNG functions are used. The only time
-  `seed` should be specified as a vector (one element per chain) is if
-  RNG functions are used in transformed data and the goal is to generate
-  *different* data for each chain.
+  (non-negative integer(s)) A seed for the (P)RNG to pass to CmdStan. In
+  the case of multi-chain sampling the single `seed` will automatically
+  be augmented by the run (chain) ID so that each chain uses a different
+  seed. The exception is the transformed data block, which defaults to
+  using same seed for all chains so that the same data is generated for
+  all chains if RNG functions are used. The only time `seed` should be
+  specified as a vector (one element per chain) is if RNG functions are
+  used in transformed data and the goal is to generate *different* data
+  for each chain.
 
 - refresh:
 
@@ -120,7 +124,7 @@ sampler_stan_mcmc(
 
 - init_pathfinder:
 
-  Should stan's pathfinder algorihtm be used to initialize the MCMC
+  Should stan's pathfinder algorithm be used to initialize the MCMC
   chains?
 
 - init_pathfinder_max_lbfgs_iters:

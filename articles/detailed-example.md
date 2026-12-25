@@ -38,7 +38,9 @@ on Mondays and Thursdays to test `EpiSewer` on sparse data.
 
 ``` r
 
-measurements_sparse <- data_zurich$measurements[,weekday := weekdays(data_zurich$measurements$date)][weekday %in% c("Monday","Thursday"),]
+measurements_sparse <- data_zurich$measurements[
+  , weekday := weekdays(data_zurich$measurements$date)
+][weekday %in% c("Monday", "Thursday"), ]
 head(measurements_sparse, 10)
 #>           date concentration  weekday
 #>         <Date>         <num>   <char>
@@ -106,10 +108,10 @@ We can also print the module object to see what we have modeled:
 ``` r
 
 ww_measurements
-#> measurements
-#>  |- concentrations_observe
-#>  |- noise_estimate
-#>  |- LOD_none
+#> measurements 
+#>  |- concentrations = concentrations_observe() 
+#>  |- noise = noise_estimate() 
+#>  |- LOD = LOD_none()
 ```
 
 ❗ Note that the modeling functions above have further arguments, and
@@ -121,7 +123,8 @@ follows:
 
 ww_measurements2 <- model_measurements(
   concentrations = concentrations_observe(measurements = measurements_sparse),
-  noise = noise_estimate(cv_prior_mu = 0.5, cv_prior_sigma = 0.1), # prior on coefficient of variation
+  # prior on coefficient of variation
+  noise = noise_estimate(cv_prior_mu = 0.5, cv_prior_sigma = 0.1),
   LOD = LOD_none()
 )
 ```
@@ -148,7 +151,8 @@ still 95% of replicates were positive) as follows:
 
 ww_measurements3 <- model_measurements(
   concentrations = concentrations_observe(measurements = measurements_sparse),
-  noise = noise_estimate(cv_prior_mu = 0.5, cv_prior_sigma = 0.1), # prior on coefficient of variation
+  # prior on coefficient of variation
+  noise = noise_estimate(cv_prior_mu = 0.5, cv_prior_sigma = 0.1),
   LOD = LOD_assume(limit = 2.56, prob = 0.95)
 )
 ```
@@ -179,7 +183,7 @@ ww_sampling <- model_sampling(
 )
 ```
 
-The sampling module currently has two component. The outlier component
+The sampling module currently has two components. The outlier component
 allows to automatically detect outlier observations during model
 fitting, making transmission dynamic estimates more robust. The sample
 effects component allows to model the effects of sample characteristics
@@ -224,8 +228,12 @@ particles into the wastewater:
 
 ww_shedding <- model_shedding(
   shedding_dist = shedding_dist_assume(
-    get_discrete_gamma(gamma_shape = 0.929639, gamma_scale = 7.241397), shedding_reference = "symptom_onset"),
-  incubation_dist = incubation_dist_assume(get_discrete_gamma(gamma_shape = 8.5, gamma_scale = 0.4)),
+    get_discrete_gamma(gamma_shape = 0.929639, gamma_scale = 7.241397),
+    shedding_reference = "symptom_onset"
+  ),
+  incubation_dist = incubation_dist_assume(
+    get_discrete_gamma(gamma_shape = 8.5, gamma_scale = 0.4)
+  ),
   load_per_case = load_per_case_calibrate(cases = data_zurich$cases),
   load_variation = load_variation_estimate()
 )
@@ -256,7 +264,9 @@ infected individuals:
 ``` r
 
 ww_infections <- model_infections(
-  generation_dist = generation_dist_assume(get_discrete_gamma_shifted(gamma_mean = 3, gamma_sd = 2.4)),
+  generation_dist = generation_dist_assume(
+    get_discrete_gamma_shifted(gamma_mean = 3, gamma_sd = 2.4)
+  ),
   R = R_estimate_gp(),
   seeding = seeding_estimate_rw(),
   infection_noise = infection_noise_estimate()
@@ -327,7 +337,9 @@ described above could simply be written as
 ``` r
 
 ww_infections <- model_infections(
-  generation_dist = generation_dist_assume(get_discrete_gamma_shifted(gamma_mean = 3, gamma_sd = 2.4))
+  generation_dist = generation_dist_assume(
+    get_discrete_gamma_shifted(gamma_mean = 3, gamma_sd = 2.4)
+  )
 )
 ```
 
@@ -434,11 +446,11 @@ ww_result$job$model
 #> 
 #> sewage
 #>  |- flows_observe
-#>  |- residence_dist_assume
+#>  |- residence_dist_assume (residence_dist = 1)
 #> 
 #> shedding
 #>  |- incubation_dist_assume
-#>  |- shedding_dist_assume
+#>  |- shedding_dist_assume (shedding_reference = symptom_onset)
 #>  |- load_per_case_calibrate
 #>  |- load_variation_estimate
 #> 
@@ -446,7 +458,11 @@ ww_result$job$model
 #>  |- generation_dist_assume
 #>  |- R_estimate_gp
 #>  |- seeding_estimate_rw
-#>  |- infection_noise_estimate (overdispersion = TRUE)
+#>  |- infection_noise_estimate
+#> 
+#> forecast
+#>  |- horizon_none
+#>  |- damping_assume
 ```
 
 ### Full model
@@ -467,7 +483,7 @@ documentation is your friend!
 
 measurements_sparse <- data_zurich$measurements[
   , weekday := weekdays(data_zurich$measurements$date)
-  ][weekday %in% c("Monday","Thursday"),]
+][weekday %in% c("Monday", "Thursday"), ]
 
 ww_measurements <- model_measurements(
   concentrations = concentrations_observe(measurements = measurements_sparse),
@@ -486,14 +502,21 @@ ww_sewage <- model_sewage(
 )
 
 ww_shedding <- model_shedding(
-  shedding_dist = shedding_dist_assume(get_discrete_gamma(gamma_shape = 0.929639, gamma_scale = 7.241397), shedding_reference = "symptom_onset"),
-  incubation_dist = incubation_dist_assume(get_discrete_gamma(gamma_shape = 8.5, gamma_scale = 0.4)),
+  shedding_dist = shedding_dist_assume(
+    get_discrete_gamma(gamma_shape = 0.929639, gamma_scale = 7.241397),
+    shedding_reference = "symptom_onset"
+  ),
+  incubation_dist = incubation_dist_assume(
+    get_discrete_gamma(gamma_shape = 8.5, gamma_scale = 0.4)
+  ),
   load_per_case = load_per_case_calibrate(cases = data_zurich$cases),
   load_variation = load_variation_estimate()
 )
 
 ww_infections <- model_infections(
-  generation_dist = generation_dist_assume(get_discrete_gamma_shifted(gamma_mean = 3, gamma_sd = 2.4)),
+  generation_dist = generation_dist_assume(
+    get_discrete_gamma_shifted(gamma_mean = 3, gamma_sd = 2.4)
+  ),
   R = R_estimate_gp(),
   seeding = seeding_estimate_rw(),
   infection_noise = infection_noise_estimate()

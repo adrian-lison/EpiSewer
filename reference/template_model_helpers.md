@@ -1,25 +1,21 @@
 # Template function
 
 This function does not actually do anything. It only serves as a
-template for the documentation of other functions using inheritance of
-params.
+template for the documentation of other functions using inheritance.
 
 ## Usage
 
 ``` r
-template_model_helpers(modeldata)
+template_model_helpers()
 ```
-
-## Arguments
-
-- modeldata:
-
-  A `modeldata` object to which the above model specifications should be
-  added. Default is an empty model given by
-  [`modeldata_init()`](https://adrian-lison.github.io/EpiSewer/reference/modeldata_init.md).
-  Can also be an already partly specified model returned by other
-  `EpiSewer` modeling functions.
 
 ## Value
 
-Nothing
+A `model_component` object that describes this part of the model
+specification. You can pass it to the corresponding module function
+(e.g.
+[`model_measurements()`](https://adrian-lison.github.io/EpiSewer/reference/model_measurements.md)
+or
+[`model_infections()`](https://adrian-lison.github.io/EpiSewer/reference/model_infections.md)),
+which is in turn passed to
+[`EpiSewer()`](https://adrian-lison.github.io/EpiSewer/reference/EpiSewer.md).

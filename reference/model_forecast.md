@@ -41,8 +41,7 @@ model_forecast(
 
 ## Value
 
-A `modeldata` object containing the data and specifications of the
-`forecast` module.
+A module object containing the components of the `forecast` module.
 
 ## Details
 

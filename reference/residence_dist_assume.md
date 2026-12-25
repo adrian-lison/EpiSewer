@@ -9,7 +9,7 @@ when they were shed into the wastewater.
 ## Usage
 
 ``` r
-residence_dist_assume(residence_dist = NULL, modeldata = modeldata_init())
+residence_dist_assume(residence_dist = NULL)
 ```
 
 ## Arguments
@@ -20,39 +20,41 @@ residence_dist_assume(residence_dist = NULL, modeldata = modeldata_init())
   with elements describing the share of load that takes 0 days, 1 day, 2
   days, and so on to arrive at the sampling site.
 
-- modeldata:
-
-  A `modeldata` object to which the above model specifications should be
-  added. Default is an empty model given by
-  [`modeldata_init()`](https://adrian-lison.github.io/EpiSewer/reference/modeldata_init.md).
-  Can also be an already partly specified model returned by other
-  `EpiSewer` modeling functions.
-
 ## Value
 
-A `modeldata` object containing data and specifications of the model to
-be fitted. Can be passed on to other `EpiSewer` modeling functions to
-add further data and model specifications.
-
-The `modeldata` object also includes information about parameter
-initialization (`.init`), meta data (`.metainfo`), and checks to be
-performed before model fitting (`.checks`).
+A `model_component` object that describes this part of the model
+specification. You can pass it to the corresponding module function
+(e.g.
+[`model_measurements()`](https://adrian-lison.github.io/EpiSewer/reference/model_measurements.md)
+or
+[`model_infections()`](https://adrian-lison.github.io/EpiSewer/reference/model_infections.md)),
+which is in turn passed to
+[`EpiSewer()`](https://adrian-lison.github.io/EpiSewer/reference/EpiSewer.md).
 
 ## Examples
 
 ``` r
 # Particles arrive within the same day
 residence_dist_assume(residence_dist = c(1))
-#> sewage
-#>  |- residence_dist_assume
+#> <EpiSewer model component> 
+#> Helper: residence_dist_assume 
+#> Slot: residence_dist 
+#> Arguments:
+#>    residence_dist = 1 
 
 # Particles always arrive after one day
 residence_dist_assume(residence_dist = c(0, 1))
-#> sewage
-#>  |- residence_dist_assume
+#> <EpiSewer model component> 
+#> Helper: residence_dist_assume 
+#> Slot: residence_dist 
+#> Arguments:
+#>    residence_dist = 0, 1 
 
 # 1/4 of particles only arrives after one day
 residence_dist_assume(residence_dist = c(0.75, 0.25))
-#> sewage
-#>  |- residence_dist_assume
+#> <EpiSewer model component> 
+#> Helper: residence_dist_assume 
+#> Slot: residence_dist 
+#> Arguments:
+#>    residence_dist = 0.75, 0.25 
 ```

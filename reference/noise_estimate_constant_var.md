@@ -23,8 +23,7 @@ noise_estimate_constant_var(
   cv_prior_sigma = 1,
   pre_replicate_cv_prior_mu = 0,
   pre_replicate_cv_prior_sigma = 1,
-  warn = TRUE,
-  modeldata = modeldata_init()
+  warn = TRUE
 )
 ```
 
@@ -68,23 +67,16 @@ noise_estimate_constant_var(
   If `TRUE` (default), a warning is shown that constant variance
   modeling is not recommended. Set to `FALSE` to suppress this warning.
 
-- modeldata:
-
-  A `modeldata` object to which the above model specifications should be
-  added. Default is an empty model given by
-  [`modeldata_init()`](https://adrian-lison.github.io/EpiSewer/reference/modeldata_init.md).
-  Can also be an already partly specified model returned by other
-  `EpiSewer` modeling functions.
-
 ## Value
 
-A `modeldata` object containing data and specifications of the model to
-be fitted. Can be passed on to other `EpiSewer` modeling functions to
-add further data and model specifications.
-
-The `modeldata` object also includes information about parameter
-initialization (`.init`), meta data (`.metainfo`), and checks to be
-performed before model fitting (`.checks`).
+A `model_component` object that describes this part of the model
+specification. You can pass it to the corresponding module function
+(e.g.
+[`model_measurements()`](https://adrian-lison.github.io/EpiSewer/reference/model_measurements.md)
+or
+[`model_infections()`](https://adrian-lison.github.io/EpiSewer/reference/model_infections.md)),
+which is in turn passed to
+[`EpiSewer()`](https://adrian-lison.github.io/EpiSewer/reference/EpiSewer.md).
 
 ## Details
 

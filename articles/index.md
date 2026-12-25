@@ -10,6 +10,8 @@
   EpiSewer](https://adrian-lison.github.io/EpiSewer/articles/cmdstan-installation.md):
 - [Running EpiSewer with
   docker](https://adrian-lison.github.io/EpiSewer/articles/docker-backend.md):
+- [What has
+  changed](https://adrian-lison.github.io/EpiSewer/articles/what-has-changed.md):
 
 ### Modeling details
 

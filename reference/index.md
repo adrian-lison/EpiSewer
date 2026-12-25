@@ -213,8 +213,6 @@ Utility functions
 
 - [`component_functions()`](https://adrian-lison.github.io/EpiSewer/reference/component_functions.md)
   : Get a list of modeling functions for a component
-- [`modeldata_init()`](https://adrian-lison.github.io/EpiSewer/reference/modeldata_init.md)
-  : Construct an unspecified EpiSewer model
 - [`get_checksums()`](https://adrian-lison.github.io/EpiSewer/reference/get_checksums.md)
   : Get checksums that uniquely identify an EpiSewer job.
 - [`summarize_fit()`](https://adrian-lison.github.io/EpiSewer/reference/summarize_fit.md)

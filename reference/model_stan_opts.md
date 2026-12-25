@@ -8,7 +8,6 @@ Specify details of the stan model
 model_stan_opts(
   model_filename = NULL,
   model_folder = "stan",
-  profile = TRUE,
   threads = FALSE,
   use_docker = FALSE,
   force_recompile = FALSE,
@@ -27,15 +26,9 @@ model_stan_opts(
 
   (Relative) path to the folder containing the stan model.
 
-- profile:
-
-  Should profiling be run during model fitting? Default is `TRUE`. If
-  `FALSE`, will remove all profiling statements from the model before
-  fitting. This can decrease runtime in some cases.
-
 - threads:
 
-  Should multihreading be enabled? Default is `FALSE`, as `EpiSewer`
+  Should multithreading be enabled? Default is `FALSE`, as `EpiSewer`
   currently does not support within-chain parallelism.
 
 - use_docker:

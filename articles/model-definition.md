@@ -68,7 +68,7 @@ smoothing priors for $`R_t`$ easier.
 #### Smoothing
 
 $`R_t`$ is modeled via a time series or smoothing spline prior which
-ensure smoothness through temporal autocorrelation of the $`R_t`$
+ensures smoothness through temporal autocorrelation of the $`R_t`$
 estimates.
 
 ##### Option 1: Gaussian process (default)
@@ -96,7 +96,7 @@ such that Rt will follow the long-term trend.
 
 ##### Option 2: Random walk
 
-This option smoothes Rt using a simple random walk model, i.e.
+This option smooths Rt using a simple random walk model, i.e.
 
 ``` math
 \begin{equation}

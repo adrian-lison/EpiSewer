@@ -9,8 +9,7 @@ the modeled time period.
 seeding_estimate_constant(
   intercept_prior_q5 = NULL,
   intercept_prior_q95 = NULL,
-  extend = TRUE,
-  modeldata = modeldata_init()
+  extend = TRUE
 )
 ```
 
@@ -45,23 +44,16 @@ seeding_estimate_constant(
   numbers, as transmission dynamics may be dominated by chance events
   and importations.
 
-- modeldata:
-
-  A `modeldata` object to which the above model specifications should be
-  added. Default is an empty model given by
-  [`modeldata_init()`](https://adrian-lison.github.io/EpiSewer/reference/modeldata_init.md).
-  Can also be an already partly specified model returned by other
-  `EpiSewer` modeling functions.
-
 ## Value
 
-A `modeldata` object containing data and specifications of the model to
-be fitted. Can be passed on to other `EpiSewer` modeling functions to
-add further data and model specifications.
-
-The `modeldata` object also includes information about parameter
-initialization (`.init`), meta data (`.metainfo`), and checks to be
-performed before model fitting (`.checks`).
+A `model_component` object that describes this part of the model
+specification. You can pass it to the corresponding module function
+(e.g.
+[`model_measurements()`](https://adrian-lison.github.io/EpiSewer/reference/model_measurements.md)
+or
+[`model_infections()`](https://adrian-lison.github.io/EpiSewer/reference/model_infections.md)),
+which is in turn passed to
+[`EpiSewer()`](https://adrian-lison.github.io/EpiSewer/reference/EpiSewer.md).
 
 ## Details
 
@@ -84,7 +76,7 @@ shedding assumptions, and then infer the missing quantiles based on
 this. If none of the quantiles are provided, they are set to be roughly
 1/10 and 10 times the empirical median estimate. We note that this is a
 violation of Bayesian principles (data must not be used to inform
-priors) - but a neglectable one, since it only ensures that the seeding
+priors) - but a negligible one, since it only ensures that the seeding
 is modeled on the right order of magnitude and does not have relevant
 impacts on later Rt estimates.
 

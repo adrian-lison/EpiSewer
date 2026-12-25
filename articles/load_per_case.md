@@ -69,8 +69,18 @@ function:
 load_per_case_calibrate(min_cases = 30)
 ```
 
-    ## shedding
-    ##  |- load_per_case_calibrate
+    ## <EpiSewer model component> 
+    ## Helper: load_per_case_calibrate 
+    ## Slot: load_per_case 
+    ## Arguments:
+    ##    cases = NULL
+    ##   min_cases = 30
+    ##   ascertainment_prop = 1
+    ##   measurement_shift = <integer [15]>
+    ##   shift_weights = <numeric [15]>
+    ##   date_col = date
+    ##   case_col = cases
+    ##   signif_fig = 2
 
 ❗ Note that the default is deliberately not `min_cases=1`. This is
 because the continuous approximations used by the stochastic infection
@@ -89,7 +99,7 @@ If we also have case data available, we can provide this to EpiSewer via
 ww_data <- sewer_data(
   cases = SARS_CoV_2_Zurich$cases
   # add further data here
-  )
+)
 ```
 
 or using the
@@ -101,8 +111,18 @@ function:
 load_per_case_calibrate(cases = SARS_CoV_2_Zurich$cases)
 ```
 
-    ## shedding
-    ##  |- load_per_case_calibrate
+    ## <EpiSewer model component> 
+    ## Helper: load_per_case_calibrate 
+    ## Slot: load_per_case 
+    ## Arguments:
+    ##    cases = <data.frame [120 x 2]>
+    ##   min_cases = NULL
+    ##   ascertainment_prop = 1
+    ##   measurement_shift = <integer [15]>
+    ##   shift_weights = <numeric [15]>
+    ##   date_col = date
+    ##   case_col = cases
+    ##   signif_fig = 2
 
 This will calibrate the shedding load per case such that the estimated
 number of infections roughly matches the observed number of cases.

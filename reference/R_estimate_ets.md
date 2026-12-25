@@ -27,8 +27,7 @@ R_estimate_ets(
   dampen_prior_mu = 0.9,
   dampen_prior_sigma = 0,
   differenced = FALSE,
-  noncentered = TRUE,
-  modeldata = modeldata_init()
+  noncentered = TRUE
 )
 ```
 
@@ -147,23 +146,16 @@ R_estimate_ets(
   the innovations in the state space process (for better sampling
   efficiency).
 
-- modeldata:
-
-  A `modeldata` object to which the above model specifications should be
-  added. Default is an empty model given by
-  [`modeldata_init()`](https://adrian-lison.github.io/EpiSewer/reference/modeldata_init.md).
-  Can also be an already partly specified model returned by other
-  `EpiSewer` modeling functions.
-
 ## Value
 
-A `modeldata` object containing data and specifications of the model to
-be fitted. Can be passed on to other `EpiSewer` modeling functions to
-add further data and model specifications.
-
-The `modeldata` object also includes information about parameter
-initialization (`.init`), meta data (`.metainfo`), and checks to be
-performed before model fitting (`.checks`).
+A `model_component` object that describes this part of the model
+specification. You can pass it to the corresponding module function
+(e.g.
+[`model_measurements()`](https://adrian-lison.github.io/EpiSewer/reference/model_measurements.md)
+or
+[`model_infections()`](https://adrian-lison.github.io/EpiSewer/reference/model_infections.md)),
+which is in turn passed to
+[`EpiSewer()`](https://adrian-lison.github.io/EpiSewer/reference/EpiSewer.md).
 
 ## Details
 
@@ -183,7 +175,7 @@ a trend, and a damping component.
   that only the last trend is used.
 
 - The damping determines how long a previous trend continues into the
-  future before it levels of to a stationary time series. The strength
+  future before it levels off to a stationary time series. The strength
   of damping is controlled by a damping parameter (often called phi).
   Note that *smaller* values of `phi` indicate *stronger* damping. In
   particular, `phi = 1` means no damping. Values below `phi = 0.8` are

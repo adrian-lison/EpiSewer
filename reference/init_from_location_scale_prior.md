@@ -16,8 +16,10 @@ init_from_location_scale_prior(prior, enforce_positive = FALSE)
 
 - prior:
 
-  Prior for parameter as provided by
-  [`set_prior()`](https://adrian-lison.github.io/EpiSewer/reference/set_prior.md).
+  Prior for the parameter, either as a specification returned by
+  [`set_prior()`](https://adrian-lison.github.io/EpiSewer/reference/set_prior.md)
+  or as the numeric prior parameters returned by
+  [`md_get_prior()`](https://adrian-lison.github.io/EpiSewer/reference/md_get_prior.md).
   Should be a location and scale prior (first element location, second
   element scale).
 

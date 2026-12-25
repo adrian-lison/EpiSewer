@@ -124,7 +124,7 @@ ww_data <- sewer_data(
   measurements = SARS_CoV_2_Zurich$measurements,
   flows = SARS_CoV_2_Zurich$flows,
   cases = SARS_CoV_2_Zurich$cases # optional
-  )
+)
 
 ww_assumptions <- sewer_assumptions(
   generation_dist = get_discrete_gamma_shifted(gamma_mean = 3, gamma_sd = 2.4),
@@ -153,13 +153,13 @@ assumptions explicitly in the model component:
 # Leave out flows from the data
 ww_data <- sewer_data(
   measurements = SARS_CoV_2_Zurich$measurements,
-  #flows = SARS_CoV_2_Zurich$flows
+  # (flows are not included here)
   cases = SARS_CoV_2_Zurich$cases
 )
 
 # Leave out the generation time distribution
 ww_assumptions <- sewer_assumptions(
-  #generation_dist = get_discrete_gamma_shifted(gamma_mean = 3, gamma_sd = 2.4),
+  # (generation_dist is not included here)
   shedding_dist = get_discrete_gamma(gamma_shape = 0.929639, gamma_scale = 7.241397),
   shedding_reference = "symptom_onset",
   incubation_dist = get_discrete_gamma(gamma_shape = 8.5, gamma_scale = 0.4),

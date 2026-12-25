@@ -53,8 +53,7 @@ model_measurements(
 
 ## Value
 
-A `modeldata` object containing the data and specifications of the
-`measurements` module.
+A module object containing the components of the `measurements` module.
 
 ## See also
 

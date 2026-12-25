@@ -37,8 +37,7 @@ model_sewage(flows = flows_observe(), residence_dist = residence_dist_assume())
 
 ## Value
 
-A `modeldata` object containing the data and specifications of the
-`sewage` module.
+A module object containing the components of the `sewage` module.
 
 ## See also
 

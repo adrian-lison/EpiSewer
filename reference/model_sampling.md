@@ -46,8 +46,7 @@ model_sampling(
 
 ## Value
 
-A `modeldata` object containing the data and specifications of the
-`sampling` module.
+A module object containing the components of the `sampling` module.
 
 ## See also
 

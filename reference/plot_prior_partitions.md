@@ -12,8 +12,9 @@ plot_prior_partitions(modeldata, n_draws = 1000, show_draws = 50, seed = 0)
 
 - modeldata:
 
-  A `modeldata` object as returned by
-  [`noise_estimate_dPCR_params()`](https://adrian-lison.github.io/EpiSewer/reference/noise_estimate_dPCR_params.md).
+  A model component as returned by
+  [`noise_estimate_dPCR_params()`](https://adrian-lison.github.io/EpiSewer/reference/noise_estimate_dPCR_params.md),
+  or an `EpiSewer` job or result object.
 
 - n_draws:
 

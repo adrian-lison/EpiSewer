@@ -1,6 +1,6 @@
 pandoc: 3.8.3
 pkgdown: 2.2.1.9000
-pkgdown_sha: 179cfaee3d4e17eaa9e7d7c700b1269dc62e4d46
+pkgdown_sha: f69b62a7e74b58b42170284b6f3f56c674e7a3f8
 articles:
   cmdstan-installation: cmdstan-installation.html
   detailed-example: detailed-example.html
@@ -8,7 +8,8 @@ articles:
   load_per_case: load_per_case.html
   model-definition: model-definition.html
   model-specification: model-specification.html
-last_built: 2026-07-20T20:14Z
+  what-has-changed: what-has-changed.html
+last_built: 2026-12-25T23:40Z
 urls:
   reference: https://adrian-lison.github.io/EpiSewer/reference
   article: https://adrian-lison.github.io/EpiSewer/articles

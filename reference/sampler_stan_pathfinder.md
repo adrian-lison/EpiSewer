@@ -29,14 +29,16 @@ sampler_stan_pathfinder(
 
 - draws:
 
-  (positive integer) Number of draws to return after performing pareto
-  smooted importance sampling (PSIS). This should be smaller than
-  `single_path_draws * num_paths` (future versions of CmdStan will throw
-  a warning).
+  (positive integer) Number of draws to return after performing Pareto
+  smoothed importance sampling (PSIS). This should be smaller than
+  `single_path_draws * num_paths`.
 
 - num_paths:
 
-  (positive integer) Number of single pathfinders to run.
+  (positive integer) Number of single pathfinders to run. The default is
+  `4`. The paths are run sequentially unless the model was compiled with
+  `cpp_options = list(stan_threads = TRUE)` and `threads` is set, so
+  running multiple paths in parallel requires both.
 
 - single_path_draws:
 
@@ -55,22 +57,22 @@ sampler_stan_pathfinder(
 
 - psis_resample:
 
-  (logical) Whether to perform pareto smoothed importance sampling. If
+  (logical) Whether to perform Pareto smoothed importance sampling. If
   `TRUE`, the number of draws returned will be equal to `draws`. If
   `FALSE`, the number of draws returned will be equal to
   `single_path_draws * num_paths`.
 
 - seed:
 
-  (positive integer(s)) A seed for the (P)RNG to pass to CmdStan. In the
-  case of multi-chain sampling the single `seed` will automatically be
-  augmented by the the run (chain) ID so that each chain uses a
-  different seed. The exception is the transformed data block, which
-  defaults to using same seed for all chains so that the same data is
-  generated for all chains if RNG functions are used. The only time
-  `seed` should be specified as a vector (one element per chain) is if
-  RNG functions are used in transformed data and the goal is to generate
-  *different* data for each chain.
+  (non-negative integer(s)) A seed for the (P)RNG to pass to CmdStan. In
+  the case of multi-chain sampling the single `seed` will automatically
+  be augmented by the run (chain) ID so that each chain uses a different
+  seed. The exception is the transformed data block, which defaults to
+  using same seed for all chains so that the same data is generated for
+  all chains if RNG functions are used. The only time `seed` should be
+  specified as a vector (one element per chain) is if RNG functions are
+  used in transformed data and the goal is to generate *different* data
+  for each chain.
 
 - refresh:
 
