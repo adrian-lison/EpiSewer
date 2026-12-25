@@ -99,15 +99,33 @@ entry_key <- function(entry) {
   sub("( \\(#[0-9]+(, #[0-9]+)*\\))?\\.?$", "", text)
 }
 
-# Entries of a development section that are not among the released lines
-unreleased_entries <- function(section, released, by_heading) {
+# Lines of all sections in `lines` whose heading does not exist in `base`
+new_sections <- function(lines, base, heading_start) {
+  is_heading <- startsWith(lines, heading_start)
+  is_new <- is_heading & !lines %in% base
+  # lines before the first heading have index 0 and are left out
+  lines[c(FALSE, is_new[is_heading])[cumsum(is_heading) + 1]]
+}
+
+# Entries of a development section that are not part of the release. `prepared`
+# is the development section when the release was prepared (empty for a hotfix),
+# and `released` contains the new version sections on main.
+unreleased_entries <- function(section, prepared, released, by_heading) {
   entries <- split_entries(section, by_heading)
-  released_keys <- vapply(split_entries(released, by_heading), entry_key, "")
-  is_heading <- !by_heading & vapply(entries, function(x) grepl("^#", x[1]), NA)
-  is_new <- !vapply(entries, entry_key, "") %in% released_keys
-  # headings are kept if there is at least one new entry below them
+  released_entries <- c(
+    split_entries(prepared, by_heading), split_entries(released, by_heading)
+  )
+  is_new <- !vapply(entries, entry_key, "") %in% vapply(released_entries, entry_key, "")
+  if (by_heading) {
+    return(entries[is_new])
+  }
+  is_heading <- vapply(entries, function(x) grepl("^#", x[1]), NA)
+  is_bullet <- vapply(entries, function(x) grepl("^\\s*[-*] ", x[1]), NA)
   group <- cumsum(is_heading)
-  entries[ifelse(is_heading, group %in% group[is_new & !is_heading], is_new)]
+  # headings and recurring paragraphs, e.g. links to the vignette, are kept if
+  # there is a new entry under the same heading
+  has_new <- group > 0 & group %in% group[is_new & !is_heading]
+  entries[ifelse(is_bullet, is_new, has_new | (is_new & !is_heading))]
 }
 
 format_entries <- function(entries) {
@@ -120,19 +138,22 @@ format_entries <- function(entries) {
   lines
 }
 
-# three-way merge as in git
-merge_lines <- function(ours, base, theirs, file) {
+# Three-way merge as in git. If there are conflicts, the result contains
+# conflict markers and has the attribute "conflict".
+merge_lines <- function(ours, base, theirs) {
   paths <- replicate(3, tempfile())
   on.exit(unlink(paths))
   Map(write_text, list(ours, base, theirs), paths)
+  labels <- c("-L", "develop", "-L", "base", "-L", "main")
   out <- suppressWarnings(
-    system2("git", shQuote(c("merge-file", "-p", paths)), stdout = TRUE)
+    system2("git", shQuote(c("merge-file", "-p", labels, paths)), stdout = TRUE)
   )
-  if (!is.null(attr(out, "status"))) {
-    stop("Conflicts in ", file, " must be resolved manually", call. = FALSE)
-  }
+  # the status is the number of conflicts, or higher if the command failed
+  status <- attr(out, "status")
+  if (!is.null(status) && status > 127) stop("git merge-file failed", call. = FALSE)
+  attributes(out) <- NULL
   Encoding(out) <- "UTF-8"
-  out
+  structure(out, conflict = !is.null(status))
 }
 
 # Commands ----
@@ -188,10 +209,8 @@ start_dev <- function(ref) {
   }
   version <- paste0(released, ".9000")
   description <- lapply(description, set_version, version = version)
-  write_text(
-    merge_lines(description$ours, description$base, description$theirs, "DESCRIPTION"),
-    "DESCRIPTION"
-  )
+  description <- merge_lines(description$ours, description$base, description$theirs)
+  write_text(description, "DESCRIPTION")
 
   # The development sections are left out of the merge, because git would add
   # entries that are new on develop to the released section. The entries that
@@ -200,10 +219,13 @@ start_dev <- function(ref) {
     texts <- read_versions(file)
     parts <- lapply(texts, split_section, heading, next_heading)
     rest <- lapply(parts, `[[`, "rest")
+    merged <- merge_lines(rest$ours, rest$base, rest$theirs)
     list(
-      rest = merge_lines(rest$ours, rest$base, rest$theirs, file),
+      rest = merged,
+      conflict = attr(merged, "conflict"),
       entries = unreleased_entries(
-        parts$ours$section, c(texts$base, texts$theirs), by_heading
+        parts$ours$section, parts$base$section,
+        new_sections(texts$theirs, texts$base, next_heading), by_heading
       )
     )
   }
@@ -224,6 +246,17 @@ start_dev <- function(ref) {
     )
   }
   if (length(lines) > 0) write_text(lines, vignette_file)
+
+  conflicts <- c("DESCRIPTION", "NEWS.md", vignette_file)[
+    c(attr(description, "conflict"), news$conflict, vignette$conflict)
+  ]
+  if (length(conflicts) > 0) {
+    stop(
+      "The version was set to ", version, ", but there are conflicts in ",
+      paste(conflicts, collapse = ", "), ". Resolve them in these files by hand.",
+      call. = FALSE
+    )
+  }
   cat(version, "\n", sep = "")
 }
 

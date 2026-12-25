@@ -189,9 +189,13 @@ jobs:
           if ! git merge-base --is-ancestor "$GITHUB_SHA" HEAD; then
             git merge --no-ff --no-commit "$GITHUB_SHA" || git rev-parse --verify MERGE_HEAD
           fi
-          version="$(Rscript "$RUNNER_TEMP/release.R" start-dev "$GITHUB_SHA")"
-          git add DESCRIPTION NEWS.md vignettes/what-has-changed.Rmd
-          if [ -n "$(git ls-files --unmerged)" ]; then
+          # fails if there are conflicts that the script cannot resolve
+          if version="$(Rscript "$RUNNER_TEMP/release.R" start-dev "$GITHUB_SHA")"; then
+            git add DESCRIPTION NEWS.md vignettes/what-has-changed.Rmd
+          else
+            version=""
+          fi
+          if [ -z "$version" ] || [ -n "$(git ls-files --unmerged)" ]; then
             git diff --name-only --diff-filter=U
             echo "::error::The release is published, but main cannot be merged into develop automatically. Merge it manually as described in CONTRIBUTING.md."
             exit 1
@@ -225,6 +229,7 @@ jobs:
           Merges \`main\` back into \`develop\` after the release and sets the version to $VERSION.
 
           - **Use a merge commit** (no squash or rebase), so that \`main\` and \`develop\` do not diverge.
+          - **Merge this PR before any other PR into \`develop\`.** Otherwise, new entries in \`NEWS.md\` can end up under the released version. If another PR has already been merged, please check that its entries are under the development version.
           - Please check \`NEWS.md\` and \`vignettes/what-has-changed.Rmd\`: the development version should only contain entries that were not part of the release.
           END_OF_BODY
           gh auth setup-git
