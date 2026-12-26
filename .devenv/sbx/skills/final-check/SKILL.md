@@ -56,7 +56,7 @@ To find breaking changes, look at exported functions in particular: removed or r
 This vignette shows users how to update their code. Most branches do not need a new entry.
 
 - Include only the really important breaking changes from the user interface perspective. They are listed in `NEWS.md` as well: the vignette explains them in more detail and never replaces the `NEWS.md` entry. Less important breaking changes and all other changes are only listed in `NEWS.md`.
-- Order from newest to oldest, both the version sections and the changes within them. Add new entries at the top of `## Development version`, and create that section if it is missing.
+- Order from newest to oldest, both the version sections and the changes within them. Add new entries at the top of `## Development version`, and create that section if it is missing. On a hotfix branch whose version is already higher than on `host/main`, use the section `## Version X.Y.Z` of this new version instead.
 - Give each change its own `###` heading that states what is different now, followed by a short explanation of what changed and why.
 - If users have to edit their code, show short code examples under "Before:" and "Now:".
 - If only a default has changed, do not use "Before:" and "Now:", because this can look like a recommendation to undo the change. Instead, show one code block under "The new default is equivalent to:". Mention how to return to the old setting only in the text, e.g. for cases where comparability with earlier results is important.
@@ -116,6 +116,6 @@ Give a short summary with one line per step:
 - Step 4: the final `Status:` line of `00check.log`, and every ERROR, WARNING and NOTE with its text.
 - Step 5: whether the site built, and any warnings.
 - Step 6: the hash and subject of each commit, or why nothing was committed.
-- The base that was used. For a hotfix, also say whether the version in `DESCRIPTION` is higher than on `host/main`, which is required if package code changed. Remind the user to run the workflow "Publish release" on `main` after the PR has been merged, and to merge the PR it opens into `develop` with a merge commit.
+- The base that was used. For a hotfix, also say whether the version in `DESCRIPTION` is higher than on `host/main`, which is required if package code changed. Remind the user that merging the PR into `main` publishes the release, and to merge the PR that the workflow "Publish release" opens into `develop` with a merge commit.
 
 End with `git status --short`, so any changes left uncommitted are visible.

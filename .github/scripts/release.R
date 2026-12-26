@@ -3,6 +3,9 @@
 # Usage, from the root of the repo:
 #   Rscript .github/scripts/release.R bump patch|minor|major
 #     Sets the release version and names the development sections after it.
+#   Rscript .github/scripts/release.R check
+#     Checks that the current commit can be on main, i.e. that it has a release
+#     version, and a new one if package files changed since the last release.
 #   Rscript .github/scripts/release.R notes
 #     Prints the NEWS.md entries of the version in DESCRIPTION.
 #   Rscript .github/scripts/release.R start-dev REF
@@ -14,6 +17,8 @@
 vignette_file <- "vignettes/what-has-changed.Rmd"
 news_dev <- "# EpiSewer (development version)"
 vignette_dev <- "## Development version"
+# every change in these files needs a new version
+package_files <- c("DESCRIPTION", "NAMESPACE", "R", "data", "inst")
 
 # Helpers ----
 
@@ -119,13 +124,23 @@ unreleased_entries <- function(section, prepared, released, by_heading) {
   if (by_heading) {
     return(entries[is_new])
   }
-  is_heading <- vapply(entries, function(x) grepl("^#", x[1]), NA)
+  # heading level, 0 for bullets and paragraphs
+  level <- vapply(entries, function(x) nchar(sub("^(#*).*", "\\1", x[1])), 0L)
   is_bullet <- vapply(entries, function(x) grepl("^\\s*[-*] ", x[1]), NA)
-  group <- cumsum(is_heading)
-  # headings and recurring paragraphs, e.g. links to the vignette, are kept if
-  # there is a new entry under the same heading
-  has_new <- group > 0 & group %in% group[is_new & !is_heading]
-  entries[ifelse(is_bullet, is_new, has_new | (is_new & !is_heading))]
+  keep <- is_new & level == 0
+  # the headings above a new entry are kept, including all parent headings
+  for (i in which(keep)) {
+    above <- which(level > 0 & seq_along(level) < i)
+    while (length(above) > 0) {
+      heading <- max(above)
+      keep[heading] <- TRUE
+      above <- above[level[above] < level[heading]]
+    }
+  }
+  # recurring paragraphs, e.g. links to the vignette, are kept if their heading
+  # is kept
+  section_kept <- c(FALSE, keep[level > 0])[cumsum(level > 0) + 1]
+  entries[keep | (level == 0 & !is_bullet & section_kept)]
 }
 
 format_entries <- function(entries) {
@@ -183,11 +198,37 @@ bump <- function(type) {
   cat(version, "\n", sep = "")
 }
 
-notes <- function() {
+check <- function() {
   version <- get_version(read_text("DESCRIPTION"))
   if (!is_release(version)) {
     stop(version, " in DESCRIPTION is not a release version", call. = FALSE)
   }
+  tag <- paste0("v", version)
+  if (length(run_git("tag", "--list", tag)) > 0) {
+    changed <- run_git("diff", "--name-only", tag, "HEAD", "--", package_files)
+    if (length(changed) > 0) {
+      stop(
+        "A new version is needed, because these files have changed since ", tag,
+        " was released: ", paste(changed, collapse = ", "),
+        call. = FALSE
+      )
+    }
+  }
+  headings <- c(NEWS.md = news_dev, setNames(vignette_dev, vignette_file))
+  for (file in names(headings)[file.exists(names(headings))]) {
+    if (headings[[file]] %in% trimws(read_text(file))) {
+      stop(
+        "The section '", headings[[file]], "' in ", file,
+        " must be named after version ", version,
+        call. = FALSE
+      )
+    }
+  }
+  message("Version ", version, " is valid")
+}
+
+notes <- function() {
+  version <- get_version(read_text("DESCRIPTION"))
   heading <- paste("# EpiSewer", version)
   section <- split_section(read_text("NEWS.md"), heading, "# ")$section
   if (length(section) == 0) {
@@ -220,12 +261,18 @@ start_dev <- function(ref) {
     parts <- lapply(texts, split_section, heading, next_heading)
     rest <- lapply(parts, `[[`, "rest")
     merged <- merge_lines(rest$ours, rest$base, rest$theirs)
+    released <- new_sections(texts$theirs, texts$base, next_heading)
+    prepared <- parts$base$section
+    # main should not have a development section, but its entries must not be lost
+    from_main <- unreleased_entries(
+      parts$theirs$section, prepared, c(released, "", parts$ours$section), by_heading
+    )
     list(
       rest = merged,
       conflict = attr(merged, "conflict"),
-      entries = unreleased_entries(
-        parts$ours$section, parts$base$section,
-        new_sections(texts$theirs, texts$base, next_heading), by_heading
+      entries = c(
+        from_main,
+        unreleased_entries(parts$ours$section, prepared, released, by_heading)
       )
     )
   }
@@ -264,10 +311,12 @@ args <- commandArgs(trailingOnly = TRUE)
 command <- if (length(args) > 0) args[1] else ""
 if (command == "bump" && length(args) == 2 && args[2] %in% c("patch", "minor", "major")) {
   bump(args[2])
+} else if (command == "check" && length(args) == 1) {
+  check()
 } else if (command == "notes" && length(args) == 1) {
   notes()
 } else if (command == "start-dev" && length(args) == 2) {
   start_dev(args[2])
 } else {
-  stop("Usage: release.R bump patch|minor|major, notes, or start-dev REF", call. = FALSE)
+  stop("Usage: release.R bump patch|minor|major, check, notes, or start-dev REF", call. = FALSE)
 }

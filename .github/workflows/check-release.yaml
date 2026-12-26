@@ -1,0 +1,46 @@
+# Checks in PRs into main that changes of the package come with a new version,
+# and that the docker image in inst/docker_digest.txt was built from the current
+# Stan model and scripts.
+on:
+  pull_request:
+    branches: [main]
+
+name: check-release.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  check-version:
+    runs-on: ubuntu-latest
+    steps:
+      # the full history is needed to compare with the tag of the last release
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
+        with:
+          use-public-rspm: true
+
+      - name: Check version
+        run: |
+          if ! Rscript .github/scripts/release.R check; then
+            echo "::error::The version is not valid for main. See the log of this step and CONTRIBUTING.md."
+            exit 1
+          fi
+
+  check-docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check that the docker image is up to date
+        run: |
+          if ! .github/scripts/docker_inputs.sh check; then
+            echo "::error::The docker image is outdated. Run \"Publish docker backend\" on the source branch of this PR."
+            exit 1
+          fi
