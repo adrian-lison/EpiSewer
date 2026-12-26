@@ -1,31 +1,41 @@
+# Builds the docker image from a branch, publishes it on ghcr.io and updates
+# inst/docker_digest.txt. On release and hotfix branches, the new digest is
+# committed directly, on all other branches via a PR.
+#
+# Called by "Prepare release" if the image is outdated. Can also be run manually.
+# The image on Docker Hub is only updated by "Publish release".
 name: Publish docker backend
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'Dockerfile'
-      - 'inst/stan/**'
-      - 'docker/fit_EpiSewer.R'
+  workflow_call:
+    inputs:
+      branch:
+        description: "Branch to build the image from"
+        type: string
+        required: true
   workflow_dispatch:
 
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
+  # the input is empty in manual runs
+  BRANCH: ${{ inputs.branch || github.ref_name }}
 
 jobs:
   build-and-push-image:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
       packages: write
       attestations: write
       id-token: write
-      pull-requests: write
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.BRANCH }}
+          persist-credentials: false
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
@@ -49,6 +59,19 @@ jobs:
       - name: Run prepare_docker.R
         run: Rscript docker/prepare_docker.R
 
+      # the label is used to check whether the image is up to date. If called by
+      # another workflow, github.ref and github.sha do not refer to the branch.
+      - name: Get image tag and labels
+        id: image
+        run: |
+          revision="$(git rev-parse HEAD)"
+          inputs="$(.github/scripts/docker_inputs.sh label)"
+          {
+            echo "tag=${BRANCH//\//-}"
+            echo "revision=$revision"
+            echo "inputs=$inputs"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Log in to the Container registry
         uses: docker/login-action@b45d80f862d83dbcd57f89517bcf500b2ab88fb2 #v4.0.0
         with:
@@ -61,6 +84,10 @@ jobs:
         uses: docker/metadata-action@030e881283bb7a6894de51c315a6bfe6a94e05cf #v6.0.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: type=raw,value=${{ steps.image.outputs.tag }}
+          labels: |
+            org.opencontainers.image.revision=${{ steps.image.outputs.revision }}
+            ${{ steps.image.outputs.inputs }}
 
       - name: Build and push Docker image
         id: push
@@ -81,18 +108,6 @@ jobs:
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
 
-      - name: Log in to Docker Hub
-        uses: docker/login-action@b45d80f862d83dbcd57f89517bcf500b2ab88fb2 #v4.0.0
-        with:
-          username: adrianlison
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Push image to Docker Hub
-        run: |
-          docker buildx imagetools create \
-            --tag adrianlison/episewer:latest \
-            ${{ env.REGISTRY }}/$(echo "${{ env.IMAGE_NAME }}" | tr '[:upper:]' '[:lower:]')@${{ steps.push.outputs.digest }}
-
       - name: Update docker digest file
         run: echo "${{ steps.push.outputs.digest }}" > inst/docker_digest.txt
 
@@ -108,7 +123,23 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
+      # fails if the same files were changed on the branch during the build
+      - name: Commit digest to release or hotfix branch
+        if: startsWith(env.BRANCH, 'release/') || startsWith(env.BRANCH, 'hotfix/')
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          gh auth setup-git
+          git add inst/docker_digest.txt inst/stan/stan_digest.txt \
+            inst/stan/scalar_data_vars.txt inst/stan/scalar_param_vars.txt
+          git commit -m "Update docker digest"
+          git pull --rebase --autostash origin "$BRANCH"
+          git push origin "HEAD:refs/heads/$BRANCH"
+
       - name: Create pull request
+        if: "!startsWith(env.BRANCH, 'release/') && !startsWith(env.BRANCH, 'hotfix/')"
         uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
         with:
           token: ${{ steps.app-token.outputs.token }}
@@ -122,7 +153,7 @@ jobs:
             `inst/stan/scalar_data_vars.txt`, and
             `inst/stan/scalar_param_vars.txt` produced by `docker/prepare_docker.R`.
           branch: update-docker-digest
-          base: ${{ github.ref_name }}
+          base: ${{ env.BRANCH }}
           delete-branch: true
           add-paths: |
             inst/docker_digest.txt
