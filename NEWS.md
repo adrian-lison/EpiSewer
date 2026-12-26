@@ -1,3 +1,5 @@
+# EpiSewer (development version)
+
 # EpiSewer 0.1.0
 
 This version improves the modeling of digital PCR (dPCR) measurements, adds a Docker backend for model fitting, and fixes several bugs, including one that affected growth rate estimates.
