@@ -116,6 +116,6 @@ Give a short summary with one line per step:
 - Step 4: the final `Status:` line of `00check.log`, and every ERROR, WARNING and NOTE with its text.
 - Step 5: whether the site built, and any warnings.
 - Step 6: the hash and subject of each commit, or why nothing was committed.
-- The base that was used. For a hotfix, also say whether the version in `DESCRIPTION` is higher than on `host/main`, which is required if package code changed. Remind the user to run the workflow "Publish release" on `main` after the PR has been merged, and to merge the PR it opens into `develop` with a merge commit.
+- The base that was used. For a hotfix, also say whether the version in `DESCRIPTION` is higher than on `host/main`, which is required if package code changed. Remind the user that merging the PR into `main` publishes the release, and to merge the PR that the workflow "Publish release" opens into `develop` with a merge commit.
 
 End with `git status --short`, so any changes left uncommitted are visible.

@@ -1,13 +1,17 @@
-# Manual run on main, after a release or hotfix PR has been merged: tags main,
-# creates the GitHub release from NEWS.md, and opens a PR that merges main back
-# into develop and sets the next development version.
+# Runs when a release or hotfix PR has been merged into main: tags main, creates
+# the GitHub release from NEWS.md, updates the image on Docker Hub, and opens a PR
+# that merges main back into develop and sets the next development version.
+# Can also be run manually on main, e.g. after a failed check.
 on:
+  # every change of DESCRIPTION on main needs a new version
+  push:
+    branches: [main]
+    paths: [DESCRIPTION]
   workflow_dispatch:
 
 name: Publish release
 
 permissions:
-  actions: read
   contents: read
   pull-requests: read
 
@@ -17,6 +21,8 @@ concurrency:
 jobs:
   publish-release:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.notes.outputs.version }}
     steps:
       - name: Check branch
         if: github.ref != 'refs/heads/main'
@@ -47,10 +53,8 @@ jobs:
           version="$(sed -n 's/^Version: *//p' DESCRIPTION)"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      # A tag on the same commit is left over from a failed run. The checks below
-      # have passed in that run and are skipped, as main can have moved since.
+      # a tag on the same commit is left over from a failed run
       - name: Check that the version has not been released
-        id: tag
         env:
           VERSION: ${{ steps.notes.outputs.version }}
         run: |
@@ -59,52 +63,13 @@ jobs:
             echo "::error::v$VERSION has already been released. Every release needs a new version."
             exit 1
           fi
-          echo "exists=$([ -n "$tagged" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
-      # the package only works with the docker image in inst/docker_digest.txt,
-      # which is updated by a separate PR after the image has been built
-      - name: Check that the docker digest is up to date
-        if: steps.tag.outputs.exists == 'false'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
+      # the package only works with the docker image in inst/docker_digest.txt.
+      # Already checked in the PR, but main can also be changed without a PR.
+      - name: Check that the docker image is up to date
         run: |
-          run="$(gh run list --workflow publish-docker.yml --branch main --limit 1 \
-            --json status,conclusion,url --jq '.[] | "\(.status) \(.conclusion) \(.url)"')"
-          case "$run" in
-            "" | "completed success "*) ;;
-            *)
-              echo "::error::The last run of \"Publish docker backend\" has not succeeded (yet): $run"
-              exit 1
-              ;;
-          esac
-          pr="$(gh pr list --base main --head update-docker-digest --state open \
-            --json url --jq '.[].url')"
-          if [ -n "$pr" ]; then
-            echo "::error::Merge the PR with the new docker digest first: $pr"
-            exit 1
-          fi
-          # The PR can also have been closed without merging. The image tag main
-          # belongs to the last build on main, so it is not compared if there was
-          # no build on main yet.
-          if [ -n "$run" ]; then
-            image="ghcr.io/${GITHUB_REPOSITORY,,}:main"
-            published="$(docker buildx imagetools inspect "$image" --format '{{.Manifest.Digest}}')"
-            committed="$(tr -d '[:space:]' < inst/docker_digest.txt)"
-            if [ "$published" != "$committed" ]; then
-              echo "::error::inst/docker_digest.txt contains $committed, but the last image built on main is $published. Run \"Publish docker backend\" on main and merge its PR."
-              exit 1
-            fi
-          fi
-
-      # the checks above use the current state of the repository, but the commit
-      # on which the workflow was started is released
-      - name: Check that main has not changed
-        if: steps.tag.outputs.exists == 'false'
-        run: |
-          current="$(git ls-remote origin refs/heads/main | cut -f 1)"
-          if [ "$current" != "$GITHUB_SHA" ]; then
-            echo "::error::main has changed since this workflow was started. Run it again on main."
+          if ! .github/scripts/docker_inputs.sh check; then
+            echo "::error::The docker image is outdated. Run \"Publish docker backend\" on main, merge its PR, and then run this workflow manually on main."
             exit 1
           fi
 
@@ -130,6 +95,41 @@ jobs:
             gh release create "v$VERSION" --verify-tag \
               --title "EpiSewer v$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
           fi
+
+  # the image has already been built, and only gets additional tags
+  tag-docker-image:
+    needs: publish-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Log in to the Container registry
+        uses: docker/login-action@b45d80f862d83dbcd57f89517bcf500b2ab88fb2 #v4.0.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@b45d80f862d83dbcd57f89517bcf500b2ab88fb2 #v4.0.0
+        with:
+          username: adrianlison
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Tag image
+        env:
+          VERSION: ${{ needs.publish-release.outputs.version }}
+        run: |
+          image=ghcr.io/adrian-lison/episewer
+          digest="$(tr -d '[:space:]' < inst/docker_digest.txt)"
+          docker buildx imagetools create --tag "$image:$VERSION" "$image@$digest"
+          docker buildx imagetools create --tag "adrianlison/episewer:$VERSION" \
+            --tag adrianlison/episewer:latest "$image@$digest"
 
   # separate job, so that it can be rerun on its own if it fails
   start-dev-version:

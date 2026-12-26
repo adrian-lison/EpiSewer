@@ -1,6 +1,7 @@
-# Manual run on develop: sets the release version on a new branch release/vX.Y.Z
-# and opens a PR into main, described by the entries in NEWS.md.
-# After the PR has been merged, run "Publish release" on main.
+# Manual run on develop: sets the release version on a new branch release/vX.Y.Z,
+# builds the docker image from this branch if it is outdated, and opens a PR into
+# main, described by the entries in NEWS.md. Merging the PR starts
+# "Publish release".
 on:
   workflow_dispatch:
     inputs:
@@ -20,8 +21,12 @@ concurrency:
   group: prepare-release
 
 jobs:
-  prepare-release:
+  prepare-branch:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      branch: ${{ steps.push.outputs.branch }}
+      image-outdated: ${{ steps.docker.outputs.outdated }}
     steps:
       - name: Check branch
         if: github.ref != 'refs/heads/develop'
@@ -82,6 +87,71 @@ jobs:
             exit 1
           fi
 
+      # an error, e.g. if the registry is not available, also leads to a new
+      # build, which is always safe
+      - name: Check whether the docker image is outdated
+        id: docker
+        run: |
+          if .github/scripts/docker_inputs.sh check; then
+            echo "outdated=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "outdated=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create app token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Push release branch
+        id: push
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "release/v$VERSION"
+          git commit -am "Set version to $VERSION"
+          gh auth setup-git
+          git push origin "release/v$VERSION"
+          echo "branch=release/v$VERSION" >> "$GITHUB_OUTPUT"
+
+  # commits the new digest to the release branch
+  publish-docker:
+    needs: prepare-branch
+    if: needs.prepare-branch.outputs.image-outdated == 'true'
+    uses: ./.github/workflows/publish-docker.yml
+    with:
+      branch: ${{ needs.prepare-branch.outputs.branch }}
+    permissions:
+      contents: read
+      packages: write
+      attestations: write
+      id-token: write
+    secrets: inherit
+
+  # The PR is opened last, so that it cannot be merged with an outdated image.
+  # The job also runs if the docker job was skipped, but not if it failed.
+  create-pr:
+    needs: [prepare-branch, publish-docker]
+    if: >-
+      !cancelled() && needs.prepare-branch.result == 'success' &&
+      (needs.publish-docker.result == 'success' || needs.publish-docker.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare-branch.outputs.branch }}
+          persist-credentials: false
+
+      - uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
+        with:
+          use-public-rspm: true
+
       # unlike GITHUB_TOKEN, a PR opened with this token triggers the other
       # workflows (R-CMD-check, lint, ...)
       - name: Create app token
@@ -93,32 +163,23 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
-      # peter-evans/create-pull-request is not used here, because it would
-      # rebase the changes onto main
       - name: Create pull request
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.prepare-branch.outputs.version }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -c "release/v$VERSION"
-          git commit -am "Set version to $VERSION"
-
           body="$RUNNER_TEMP/body.md"
           cat > "$body" <<END_OF_INTRO
           Release of EpiSewer v$VERSION.
 
           - Last changes to the release, e.g. to \`NEWS.md\`, can be committed to the branch \`release/v$VERSION\`.
           - **Use a merge commit** (no squash or rebase), so that \`main\` and \`develop\` do not diverge.
-          - After merging, wait for the "Publish docker backend" workflow and merge its PR with the new docker digest, if there is one. Then run "Publish release" on \`main\`.
+          - If the Stan model or the docker files are changed on this branch, run "Publish docker backend" on it again.
+          - **Merging this PR publishes the release**: "Publish release" starts automatically, tags \`main\` and creates the GitHub release.
 
           ---
 
           END_OF_INTRO
           Rscript .github/scripts/release.R notes >> "$body"
-
-          gh auth setup-git
-          git push origin "release/v$VERSION"
           gh pr create --base main --head "release/v$VERSION" \
             --title "Release v$VERSION" --body-file "$body"
