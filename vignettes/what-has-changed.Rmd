@@ -9,7 +9,7 @@ breaking changes and shows how to update your code, starting with the most recen
 version. For a complete list of changes, including new features and bug fixes,
 see the [changelog](https://adrian-lison.github.io/EpiSewer/news/index.html).
 
-## Development version
+## Version 0.1.0
 
 ### The noise distribution is specified in the noise component
 
