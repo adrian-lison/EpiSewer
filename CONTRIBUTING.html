@@ -74,18 +74,17 @@
 <strong>Minor</strong> (0.2.0): new features or breaking changes. Breaking changes are listed first in <code>NEWS.md</code>.</li>
 </ul><div class="section level3">
 <h3 id="making-a-release">Making a release<a class="anchor" aria-label="anchor" href="#making-a-release"></a></h3>
-<ol style="list-style-type: decimal"><li>Run the workflow “Prepare release” on <code>develop</code> and select <code>patch</code>, <code>minor</code> or <code>major</code>. It sets the version on a new branch <code>release/vX.Y.Z</code> and opens a PR into <code>main</code> with the entries from <code>NEWS.md</code>.</li>
-<li>Merge the PR with a merge commit (no squash or rebase), so that the branches do not diverge.</li>
-<li>If the Stan model or the Docker image has changed, wait for the workflow “Publish docker backend” and merge its PR with the new Docker digest.</li>
-<li>Run the workflow “Publish release” on <code>main</code>. It tags <code>main</code>, creates the GitHub release, and opens a PR into <code>develop</code> that merges <code>main</code> back and sets the next development version. Merge this PR with a merge commit as well, and before any other PR into <code>develop</code>. Otherwise, new entries in <code>NEWS.md</code> can end up under the released version.</li>
+<ol style="list-style-type: decimal"><li>Run the workflow “Prepare release” on <code>develop</code> and select <code>patch</code>, <code>minor</code> or <code>major</code>. It sets the version on a new branch <code>release/vX.Y.Z</code>, builds a new Docker image if the Stan model or the Docker files have changed, and opens a PR into <code>main</code> with the entries from <code>NEWS.md</code>.</li>
+<li>Review the PR and merge it with a merge commit (no squash or rebase), so that the branches do not diverge. <strong>This publishes the release</strong>: the workflow “Publish release” starts automatically, tags <code>main</code>, creates the GitHub release, and updates the image on Docker Hub.</li>
+<li>“Publish release” also opens a PR into <code>develop</code> that merges <code>main</code> back and sets the next development version. Merge this PR with a merge commit as well, and before any other PR into <code>develop</code>. Otherwise, new entries in <code>NEWS.md</code> can end up under the released version.</li>
 </ol><p>If a feature branch was started before the release, please check after merging <code>develop</code> into it that its <code>NEWS.md</code> entries are still under the development version.</p>
 </div>
 <div class="section level3">
 <h3 id="making-a-hotfix">Making a hotfix<a class="anchor" aria-label="anchor" href="#making-a-hotfix"></a></h3>
-<p>Note that these steps only work once version 0.1.0 has been released, because <code>main</code> does not contain the release script and workflows before that.</p>
 <ol style="list-style-type: decimal"><li>Create a branch <code>hotfix/&lt;name&gt;</code> from <code>main</code>, fix the bug, and describe the fix in <code>NEWS.md</code> under a new top heading <code># EpiSewer (development version)</code>.</li>
 <li>Run <code>Rscript .github/scripts/release.R bump patch</code> and commit the changes.</li>
-<li>Open a PR into <code>main</code>, and continue with step 2 of a normal release.</li>
+<li>Open a PR into <code>main</code>. The check <code>check-version</code> fails if package files have changed without a new version. If the check <code>check-docker</code> fails, run the workflow “Publish docker backend” on the hotfix branch, which builds a new image and commits its digest to the branch.</li>
+<li>Continue with step 2 of a normal release.</li>
 </ol></div>
 <div class="section level3">
 <h3 id="merging-main-back-manually">Merging <code>main</code> back manually<a class="anchor" aria-label="anchor" href="#merging-main-back-manually"></a></h3>

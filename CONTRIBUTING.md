@@ -33,19 +33,19 @@ Until version 1.0.0, we use the following convention:
 
 1.  Run the workflow “Prepare release” on `develop` and select `patch`,
     `minor` or `major`. It sets the version on a new branch
-    `release/vX.Y.Z` and opens a PR into `main` with the entries from
-    `NEWS.md`.
-2.  Merge the PR with a merge commit (no squash or rebase), so that the
-    branches do not diverge.
-3.  If the Stan model or the Docker image has changed, wait for the
-    workflow “Publish docker backend” and merge its PR with the new
-    Docker digest.
-4.  Run the workflow “Publish release” on `main`. It tags `main`,
-    creates the GitHub release, and opens a PR into `develop` that
-    merges `main` back and sets the next development version. Merge this
-    PR with a merge commit as well, and before any other PR into
-    `develop`. Otherwise, new entries in `NEWS.md` can end up under the
-    released version.
+    `release/vX.Y.Z`, builds a new Docker image if the Stan model or the
+    Docker files have changed, and opens a PR into `main` with the
+    entries from `NEWS.md`.
+2.  Review the PR and merge it with a merge commit (no squash or
+    rebase), so that the branches do not diverge. **This publishes the
+    release**: the workflow “Publish release” starts automatically, tags
+    `main`, creates the GitHub release, and updates the image on Docker
+    Hub.
+3.  “Publish release” also opens a PR into `develop` that merges `main`
+    back and sets the next development version. Merge this PR with a
+    merge commit as well, and before any other PR into `develop`.
+    Otherwise, new entries in `NEWS.md` can end up under the released
+    version.
 
 If a feature branch was started before the release, please check after
 merging `develop` into it that its `NEWS.md` entries are still under the
@@ -53,16 +53,17 @@ development version.
 
 ### Making a hotfix
 
-Note that these steps only work once version 0.1.0 has been released,
-because `main` does not contain the release script and workflows before
-that.
-
 1.  Create a branch `hotfix/<name>` from `main`, fix the bug, and
     describe the fix in `NEWS.md` under a new top heading
     `# EpiSewer (development version)`.
 2.  Run `Rscript .github/scripts/release.R bump patch` and commit the
     changes.
-3.  Open a PR into `main`, and continue with step 2 of a normal release.
+3.  Open a PR into `main`. The check `check-version` fails if package
+    files have changed without a new version. If the check
+    `check-docker` fails, run the workflow “Publish docker backend” on
+    the hotfix branch, which builds a new image and commits its digest
+    to the branch.
+4.  Continue with step 2 of a normal release.
 
 ### Merging `main` back manually
 
