@@ -51,9 +51,10 @@ version.
 1. Create a branch `hotfix/<name>` from `main`, fix the bug, and describe the
    fix in `NEWS.md` under a new top heading `# EpiSewer (development version)`.
 2. Run `Rscript .github/scripts/release.R bump patch` and commit the changes.
-3. Open a PR into `main`. If the check `check-docker` fails, run the workflow
-   "Publish docker backend" on the hotfix branch, which builds a new image and
-   commits its digest to the branch.
+3. Open a PR into `main`. The check `check-version` fails if package files have
+   changed without a new version. If the check `check-docker` fails, run the
+   workflow "Publish docker backend" on the hotfix branch, which builds a new
+   image and commits its digest to the branch.
 4. Continue with step 2 of a normal release.
 
 ### Merging `main` back manually

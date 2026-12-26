@@ -48,6 +48,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          Rscript .github/scripts/release.R check
           Rscript .github/scripts/add_news_pr_numbers.R
           Rscript .github/scripts/release.R notes > "$RUNNER_TEMP/notes.md"
           version="$(sed -n 's/^Version: *//p' DESCRIPTION)"
@@ -56,11 +57,17 @@ jobs:
       # a tag on the same commit is left over from a failed run
       - name: Check that the version has not been released
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           VERSION: ${{ steps.notes.outputs.version }}
         run: |
           tagged="$(git rev-parse --quiet --verify "refs/tags/v$VERSION^{commit}" || true)"
           if [ -n "$tagged" ] && [ "$tagged" != "$GITHUB_SHA" ]; then
-            echo "::error::v$VERSION has already been released. Every release needs a new version."
+            if gh release view "v$VERSION" > /dev/null; then
+              echo "::error::v$VERSION has already been released. Every release needs a new version."
+            else
+              echo "::error::The tag v$VERSION exists on commit $tagged, but no GitHub release was found. If a previous run of this workflow failed, rerun its failed jobs. Otherwise, delete the tag and run this workflow again."
+            fi
             exit 1
           fi
 
