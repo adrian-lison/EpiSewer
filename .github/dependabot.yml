@@ -9,6 +9,10 @@ updates:
     target-branch: develop
     schedule:
       interval: monthly
+    # malicious releases are often only discovered after some days. Security
+    # updates are not delayed.
+    cooldown:
+      default-days: 14
     groups:
       github-actions:
         patterns: ["*"]
