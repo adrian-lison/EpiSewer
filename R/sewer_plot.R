@@ -155,7 +155,7 @@ plot_infections <- function(results, draws = FALSE, ndraws = NULL,
       ) +
       geom_line(
         data = data_to_plot[model != base_model & type == "estimate", ],
-        aes(y = I, group = paste0(.draw, model), color = model),
+        aes(y = I, group = paste(.draw, model), color = model),
         linewidth = 0.1, alpha = 0.9
       ) +
       list(
@@ -165,7 +165,7 @@ plot_infections <- function(results, draws = FALSE, ndraws = NULL,
               get_last_estimate(data_to_plot[model != base_model, ]),
               data_to_plot[model != base_model & type == "forecast", ]
             ),
-            aes(y = I, group = paste0(.draw, model), color = model),
+            aes(y = I, group = paste(.draw, model), color = model),
             linewidth = 0.3, alpha = 0.9, linetype = "dashed"
           )
         }
@@ -351,7 +351,7 @@ plot_R <- function(results, draws = FALSE, ndraws = NULL,
       ) +
       geom_line(
         data = data_to_plot[model != base_model & type == "estimate", ],
-        aes(y = R, group = paste0(.draw, model), color = model),
+        aes(y = R, group = paste(.draw, model), color = model),
         linewidth = 0.1, alpha = 0.9
       ) +
       list(
@@ -361,7 +361,7 @@ plot_R <- function(results, draws = FALSE, ndraws = NULL,
               get_last_estimate(data_to_plot[model != base_model, ]),
               data_to_plot[model != base_model & type == "forecast", ]
             ),
-            aes(y = R, group = paste0(.draw, model), color = model),
+            aes(y = R, group = paste(.draw, model), color = model),
             linewidth = 0.3, alpha = 0.9, linetype = "dashed"
           )
         }
@@ -526,6 +526,7 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
 
     flows <- as.data.table(flows)[, .SD, .SDcols = required_data_cols]
     flows <- setnames(flows, old = c(date_col, flow_col), new = c("date", "flow"))
+    flows <- flows[!is.na(flows$date), ]
     flows <- check_date_column(flows, date_col)
 
     if (any(duplicated(flows, by = "date"))) {
@@ -757,6 +758,12 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
   has_forecast <- "forecast" %in% concentration_pred$type
 
   if (type == "time") {
+    # dates with observations in the forecast period of all models
+    date_is_future <- measurements$date %in%
+      measurements_modeled$date[measurements_modeled$type == "future"] &
+      !measurements$date %in%
+        measurements_modeled$date[measurements_modeled$type == "observed"]
+
     plot <- ggplot(data.frame(), aes(x = date))
 
     if (!is.null(concentration_pred)) {
@@ -839,7 +846,16 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
       list(
         if (!is.null(measurements) && mark_outliers) {
           geom_point(
-            data = measurements[.outlier == TRUE, ],
+            data = measurements[.outlier == TRUE & date_is_future, ],
+            aes(y = concentration),
+            color = "red", shape = obs_forecast_shape, size = obs_size
+          )
+        }
+      ) +
+      list(
+        if (!is.null(measurements) && mark_outliers) {
+          geom_point(
+            data = measurements[.outlier == TRUE & !date_is_future, ],
             aes(y = concentration),
             color = "red", shape = obs_shape, size = obs_size
           )
@@ -934,7 +950,7 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
       scale_color_discrete()
   }
 
-  if (facet_models) {
+  if (facet_models && !is.null(concentration_pred)) {
     if (facet_direction %in% c("cols", "col")) {
       plot <- plot + facet_wrap(~model, nrow = 1)
     } else if (facet_direction %in% c("rows", "row")) {

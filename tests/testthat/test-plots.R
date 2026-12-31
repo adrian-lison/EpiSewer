@@ -515,6 +515,10 @@ test_that("select_models() selects and orders models", {
   expect_equal(selected, list(c = 3, a = 1))
   expect_equal(select_models(list(1, 2), "2"), list("2" = 2))
   expect_error(select_models(models, "x"), "could be found")
+  # names with braces are not evaluated
+  expect_warning(select_models(models, c("a", "m{x}")), "ignored: m\\{x\\}")
+  expect_error(check_base_model("m{x}", "a", NULL), "m\\{x\\}.* could not be found")
+  expect_error(check_base_model("m{x}", "a", "a"), "m\\{x\\}.* must also be included")
 })
 
 test_that("base_model must be included in model_levels", {
@@ -594,6 +598,48 @@ test_that("plot_concentration() shows outliers on top of other points", {
   outliers <- p$layers[[length(p$layers)]]
   expect_equal(outliers$aes_params$colour, "red")
   expect_equal(nrow(outliers$data), 1)
+})
+
+test_that("outliers in the forecast period have the shape of forecasted observations", {
+  T_end <- res$job$metainfo$T_end_date
+  m <- measurements_future()
+  m$is_outlier <- m$date %in% (T_end + c(0, 2)) & !is.na(m$concentration)
+  p <- plot_concentration(res, measurements = m, mark_outliers = TRUE)
+  is_red <- vapply(p$layers, function(l) identical(l$aes_params$colour, "red"), logical(1))
+  red_layers <- p$layers[is_red]
+  expect_length(red_layers, 2)
+  expect_equal(unique(red_layers[[1]]$data$date), T_end + 2)
+  expect_equal(red_layers[[1]]$aes_params$shape, 8)
+  expect_equal(unique(red_layers[[2]]$data$date), T_end)
+  expect_equal(red_layers[[2]]$aes_params$shape, 4)
+  # facets and measurements only
+  expect_plot(plot_concentration(
+    results,
+    measurements = m, mark_outliers = TRUE, facet_models = TRUE
+  ))
+  expect_plot(plot_concentration(measurements = m, mark_outliers = TRUE))
+})
+
+test_that("draws of different models are not joined", {
+  models <- stats::setNames(rep(list(add_draws(res, n_draws = 11)), 2), c("1", "11"))
+  for (plot_fun in plot_funs) {
+    p <- suppressWarnings(ggplot2::ggplot_build(plot_fun(models, draws = TRUE)))
+    expect_length(unique(p$data[[length(p$data)]]$group), 22)
+  }
+})
+
+test_that("plot_concentration() ignores flows with missing dates", {
+  flows <- data.table::as.data.table(ww_data_influenza_Zurich$flows)[, c("date", "flow")]
+  flows_missing <- rbind(flows, data.table::data.table(date = as.Date(NA), flow = 1e9))
+  p <- plot_concentration(res, flows = flows, normalized = TRUE)
+  p_missing <- plot_concentration(res, flows = flows_missing, normalized = TRUE)
+  expect_equal(p_missing$layers[[1]]$data, p$layers[[1]]$data)
+})
+
+test_that("plot_concentration() ignores facet_models without results", {
+  expect_plot(plot_concentration(
+    measurements = ww_data_influenza_Zurich$measurements, facet_models = TRUE
+  ))
 })
 
 test_that("plot_concentration() only uses measurements in the plotted period", {

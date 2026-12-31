@@ -154,8 +154,7 @@ select_models <- function(results, model_levels) {
   if (length(not_found) > 0) {
     cli::cli_warn(paste0(
       "The following models in `model_levels` could not be found ",
-      "in the provided `results` list and are ignored: ",
-      paste(not_found, collapse = ", ")
+      "in the provided `results` list and are ignored: {not_found}"
     ))
   }
   results[selected]
@@ -167,12 +166,12 @@ check_base_model <- function(base_model, models, model_levels) {
   }
   if (!is.null(model_levels) && !base_model %in% model_levels) {
     cli::cli_abort(paste0(
-      'Base model "', base_model, '" must also be included in `model_levels`.'
+      'Base model "{base_model}" must also be included in `model_levels`.'
     ))
   }
   cli::cli_abort(paste0(
-    'Base model "', base_model,
-    '" could not be found in the provided `results` list.'
+    'Base model "{base_model}" could not be found ',
+    "in the provided `results` list."
   ))
 }
 

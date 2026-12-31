@@ -14,6 +14,8 @@
 - `plot_concentration()` with `normalized = TRUE` no longer fails if flows but no measurements are provided.
 - `plot_R()` and `plot_infections()` with `draws = TRUE` no longer show an empty plot if only a single draw is available.
 - `plot_R()` and `plot_infections()` now return an error if `color_by_chain = TRUE` is combined with a `base_model`. Previously, all draws were plotted twice.
+- `plot_R()` and `plot_infections()` with `draws = TRUE` no longer join draws of different models if the model names start with digits (or if more than 10 unnamed results are provided).
+- `plot_concentration()` now ignores flows with missing dates, and ignores `facet_models` if only measurements are plotted. Previously, both led to an error.
 
 # EpiSewer 0.1.0
 
