@@ -2,7 +2,7 @@
 
 ## Bug fixes
 
-- `plot_R()` now uses a plain text axis label, such that the plot can be converted with `plotly::ggplotly()` in R versions before 4.5.
+- `plot_R()` now uses a plain text axis label, such that the plot can be converted with `plotly::ggplotly()` in R versions before 4.5. As a result, the label is shown as "Rt" without a subscript. To restore the subscript, add `ylab(expression(R[t]))` to the plot.
 
 # EpiSewer 0.1.0
 
