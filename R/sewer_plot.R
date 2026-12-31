@@ -69,12 +69,7 @@ plot_infections <- function(results, draws = FALSE, ndraws = NULL,
     data_to_plot <- rename_intervals_plotting(data_to_plot, intervals)
   }
 
-  if (!is.null(model_levels)) {
-    data_to_plot$model <- factor(
-      data_to_plot$model,
-      levels = model_levels, ordered = TRUE
-    )
-  }
+  data_to_plot <- select_models(data_to_plot, model_levels)
 
   if (!seeding) {
     data_to_plot <- data_to_plot[seeding == FALSE, ]
@@ -93,6 +88,9 @@ plot_infections <- function(results, draws = FALSE, ndraws = NULL,
   }
 
   ylimits <- get_ylimits(data_to_plot, "I", draws)
+  if (draws) {
+    data_to_plot <- data_to_plot[.shown == TRUE, ]
+  }
   ymin <- ylimits[1]
   ymax <- ylimits[2]
 
@@ -255,12 +253,7 @@ plot_R <- function(results, draws = FALSE, ndraws = NULL,
     data_to_plot <- rename_intervals_plotting(data_to_plot, intervals)
   }
 
-  if (!is.null(model_levels)) {
-    data_to_plot$model <- factor(
-      data_to_plot$model,
-      levels = model_levels, ordered = TRUE
-    )
-  }
+  data_to_plot <- select_models(data_to_plot, model_levels)
 
   if (!seeding) {
     data_to_plot <- data_to_plot[seeding == FALSE, ]
@@ -279,6 +272,9 @@ plot_R <- function(results, draws = FALSE, ndraws = NULL,
   }
 
   ylimits <- get_ylimits(data_to_plot, "R", draws)
+  if (draws) {
+    data_to_plot <- data_to_plot[.shown == TRUE, ]
+  }
   ymin <- min(0.6, ylimits[1])
   ymax <- max(1.6, ylimits[2])
 
@@ -631,12 +627,7 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
 
     concentration_pred <- rename_intervals_plotting(concentration_pred, intervals)
 
-    if (!is.null(model_levels)) {
-      concentration_pred$model <- factor(
-        concentration_pred$model,
-        levels = model_levels, ordered = TRUE
-      )
-    }
+    concentration_pred <- select_models(concentration_pred, model_levels)
 
     if (!forecast) {
       concentration_pred <- concentration_pred[type == "estimate", ]
@@ -679,6 +670,7 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
         as.character(measurements_modeled$model),
         ordered = TRUE
       )
+      measurements_modeled <- select_models(measurements_modeled, model_levels)
       if (forecast && !is.null(forecast_horizon)) {
         measurements_modeled <- merge(
           measurements_modeled, forecast_dates,
@@ -1116,12 +1108,7 @@ plot_time_series <- function(results, variable, variable_name = variable,
   xmin <- min(data_to_plot$date, na.rm = TRUE) - date_margin_left
   xmax <- max(data_to_plot$date, na.rm = TRUE) + date_margin_right
 
-  if (!is.null(model_levels)) {
-    data_to_plot$model <- factor(
-      data_to_plot$model,
-      levels = model_levels, ordered = TRUE
-    )
-  }
+  data_to_plot <- select_models(data_to_plot, model_levels)
 
   if (!base_model %in% c("", as.character(data_to_plot$model))) {
     cli::cli_abort(paste0(
@@ -1219,9 +1206,7 @@ plot_sample_effects <- function(results,
   data_to_plot <- combine_summaries(results, "sample_effects")
   data_to_plot <- rename_intervals_plotting(data_to_plot, intervals)
 
-  if (!is.null(model_levels)) {
-    data_to_plot$model <- factor(data_to_plot$model, levels = model_levels, ordered = TRUE)
-  }
+  data_to_plot <- select_models(data_to_plot, model_levels)
 
   plot <- ggplot(data_to_plot[!is.na(data_to_plot$model), ], aes(y = variable)) +
     geom_vline(xintercept = 0, linetype = "dashed") +

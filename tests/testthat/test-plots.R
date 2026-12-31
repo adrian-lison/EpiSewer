@@ -267,22 +267,103 @@ test_that("plot_R() and plot_infections() connect forecast draws for each model"
   }
 })
 
+# copy of the test result with the default number of draws (scaled first draw)
+add_draws <- function(result, n_draws = 50, scale = 1) {
+  samples <- result$summary$samples
+  samples <- samples[.draw == min(.draw), ]
+  result$summary$samples <- data.table::rbindlist(lapply(
+    seq_len(n_draws), function(i) {
+      s <- data.table::copy(samples)
+      s[, .draw := i]
+      s[, c("R", "I") := lapply(.SD, `*`, scale * (1 + i / 100)), .SDcols = c("R", "I")]
+      s
+    }
+  ))
+  result
+}
+get_ylim <- function(plot) plot$coordinates$limits$y
+plot_funs <- list(R = plot_R, I = plot_infections)
+
 test_that("plot_R() and plot_infections() limit the y-axis when showing draws", {
-  ylim_R <- plot_R(res, draws = TRUE)$coordinates$limits$y
+  ylim_R <- get_ylim(plot_R(res, draws = TRUE))
   expect_lte(ylim_R[1], 0.6)
   expect_gte(ylim_R[2], 1.6)
-  ylim_I <- plot_infections(res, draws = TRUE)$coordinates$limits$y
-  expect_true(all(is.finite(ylim_I)))
+
+  # an extreme draw on a single date should not stretch the axis
+  res_draws <- add_draws(res)
+  res_extreme <- add_draws(res)
+  res_extreme$summary$samples[.N, c("R", "I") := 1e12]
+  for (plot_fun in plot_funs) {
+    ylim <- get_ylim(plot_fun(res_draws, draws = TRUE))
+    ylim_extreme <- get_ylim(plot_fun(res_extreme, draws = TRUE))
+    expect_true(all(is.finite(ylim)))
+    expect_lt(ylim_extreme[2], 2 * ylim[2])
+  }
 })
 
-test_that("get_ylimits() is not affected by a single extreme draw", {
-  samples <- data.table::CJ(
-    model = "a", date = as.Date("2024-01-01") + 0:199, .draw = 1:100
-  )
-  samples[, R := .draw / 100]
-  limits <- get_ylimits(samples, "R", draws = TRUE)
-  samples[.N, R := 1e6]
-  expect_equal(get_ylimits(samples, "R", draws = TRUE), limits)
+test_that("plot_R() and plot_infections() fully show a small number of draws", {
+  res_draws <- add_draws(res)
+  for (variable in names(plot_funs)) {
+    for (ndraws in 1:2) {
+      p <- plot_funs[[variable]](res_draws, draws = TRUE, ndraws = ndraws)
+      expect_length(unique(p$data$.draw), ndraws)
+      expect_lte(get_ylim(p)[1], min(p$data[[variable]]))
+      expect_gte(get_ylim(p)[2], max(p$data[[variable]]))
+    }
+  }
+})
+
+test_that("y-axis limits do not depend on the selection of draws", {
+  res_draws <- add_draws(res)
+  for (plot_fun in plot_funs) {
+    expect_equal(
+      get_ylim(plot_fun(res_draws, draws = TRUE, ndraws = 20)),
+      get_ylim(plot_fun(res_draws, draws = TRUE))
+    )
+  }
+})
+
+test_that("models not in model_levels do not affect the plot", {
+  models <- list(a = add_draws(res), b = add_draws(res, scale = 100))
+  models$b$summary$infections <- data.table::copy(res$summary$infections)
+  models$b$summary$infections[, upper_0.95 := upper_0.95 * 100]
+  for (plot_fun in plot_funs) {
+    for (draws in c(TRUE, FALSE)) {
+      p <- plot_fun(models, draws = draws, model_levels = "a")
+      p_single <- plot_fun(models["a"], draws = draws)
+      expect_equal(get_ylim(p), get_ylim(p_single))
+      expect_equal(p$theme$legend.position, "none")
+    }
+    expect_plot(plot_fun(
+      models,
+      draws = TRUE, model_levels = "a", color_by_chain = TRUE
+    ))
+    expect_error(plot_fun(models, model_levels = "c"), "could be found")
+  }
+  for (p in list(
+    plot_load(models, model_levels = "a"),
+    plot_concentration(
+      models,
+      measurements = ww_data_influenza_Zurich$measurements, model_levels = "a"
+    ),
+    plot_sample_effects(models, model_levels = "a")
+  )) {
+    expect_plot(p)
+    expect_equal(p$theme$legend.position, "none")
+    layer_models <- unlist(lapply(p$layers, function(l) {
+      if (is.data.frame(l$data)) as.character(l$data$model)
+    }))
+    expect_true(all(layer_models == "a"))
+  }
+})
+
+test_that("plotting draws of only a base model does not give a max() warning", {
+  for (plot_fun in plot_funs) {
+    expect_no_warning(
+      plot_fun(list(a = res), draws = TRUE, base_model = "a"),
+      message = "no non-missing arguments"
+    )
+  }
 })
 
 test_that("time series plots validate their input", {

@@ -9,6 +9,7 @@ utils::globalVariables(c(
   ".chain",
   ".draw",
   ".outlier",
+  ".shown",
   "at_least_14",
   "at_least_21",
   "at_least_28",
