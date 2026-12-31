@@ -73,7 +73,7 @@ Ignored if \code{draws=TRUE}.}
 \item{color_by_chain}{If \code{TRUE}, and \code{draws=TRUE}, individual samples are
 colored by chain. This is useful for checking mixing of the chains with
 respect to the estimated trajectories. Only available when plotting a
-single model.}
+single model, and cannot be combined with \code{base_model}.}
 }
 \value{
 A \code{ggplot} object showing the time series of estimated infections,

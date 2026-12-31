@@ -201,12 +201,12 @@ get_ylimits <- function(data, variable, draws) {
     quantile(bounds$upper_outer, probs = 0.99, na.rm = TRUE)
   )
   if (draws) {
-    # individual trajectories can be told apart if there are only few draws, so
-    # they should be fully visible
+    # individual trajectories can be told apart if a model has only few
+    # draws, so they should be fully visible
     data_shown <- data[.shown == TRUE, ]
-    if (data_shown[, uniqueN(.draw), by = "model"][, max(V1)] < 20) {
-      limits <- range(limits, data_shown[[variable]], finite = TRUE)
-    }
+    n_draws <- tapply(data_shown$.draw, as.character(data_shown$model), uniqueN)
+    few_draws <- data_shown$model %in% names(n_draws)[n_draws < 20]
+    limits <- range(limits, data_shown[[variable]][few_draws], finite = TRUE)
   }
   unname(limits)
 }

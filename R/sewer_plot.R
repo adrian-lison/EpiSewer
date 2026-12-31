@@ -36,7 +36,7 @@
 #' @param color_by_chain If `TRUE`, and `draws=TRUE`, individual samples are
 #'   colored by chain. This is useful for checking mixing of the chains with
 #'   respect to the estimated trajectories. Only available when plotting a
-#'   single model.
+#'   single model, and cannot be combined with `base_model`.
 #'
 #' @param intervals Credible intervals to display. A numeric vector of
 #'   probabilities, e.g. `c(0.5, 0.95)` (default) shows 50% and 95% intervals.
@@ -122,6 +122,11 @@ plot_infections <- function(results, draws = FALSE, ndraws = NULL,
         cli::cli_abort(paste0(
           "Coloring samples by chain is only available when plotting a single model."
         ))
+      }
+      if (base_model != "") {
+        cli::cli_abort(
+          "Coloring samples by chain cannot be combined with a `base_model`."
+        )
       }
       data_to_plot[, model := factor(.chain)]
     }
@@ -313,6 +318,11 @@ plot_R <- function(results, draws = FALSE, ndraws = NULL,
         cli::cli_abort(paste0(
           "Coloring samples by chain is only available when plotting a single model."
         ))
+      }
+      if (base_model != "") {
+        cli::cli_abort(
+          "Coloring samples by chain cannot be combined with a `base_model`."
+        )
       }
       data_to_plot[, model := factor(.chain)]
     }
@@ -567,6 +577,7 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
     }
     measurements <- as.data.table(measurements)[, .SD, .SDcols = required_data_cols]
     setnames(measurements, old = required_data_cols, new = data_col_names)
+    measurements <- measurements[!is.na(measurements$date), ]
     measurements <- check_date_column(measurements, date_col)
 
     if (normalized) {

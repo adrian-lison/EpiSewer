@@ -510,6 +510,42 @@ test_that("base_model must be included in model_levels", {
   }
 })
 
+test_that("few draws of one model are fully shown next to a model with many draws", {
+  res_few <- add_draws(res, n_draws = 2, scale = 100)
+  models <- list(a = res_few, b = add_draws(res))
+  for (variable in names(plot_funs)) {
+    ylim <- get_ylim(plot_funs[[variable]](models, draws = TRUE))
+    ylim_few <- get_ylim(plot_funs[[variable]](models["a"], draws = TRUE))
+    expect_equal(ylim[2], ylim_few[2])
+  }
+})
+
+test_that("color_by_chain cannot be combined with a base_model", {
+  for (plot_fun in plot_funs) {
+    expect_error(
+      plot_fun(list(a = res), draws = TRUE, base_model = "a", color_by_chain = TRUE),
+      "cannot be combined"
+    )
+  }
+})
+
+test_that("plot_concentration() ignores measurements with missing dates", {
+  m <- data.table::as.data.table(
+    ww_data_influenza_Zurich$measurements
+  )[, c("date", "concentration")]
+  m_missing <- rbind(m, data.table::data.table(date = as.Date(NA), concentration = 1))
+  for (results_arg in list(NULL, res)) {
+    p <- plot_concentration(results_arg, measurements = m)
+    p_missing <- plot_concentration(results_arg, measurements = m_missing)
+    expect_plot(p_missing)
+    expect_equal(p_missing$coordinates$limits, p$coordinates$limits)
+    expect_equal(
+      lapply(p_missing$layers, function(l) as.data.frame(l$data)),
+      lapply(p$layers, function(l) as.data.frame(l$data))
+    )
+  }
+})
+
 test_that("a single stored draw can be plotted", {
   res_single <- add_draws(res, n_draws = 1)
   res_single$summary$samples[, .draw := 1000L]
