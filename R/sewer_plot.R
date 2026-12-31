@@ -23,7 +23,8 @@
 #' @param date_margin_left By how many days into the past should the plot be
 #'   expanded? Can also be negative to cut off some of the earliest dates.
 #' @param date_margin_right By how many days into the future should the plot be
-#'   expanded? Can also be negative to cut off some of the latest dates.
+#'   expanded? Can also be negative to cut off some of the latest dates. Note
+#'   that a margin of half a day is always added on the right.
 #' @param facet_models Should the plot be faceted by model? Default is `FALSE`.
 #' @param facet_direction How should the facetting be done? Either in different
 #'   "rows" (default) or in different "columns".
@@ -103,7 +104,7 @@ plot_infections <- function(results, draws = FALSE, ndraws = NULL,
     aes(x = date)
   ) +
     theme_bw() +
-    scale_x_date_adaptive(expand = c(0, 0)) +
+    scale_x_date_adaptive() +
     xlab("Date") +
     ylab("Infections") +
     theme(legend.title = element_blank()) +
@@ -298,7 +299,7 @@ plot_R <- function(results, draws = FALSE, ndraws = NULL,
     aes(x = date)
   ) +
     theme_bw() +
-    scale_x_date_adaptive(expand = c(0, 0)) +
+    scale_x_date_adaptive() +
     xlab("Date") +
     ylab("Rt") +
     theme(legend.title = element_blank()) +
@@ -455,7 +456,8 @@ plot_R <- function(results, draws = FALSE, ndraws = NULL,
 #' @param date_margin_right By how many days into the future should the plot be
 #'   expanded? Can also be negative to cut off some of the latest dates.
 #'   Measurements in the expanded period are also shown (the same applies to
-#'   `date_margin_left`).
+#'   `date_margin_left`). Note that a margin of half a day is always added on
+#'   the right, such that observations on the last date are fully visible.
 #' @param type If "time" (default), the concentration time series is plotted. If
 #'   "pp_check", the observations are ordered by concentration and plotted
 #'   against the predicted concentration (useful for posterior predictive
@@ -844,7 +846,7 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
         }
       ) +
       theme_bw() +
-      scale_x_date_adaptive(expand = c(0, 0)) +
+      scale_x_date_adaptive() +
       xlab("Date") +
       ylab(ifelse(normalized, "Normalized concentration", "Concentration")) +
       coord_cartesian(xlim = as.Date(c(first_date, last_date)))
@@ -1132,7 +1134,7 @@ plot_time_series <- function(results, variable, variable_name = variable,
     ) +
     theme_bw() +
     theme(legend.title = element_blank()) +
-    scale_x_date_adaptive(expand = c(0, 0)) +
+    scale_x_date_adaptive() +
     xlab("Date") +
     ylab(variable_name) +
     coord_cartesian(xlim = c(xmin, xmax))

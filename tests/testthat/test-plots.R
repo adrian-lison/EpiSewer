@@ -100,7 +100,8 @@ measurements_future <- function() {
 }
 last_date_shown <- function(p) {
   x_range <- suppressWarnings(ggplot2::ggplot_build(p))$layout$panel_params[[1]]$x.range
-  as.Date(x_range[2], origin = "1970-01-01")
+  # plots have a margin of half a day on the right
+  as.Date(x_range[2] - 0.5, origin = "1970-01-01")
 }
 last_point <- function(p) {
   max(do.call(c, lapply(p$layers, function(l) {
@@ -126,6 +127,21 @@ test_that("plot_concentration() does not show dates after the forecast", {
   p <- plot_concentration(res, measurements = m, forecast = FALSE)
   expect_equal(last_date_shown(p), T_end)
   expect_equal(last_point(p), T_end)
+})
+
+test_that("all result plots end half a day after the last date", {
+  T_end <- res$job$metainfo$T_end_date
+  m <- measurements_future()
+  for (p in list(
+    plot_R(res), plot_R(res, draws = TRUE), plot_infections(res), plot_load(res),
+    plot_growth_rate(res), plot_time_series(res, "R"), plot_concentration(res),
+    plot_concentration(res, measurements = m),
+    plot_concentration(measurements = m[date <= T_end + 7, ])
+  )) {
+    expect_equal(last_date_shown(p), T_end + 7)
+  }
+  p <- plot_doubling_time(res)
+  expect_equal(last_date_shown(p), p$coordinates$limits$x[2])
 })
 
 test_that("plot_concentration() uses a user-specified date_margin_right", {

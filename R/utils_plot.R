@@ -322,12 +322,15 @@ date_labels_adaptive <- function(breaks) {
 
 #' Adaptive date scale for result plots
 #'
+#' @param expand Expansion of the date axis. By default, half a day is added on
+#'   the right, such that observations on the last date are fully visible.
 #' @param ... Further arguments passed to [ggplot2::scale_x_date()].
 #' @keywords internal
-scale_x_date_adaptive <- function(...) {
+scale_x_date_adaptive <- function(expand = ggplot2::expansion(add = c(0, 0.5)), ...) {
   ggplot2::scale_x_date(
     breaks = date_breaks_adaptive(),
     labels = date_labels_adaptive,
+    expand = expand,
     ...
   )
 }

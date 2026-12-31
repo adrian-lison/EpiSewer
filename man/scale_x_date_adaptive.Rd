@@ -4,9 +4,12 @@
 \alias{scale_x_date_adaptive}
 \title{Adaptive date scale for result plots}
 \usage{
-scale_x_date_adaptive(...)
+scale_x_date_adaptive(expand = ggplot2::expansion(add = c(0, 0.5)), ...)
 }
 \arguments{
+\item{expand}{Expansion of the date axis. By default, half a day is added on
+the right, such that observations on the last date are fully visible.}
+
 \item{...}{Further arguments passed to \code{\link[ggplot2:scale_x_date]{ggplot2::scale_x_date()}}.}
 }
 \description{
