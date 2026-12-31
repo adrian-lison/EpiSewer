@@ -92,8 +92,9 @@ plot_infections <- function(results, draws = FALSE, ndraws = NULL,
     data_to_plot <- data_to_plot[date <= last_forecast, ]
   }
 
-  ymin <- quantile(data_to_plot$lower_outer, probs = 0.01, na.rm = TRUE)
-  ymax <- quantile(data_to_plot$upper_outer, probs = 0.99, na.rm = TRUE)
+  ylimits <- get_ylimits(data_to_plot, "I", draws)
+  ymin <- ylimits[1]
+  ymax <- ylimits[2]
 
   xmin <- as.Date(min(data_to_plot$date, na.rm = TRUE)) - date_margin_left
   xmax <- as.Date(max(data_to_plot$date, na.rm = TRUE)) + date_margin_right
@@ -163,7 +164,7 @@ plot_infections <- function(results, draws = FALSE, ndraws = NULL,
         if (has_forecast) {
           geom_line(
             data = rbind(
-              data_to_plot[model != base_model & type == "estimate", ][date == max(date)],
+              get_last_estimate(data_to_plot[model != base_model, ]),
               data_to_plot[model != base_model & type == "forecast", ]
             ),
             aes(y = I, group = paste0(.draw, model), color = model),
@@ -277,8 +278,9 @@ plot_R <- function(results, draws = FALSE, ndraws = NULL,
     data_to_plot <- data_to_plot[date <= last_forecast, ]
   }
 
-  ymin <- min(0.6, quantile(data_to_plot$lower_outer, probs = 0.01, na.rm = TRUE))
-  ymax <- max(1.6, quantile(data_to_plot$upper_outer, probs = 0.99, na.rm = TRUE))
+  ylimits <- get_ylimits(data_to_plot, "R", draws)
+  ymin <- min(0.6, ylimits[1])
+  ymax <- max(1.6, ylimits[2])
 
   xmin <- as.Date(min(data_to_plot$date, na.rm = TRUE)) - date_margin_left
   xmax <- as.Date(max(data_to_plot$date, na.rm = TRUE)) + date_margin_right
@@ -361,7 +363,7 @@ plot_R <- function(results, draws = FALSE, ndraws = NULL,
         if (has_forecast) {
           geom_line(
             data = rbind(
-              data_to_plot[model != base_model & type == "estimate", ][date == max(date)],
+              get_last_estimate(data_to_plot[model != base_model, ]),
               data_to_plot[model != base_model & type == "forecast", ]
             ),
             aes(y = R, group = paste0(.draw, model), color = model),

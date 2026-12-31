@@ -135,6 +135,29 @@ add_ribbons_base <- function(plot, data, median, has_forecast) {
   plot
 }
 
+# rows of the last estimated date, by model (all draws if data contains samples)
+get_last_estimate <- function(data) {
+  data_estimate <- data[type == "estimate", ]
+  data_estimate[data_estimate[, .I[date == max(date)], by = "model"]$V1]
+}
+
+# y-axis limits that are not affected by extreme values on single dates
+get_ylimits <- function(data, variable, draws) {
+  if (draws) {
+    # use 95% intervals of the draws, as in the default plot without draws
+    bounds <- data[, .(
+      lower_outer = quantile(get(variable), probs = 0.025, na.rm = TRUE),
+      upper_outer = quantile(get(variable), probs = 0.975, na.rm = TRUE)
+    ), by = c("model", "date")]
+  } else {
+    bounds <- data
+  }
+  c(
+    quantile(bounds$lower_outer, probs = 0.01, na.rm = TRUE),
+    quantile(bounds$upper_outer, probs = 0.99, na.rm = TRUE)
+  )
+}
+
 rename_intervals_plotting <- function(data_to_plot, intervals) {
   if (length(intervals) != 2) {
     cli::cli_abort(

@@ -251,6 +251,40 @@ test_that("plot_R() and plot_infections() support horizons and chain colors", {
   ))
 })
 
+test_that("plot_R() and plot_infections() connect forecast draws for each model", {
+  # second model ends 5 days earlier
+  res_early <- res
+  res_early$summary$samples <- data.table::copy(res$summary$samples)
+  res_early$summary$samples[, date := date - 5]
+  models <- list(model_a = res, model_b = res_early)
+  for (plot_fun in list(plot_R, plot_infections)) {
+    p <- plot_fun(models, draws = TRUE, ndraws = 2)
+    expect_plot(p)
+    data_forecast <- p$layers[[length(p$layers)]]$data
+    connecting <- data_forecast[type == "estimate", ]
+    expect_setequal(as.character(connecting$model), names(models))
+    expect_equal(nrow(connecting), 4) # 2 models x 2 draws
+  }
+})
+
+test_that("plot_R() and plot_infections() limit the y-axis when showing draws", {
+  ylim_R <- plot_R(res, draws = TRUE)$coordinates$limits$y
+  expect_lte(ylim_R[1], 0.6)
+  expect_gte(ylim_R[2], 1.6)
+  ylim_I <- plot_infections(res, draws = TRUE)$coordinates$limits$y
+  expect_true(all(is.finite(ylim_I)))
+})
+
+test_that("get_ylimits() is not affected by a single extreme draw", {
+  samples <- data.table::CJ(
+    model = "a", date = as.Date("2024-01-01") + 0:199, .draw = 1:100
+  )
+  samples[, R := .draw / 100]
+  limits <- get_ylimits(samples, "R", draws = TRUE)
+  samples[.N, R := 1e6]
+  expect_equal(get_ylimits(samples, "R", draws = TRUE), limits)
+})
+
 test_that("time series plots validate their input", {
   expect_error(
     plot_R(results, draws = TRUE, ndraws = 2, color_by_chain = TRUE),
