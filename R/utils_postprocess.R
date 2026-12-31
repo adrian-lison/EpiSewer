@@ -329,7 +329,7 @@ combine_samples <- function(
           "The maximum number of available draws is ", length(draw_ids), "."
         ))
       }
-      selected_ids <- sample(draw_ids, ndraws)
+      selected_ids <- draw_ids[sample.int(length(draw_ids), ndraws)]
       res$.shown <- res$.draw %in% selected_ids
     }
     res

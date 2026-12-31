@@ -109,12 +109,7 @@ plot_infections <- function(results, draws = FALSE, ndraws = NULL,
     theme(legend.title = element_blank()) +
     coord_cartesian(xlim = c(xmin, xmax), ylim = c(ymin, ymax))
 
-  if (!base_model %in% c("", as.character(data_to_plot$model))) {
-    cli::cli_abort(paste0(
-      'Base model "', base_model,
-      '" could not be found in the provided `results` list.'
-    ))
-  }
+  check_base_model(base_model, data_to_plot$model, model_levels)
   data_base_model <- data_to_plot[model == base_model, ]
   data_base_model <- data_base_model[
     , setdiff(names(data_base_model), "model"),
@@ -305,12 +300,7 @@ plot_R <- function(results, draws = FALSE, ndraws = NULL,
     geom_hline(yintercept = 1, linetype = "dashed") +
     coord_cartesian(xlim = c(xmin, xmax), ylim = c(ymin, ymax))
 
-  if (!base_model %in% c("", as.character(data_to_plot$model))) {
-    cli::cli_abort(paste0(
-      'Base model "', base_model,
-      '" could not be found in the provided `results` list.'
-    ))
-  }
+  check_base_model(base_model, data_to_plot$model, model_levels)
   data_base_model <- data_to_plot[model == base_model, ]
   data_base_model <- data_base_model[
     , setdiff(names(data_base_model), "model"),
@@ -454,7 +444,8 @@ plot_R <- function(results, draws = FALSE, ndraws = NULL,
 #'   [mark_outlier_spikes_median()]).
 #' @param date_margin_right By how many days into the future should the plot be
 #'   expanded? Can also be negative to cut off some of the latest dates.
-#'   Measurements in the expanded period are also shown.
+#'   Measurements in the expanded period are also shown (the same applies to
+#'   `date_margin_left`).
 #' @param type If "time" (default), the concentration time series is plotted. If
 #'   "pp_check", the observations are ordered by concentration and plotted
 #'   against the predicted concentration (useful for posterior predictive
@@ -502,6 +493,39 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
 
   concentration_pred <- NULL
   measurements_modeled <- NULL
+
+  if (normalized && !is.null(flows)) {
+    required_data_cols <- c(date_col, flow_col)
+    if (!all(required_data_cols %in% names(flows))) {
+      cli::cli_abort(
+        c(
+          paste(
+            "The following columns must be present",
+            "in the provided flow `data.frame`:",
+            paste(required_data_cols, collapse = ", ")
+          ),
+          paste(
+            "Please adjust the `data.frame` or specify the right column",
+            "names via the `_col` arguments of this function."
+          )
+        )
+      )
+    }
+
+    flows <- as.data.table(flows)[, .SD, .SDcols = required_data_cols]
+    flows <- setnames(flows, old = c(date_col, flow_col), new = c("date", "flow"))
+    flows <- check_date_column(flows, date_col)
+
+    if (any(duplicated(flows, by = "date"))) {
+      flows <- unique(flows, by = c("date", "flow"))
+      if (any(duplicated(flows, by = "date"))) { # if still duplicates
+        cli::cli_abort(
+          "Flow data is ambiguous, duplicate dates with different values found."
+        )
+      }
+    }
+    median_flow <- median(flows$flow, na.rm = TRUE)
+  }
 
   if (!is.null(measurements)) {
     required_data_cols <- c(date_col, concentration_col)
@@ -553,40 +577,9 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
             "please provide flow data via the `flow` argument."
           )
         )
-      } else {
-        required_data_cols <- c(date_col, flow_col)
-        if (!all(required_data_cols %in% names(flows))) {
-          cli::cli_abort(
-            c(
-              paste(
-                "The following columns must be present",
-                "in the provided flow `data.frame`:",
-                paste(required_data_cols, collapse = ", ")
-              ),
-              paste(
-                "Please adjust the `data.frame` or specify the right column",
-                "names via the `_col` arguments of this function."
-              )
-            )
-          )
-        }
-
-        flows <- as.data.table(flows)[, .SD, .SDcols = required_data_cols]
-        flows <- setnames(flows, old = c(date_col, flow_col), new = c("date", "flow"))
-        flows <- check_date_column(flows, date_col)
-
-        if (any(duplicated(flows, by = "date"))) {
-          flows <- unique(flows, by = c("date", "flow"))
-          if (any(duplicated(flows, by = "date"))) { # if still duplicates
-            cli::cli_abort(
-              "Flow data is ambiguous, duplicate dates with different values found."
-            )
-          }
-        }
-        median_flow <- median(flows$flow, na.rm = TRUE)
-        measurements <- merge(measurements, flows, by = "date")
-        measurements[, concentration := concentration * flow / median_flow]
       }
+      measurements <- merge(measurements, flows, by = "date")
+      measurements[, concentration := concentration * flow / median_flow]
     }
   }
 
@@ -697,12 +690,14 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
   if (!is.null(measurements)) {
     measurements <- measurements[
       !is.na(measurements$concentration) &
+        measurements$date >= first_date &
         measurements$date <= last_date,
     ]
   }
   if (!is.null(measurements_modeled)) {
     measurements_modeled <- measurements_modeled[
       !is.na(measurements_modeled$concentration) &
+        measurements_modeled$date >= first_date &
         measurements_modeled$date <= last_date,
     ]
     setorderv(measurements_modeled, cols = "concentration")
@@ -739,12 +734,7 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
     concentration_pred <- concentration_pred[!is.na(obs_conc_ord), ]
   }
 
-  if (!base_model %in% c("", as.character(concentration_pred$model))) {
-    cli::cli_abort(paste0(
-      'Base model "', base_model,
-      '" could not be found in the provided `results` list.'
-    ))
-  }
+  check_base_model(base_model, concentration_pred$model, model_levels)
   concentration_pred_base_model <- concentration_pred[concentration_pred$model == base_model, ]
   concentration_pred_base_model <- concentration_pred_base_model[
     , setdiff(names(concentration_pred_base_model), "model"),
@@ -792,15 +782,6 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
         }
       ) +
       list(
-        if (!is.null(measurements) && mark_outliers) {
-          geom_point(
-            data = measurements[.outlier == TRUE, ],
-            aes(y = concentration),
-            color = "red", shape = obs_shape, size = obs_size
-          )
-        }
-      ) +
-      list(
         if (!is.null(measurements_modeled)) {
           geom_point(
             data = measurements_modeled[
@@ -841,8 +822,18 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
           )
         }
       ) +
+      # add outliers last so that they are not covered by the other points
+      list(
+        if (!is.null(measurements) && mark_outliers) {
+          geom_point(
+            data = measurements[.outlier == TRUE, ],
+            aes(y = concentration),
+            color = "red", shape = obs_shape, size = obs_size
+          )
+        }
+      ) +
       theme_bw() +
-      scale_x_date_adaptive(expand = expansion(add = c(0, 0.5))) +
+      scale_x_date_adaptive(expand = c(0, 0)) +
       xlab("Date") +
       ylab(ifelse(normalized, "Normalized concentration", "Concentration")) +
       coord_cartesian(xlim = as.Date(c(first_date, last_date)))
@@ -1112,12 +1103,7 @@ plot_time_series <- function(results, variable, variable_name = variable,
   xmin <- min(data_to_plot$date, na.rm = TRUE) - date_margin_left
   xmax <- max(data_to_plot$date, na.rm = TRUE) + date_margin_right
 
-  if (!base_model %in% c("", as.character(data_to_plot$model))) {
-    cli::cli_abort(paste0(
-      'Base model "', base_model,
-      '" could not be found in the provided `results` list.'
-    ))
-  }
+  check_base_model(base_model, data_to_plot$model, model_levels)
   data_base_model <- data_to_plot[model == base_model, ]
   data_base_model <- data_base_model[
     , setdiff(names(data_base_model), "model"),

@@ -98,7 +98,10 @@ measurements_future <- function() {
     data.table::data.table(date = T_end + 1:12, concentration = 100)
   )
 }
-last_date_shown <- function(p) p$coordinates$limits$x[2]
+last_date_shown <- function(p) {
+  x_range <- suppressWarnings(ggplot2::ggplot_build(p))$layout$panel_params[[1]]$x.range
+  as.Date(x_range[2], origin = "1970-01-01")
+}
 last_point <- function(p) {
   max(do.call(c, lapply(p$layers, function(l) {
     if (inherits(l$geom, "GeomPoint") && nrow(l$data) > 0) max(l$data$date)
@@ -488,9 +491,73 @@ test_that("ndraws is only checked for models in model_levels", {
 test_that("select_models() selects and orders models", {
   models <- list(a = 1, b = 2, c = 3)
   expect_equal(select_models(models, NULL), models)
-  expect_equal(select_models(models, c("c", "a", "x")), list(c = 3, a = 1))
+  expect_equal(select_models(models, c("c", "a")), list(c = 3, a = 1))
+  expect_warning(
+    selected <- select_models(models, c("c", "a", "x")),
+    "could not be found .* ignored: x"
+  )
+  expect_equal(selected, list(c = 3, a = 1))
   expect_equal(select_models(list(1, 2), "2"), list("2" = 2))
   expect_error(select_models(models, "x"), "could be found")
+})
+
+test_that("base_model must be included in model_levels", {
+  for (plot_fun in list(plot_R, plot_infections, plot_load, plot_concentration)) {
+    expect_error(
+      plot_fun(results, base_model = "model_b", model_levels = "model_a"),
+      "must also be included in `model_levels`"
+    )
+  }
+})
+
+test_that("a single stored draw can be plotted", {
+  res_single <- add_draws(res, n_draws = 1)
+  res_single$summary$samples[, .draw := 1000L]
+  for (plot_fun in plot_funs) {
+    p <- plot_fun(res_single, draws = TRUE, ndraws = 1)
+    expect_equal(unique(p$data$.draw), 1000L)
+  }
+})
+
+test_that("plot_concentration() normalizes by flow without measurements", {
+  flows <- ww_data_influenza_Zurich$flows
+  p <- plot_concentration(res, flows = flows, normalized = TRUE)
+  expect_plot(p)
+  p_measurements <- plot_concentration(
+    res,
+    measurements = ww_data_influenza_Zurich$measurements,
+    flows = flows, normalized = TRUE
+  )
+  # predictions are repeated for dates with several measurements
+  ribbon_data <- function(p) {
+    unique(as.data.frame(p$layers[[1]]$data)[, c("date", "lower_outer", "upper_outer")])
+  }
+  expect_equal(ribbon_data(p), ribbon_data(p_measurements), ignore_attr = TRUE)
+})
+
+test_that("plot_concentration() shows outliers on top of other points", {
+  m <- data.table::copy(ww_data_influenza_Zurich$measurements)
+  m$is_outlier <- seq_len(nrow(m)) == which(!is.na(m$concentration))[10]
+  p <- plot_concentration(res, measurements = m, mark_outliers = TRUE)
+  outliers <- p$layers[[length(p$layers)]]
+  expect_equal(outliers$aes_params$colour, "red")
+  expect_equal(nrow(outliers$data), 1)
+})
+
+test_that("plot_concentration() only uses measurements in the plotted period", {
+  first_date <- min(res$summary$concentration$date)
+  m <- rbind(
+    data.table::data.table(date = first_date - 10, concentration = 1e6),
+    data.table::as.data.table(
+      ww_data_influenza_Zurich$measurements
+    )[, c("date", "concentration")]
+  )
+  max_y <- function(...) {
+    p <- plot_concentration(res, measurements = m, ...)
+    suppressWarnings(ggplot2::ggplot_build(p))$layout$panel_params[[1]]$y.range[2]
+  }
+  expect_lt(max_y(), 1e5)
+  expect_gt(max_y(date_margin_left = 10), 1e6)
 })
 
 test_that("plot_doubling_time() supports date margins", {

@@ -81,7 +81,8 @@ expanded? Can also be negative to cut off some of the earliest dates.}
 
 \item{date_margin_right}{By how many days into the future should the plot be
 expanded? Can also be negative to cut off some of the latest dates.
-Measurements in the expanded period are also shown.}
+Measurements in the expanded period are also shown (the same applies to
+\code{date_margin_left}).}
 
 \item{facet_models}{Should the plot be faceted by model? Default is \code{FALSE}.}
 
