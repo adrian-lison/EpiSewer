@@ -88,6 +88,87 @@ test_that("plot_concentration() works", {
   expect_plot(plot_concentration(results, facet_models = TRUE))
 })
 
+# measurements continuing after the end of the estimation period of the test fit
+measurements_future <- function() {
+  T_end <- res$job$metainfo$T_end_date
+  rbind(
+    data.table::as.data.table(
+      ww_data_influenza_Zurich$measurements
+    )[, c("date", "concentration")],
+    data.table::data.table(date = T_end + 1:12, concentration = 100)
+  )
+}
+last_date_shown <- function(p) p$coordinates$limits$x[2]
+last_point <- function(p) {
+  max(do.call(c, lapply(p$layers, function(l) {
+    if (inherits(l$geom, "GeomPoint") && nrow(l$data) > 0) max(l$data$date)
+  })))
+}
+
+test_that("plot_concentration() does not show dates after the forecast", {
+  T_end <- res$job$metainfo$T_end_date
+  # without observations on the last date
+  expect_equal(last_date_shown(plot_concentration(res)), T_end + 7)
+  expect_equal(last_date_shown(plot_concentration(res, forecast_horizon = 3)), T_end + 3)
+  expect_equal(last_date_shown(plot_concentration(res, forecast = FALSE)), T_end)
+
+  # one day margin if there is an observation on the last date
+  m <- measurements_future()
+  p <- plot_concentration(res, measurements = m)
+  expect_equal(last_date_shown(p), T_end + 8)
+  expect_equal(last_point(p), T_end + 7)
+  p <- plot_concentration(res, measurements = m, forecast_horizon = 3)
+  expect_equal(last_date_shown(p), T_end + 4)
+  expect_equal(last_point(p), T_end + 3)
+  p <- plot_concentration(res, measurements = m, forecast = FALSE)
+  expect_equal(last_date_shown(p), T_end + 1)
+  expect_equal(last_point(p), T_end)
+})
+
+test_that("plot_concentration() uses a user-specified date_margin_right", {
+  T_end <- res$job$metainfo$T_end_date
+  m <- measurements_future()
+  for (margin in c(-2, 0, 2)) {
+    p <- plot_concentration(res, measurements = m, date_margin_right = margin)
+    expect_equal(last_date_shown(p), T_end + 7 + margin)
+    expect_equal(last_point(p), T_end + 7 + margin)
+  }
+})
+
+test_that("plot_concentration() supports POSIXct dates", {
+  m <- measurements_future()
+  flows <- data.table::data.table(date = unique(m$date), flow = 1:2)
+  point_data <- function(p) {
+    lapply(p$layers, function(l) if (inherits(l$geom, "GeomPoint")) as.data.frame(l$data))
+  }
+  for (tz in c("UTC", "Europe/Zurich", "America/New_York")) {
+    to_posix <- function(df) {
+      df <- data.table::copy(df)
+      df$date <- as.POSIXct(format(df$date), tz = tz)
+      df
+    }
+    m_posix <- to_posix(m)
+    flows_posix <- to_posix(flows)
+    for (args in list(
+      list(),
+      list(results = res),
+      list(results = res, type = "pp_check"),
+      list(flows = flows, normalized = TRUE),
+      list(results = res, flows = flows, normalized = TRUE)
+    )) {
+      p <- do.call(plot_concentration, c(list(measurements = m), args))
+      if (!is.null(args$flows)) args$flows <- flows_posix
+      p_posix <- suppressMessages(
+        do.call(plot_concentration, c(list(measurements = m_posix), args))
+      )
+      expect_plot(p_posix)
+      expect_equal(point_data(p_posix), point_data(p))
+      expect_equal(p_posix$coordinates$limits, p$coordinates$limits)
+    }
+    expect_s3_class(m_posix$date, "POSIXct") # input is not modified
+  }
+})
+
 test_that("plot_concentration() works on measurements only", {
   expect_plot(plot_concentration(
     measurements = ww_data_influenza_Zurich$measurements,

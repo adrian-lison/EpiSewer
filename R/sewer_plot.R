@@ -455,8 +455,10 @@ plot_R <- function(results, draws = FALSE, ndraws = NULL,
 #'   which identifies outlier measurements (for example added by
 #'   [mark_outlier_spikes_median()]).
 #' @param date_margin_right By how many days into the future should the plot be
-#'   expanded? Can also be negative to cut off some of the latest dates. By
-#'   default, this is 1 to improve the visibility of the latest date.
+#'   expanded? Can also be negative to cut off some of the latest dates.
+#'   Measurements in the expanded period are also shown. By default (`NULL`),
+#'   the plot is expanded by one day if there is an observation on the latest
+#'   date, such that it is fully visible, and is not expanded otherwise.
 #' @param type If "time" (default), the concentration time series is plotted. If
 #'   "pp_check", the observations are ordered by concentration and plotted
 #'   against the predicted concentration (useful for posterior predictive
@@ -483,7 +485,7 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
                                mark_outliers = FALSE,
                                forecast = TRUE,
                                forecast_horizon = NULL,
-                               date_margin_left = 0, date_margin_right = 1,
+                               date_margin_left = 0, date_margin_right = NULL,
                                facet_models = FALSE, facet_direction = "rows",
                                base_model = "", model_levels = NULL,
                                concentration_col = "concentration",
@@ -545,6 +547,7 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
     }
     measurements <- as.data.table(measurements)[, .SD, .SDcols = required_data_cols]
     setnames(measurements, old = required_data_cols, new = data_col_names)
+    measurements <- check_date_column(measurements, date_col)
 
     if (normalized) {
       if (is.null(flows)) {
@@ -671,6 +674,9 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
         ordered = TRUE
       )
       measurements_modeled <- select_models(measurements_modeled, model_levels)
+      if (!forecast) {
+        measurements_modeled <- measurements_modeled[type == "observed", ]
+      }
       if (forecast && !is.null(forecast_horizon)) {
         measurements_modeled <- merge(
           measurements_modeled, forecast_dates,
@@ -692,7 +698,9 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
     last_date <- as.Date(max(measurements$date))
   }
   first_date <- first_date - date_margin_left
-  last_date <- last_date + date_margin_right
+  if (!is.null(date_margin_right)) {
+    last_date <- last_date + date_margin_right
+  }
 
   if (!is.null(measurements)) {
     measurements <- measurements[
@@ -727,6 +735,11 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
         by = c("model", "date"), all.x = TRUE
       )
     }
+  }
+
+  if (is.null(date_margin_right) && last_date %in% measurements$date) {
+    # avoid that points on the last date are cut off at the edge of the plot
+    last_date <- last_date + 1
   }
 
   if (type == "pp_check") {
