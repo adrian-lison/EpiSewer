@@ -15,7 +15,7 @@ plot_concentration(
   forecast = TRUE,
   forecast_horizon = NULL,
   date_margin_left = 0,
-  date_margin_right = NULL,
+  date_margin_right = 0,
   facet_models = FALSE,
   facet_direction = "rows",
   base_model = "",
@@ -81,9 +81,7 @@ expanded? Can also be negative to cut off some of the earliest dates.}
 
 \item{date_margin_right}{By how many days into the future should the plot be
 expanded? Can also be negative to cut off some of the latest dates.
-Measurements in the expanded period are also shown. By default (\code{NULL}),
-the plot is expanded by one day if there is an observation on the latest
-date, such that it is fully visible, and is not expanded otherwise.}
+Measurements in the expanded period are also shown.}
 
 \item{facet_models}{Should the plot be faceted by model? Default is \code{FALSE}.}
 

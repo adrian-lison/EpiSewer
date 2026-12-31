@@ -135,20 +135,22 @@ add_ribbons_base <- function(plot, data, median, has_forecast) {
   plot
 }
 
-# restrict data to the models in model_levels, in the given order
-select_models <- function(data, model_levels) {
+# restrict the list of results to the models in model_levels, in the given order
+select_models <- function(results, model_levels) {
   if (is.null(model_levels)) {
-    return(data)
+    return(results)
   }
-  if (!any(data$model %in% model_levels)) {
+  if (is.null(names(results))) {
+    names(results) <- seq_along(results)
+  }
+  selected <- intersect(model_levels, names(results))
+  if (length(selected) == 0) {
     cli::cli_abort(paste(
       "None of the models in `model_levels` could be found",
       "in the provided `results` list."
     ))
   }
-  data <- data[data$model %in% model_levels, ]
-  data$model <- factor(data$model, levels = model_levels, ordered = TRUE)
-  data
+  results[selected]
 }
 
 # rows of the last estimated date, by model (all draws if data contains samples)

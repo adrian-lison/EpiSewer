@@ -58,6 +58,7 @@ plot_infections <- function(results, draws = FALSE, ndraws = NULL,
   if ("summary" %in% names(results)) {
     results <- list(results) # only one result object passed, wrap in list
   }
+  results <- select_models(results, model_levels)
   if (draws) {
     data_to_plot <- combine_samples(
       results, "I", draws, ndraws
@@ -68,8 +69,6 @@ plot_infections <- function(results, draws = FALSE, ndraws = NULL,
     )
     data_to_plot <- rename_intervals_plotting(data_to_plot, intervals)
   }
-
-  data_to_plot <- select_models(data_to_plot, model_levels)
 
   if (!seeding) {
     data_to_plot <- data_to_plot[seeding == FALSE, ]
@@ -242,6 +241,7 @@ plot_R <- function(results, draws = FALSE, ndraws = NULL,
   if ("summary" %in% names(results)) {
     results <- list(results) # only one result object passed, wrap in list
   }
+  results <- select_models(results, model_levels)
   if (draws) {
     data_to_plot <- combine_samples(
       results, "R", draws, ndraws
@@ -252,8 +252,6 @@ plot_R <- function(results, draws = FALSE, ndraws = NULL,
     )
     data_to_plot <- rename_intervals_plotting(data_to_plot, intervals)
   }
-
-  data_to_plot <- select_models(data_to_plot, model_levels)
 
   if (!seeding) {
     data_to_plot <- data_to_plot[seeding == FALSE, ]
@@ -456,9 +454,7 @@ plot_R <- function(results, draws = FALSE, ndraws = NULL,
 #'   [mark_outlier_spikes_median()]).
 #' @param date_margin_right By how many days into the future should the plot be
 #'   expanded? Can also be negative to cut off some of the latest dates.
-#'   Measurements in the expanded period are also shown. By default (`NULL`),
-#'   the plot is expanded by one day if there is an observation on the latest
-#'   date, such that it is fully visible, and is not expanded otherwise.
+#'   Measurements in the expanded period are also shown.
 #' @param type If "time" (default), the concentration time series is plotted. If
 #'   "pp_check", the observations are ordered by concentration and plotted
 #'   against the predicted concentration (useful for posterior predictive
@@ -485,7 +481,7 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
                                mark_outliers = FALSE,
                                forecast = TRUE,
                                forecast_horizon = NULL,
-                               date_margin_left = 0, date_margin_right = NULL,
+                               date_margin_left = 0, date_margin_right = 0,
                                facet_models = FALSE, facet_direction = "rows",
                                base_model = "", model_levels = NULL,
                                concentration_col = "concentration",
@@ -598,6 +594,7 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
     if ("summary" %in% names(results)) {
       results <- list(results) # only one result object passed, wrap in list
     }
+    results <- select_models(results, model_levels)
     lapply(results, assert_valid_summary)
     if (include_noise) {
       if (normalized) {
@@ -629,8 +626,6 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
     }
 
     concentration_pred <- rename_intervals_plotting(concentration_pred, intervals)
-
-    concentration_pred <- select_models(concentration_pred, model_levels)
 
     if (!forecast) {
       concentration_pred <- concentration_pred[type == "estimate", ]
@@ -673,7 +668,6 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
         as.character(measurements_modeled$model),
         ordered = TRUE
       )
-      measurements_modeled <- select_models(measurements_modeled, model_levels)
       if (!forecast) {
         measurements_modeled <- measurements_modeled[type == "observed", ]
       }
@@ -698,9 +692,7 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
     last_date <- as.Date(max(measurements$date))
   }
   first_date <- first_date - date_margin_left
-  if (!is.null(date_margin_right)) {
-    last_date <- last_date + date_margin_right
-  }
+  last_date <- last_date + date_margin_right
 
   if (!is.null(measurements)) {
     measurements <- measurements[
@@ -735,11 +727,6 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
         by = c("model", "date"), all.x = TRUE
       )
     }
-  }
-
-  if (is.null(date_margin_right) && last_date %in% measurements$date) {
-    # avoid that points on the last date are cut off at the edge of the plot
-    last_date <- last_date + 1
   }
 
   if (type == "pp_check") {
@@ -1084,7 +1071,10 @@ plot_doubling_time <- function(results, median = FALSE, seeding = FALSE,
     model_levels = model_levels,
     intervals = intervals
   )
-  plt <- suppressMessages(plt + coord_cartesian(ylim = c(-100, 100)))
+  # keep the date limits when replacing the coordinate system
+  plt <- suppressMessages(plt + coord_cartesian(
+    xlim = plt$coordinates$limits$x, ylim = c(-100, 100)
+  ))
   return(plt)
 }
 
@@ -1099,6 +1089,7 @@ plot_time_series <- function(results, variable, variable_name = variable,
   if ("summary" %in% names(results)) {
     results <- list(results) # only one result object passed, wrap in list
   }
+  results <- select_models(results, model_levels)
   data_to_plot <- combine_summaries(results, variable)
   data_to_plot <- rename_intervals_plotting(data_to_plot, intervals)
 
@@ -1120,8 +1111,6 @@ plot_time_series <- function(results, variable, variable_name = variable,
 
   xmin <- min(data_to_plot$date, na.rm = TRUE) - date_margin_left
   xmax <- max(data_to_plot$date, na.rm = TRUE) + date_margin_right
-
-  data_to_plot <- select_models(data_to_plot, model_levels)
 
   if (!base_model %in% c("", as.character(data_to_plot$model))) {
     cli::cli_abort(paste0(
@@ -1216,10 +1205,9 @@ plot_sample_effects <- function(results,
   if ("summary" %in% names(results)) {
     results <- list(results) # only one result object passed, wrap in list
   }
+  results <- select_models(results, model_levels)
   data_to_plot <- combine_summaries(results, "sample_effects")
   data_to_plot <- rename_intervals_plotting(data_to_plot, intervals)
-
-  data_to_plot <- select_models(data_to_plot, model_levels)
 
   plot <- ggplot(data_to_plot[!is.na(data_to_plot$model), ], aes(y = variable)) +
     geom_vline(xintercept = 0, linetype = "dashed") +

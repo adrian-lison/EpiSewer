@@ -3,10 +3,11 @@
 ## Bug fixes
 
 - `plot_R()` now uses a plain text axis label, such that the plot can be converted with `plotly::ggplotly()` in R versions before 4.5. As a result, the label is shown as "Rt" without a subscript. To restore the subscript, add `ylab(expression(R[t]))` to the plot.
-- Models that are not listed in `model_levels` no longer affect the axis limits, colors and legend of result plots, and `plot_concentration()` no longer shows their measurements. If none of the models can be found, an informative error is shown.
+- Models that are not listed in `model_levels` no longer affect the axis limits, colors, legend and input checks of result plots, and `plot_concentration()` no longer shows their measurements. If none of the models can be found, an informative error is shown.
 - `plot_R()` and `plot_infections()` with `draws = TRUE` now connect the forecast to the estimate for each model when comparing models with different estimation end dates.
 - `plot_R()` and `plot_infections()` with `draws = TRUE` now limit the y-axis in a similar way as when showing credible intervals. Previously, no limits were applied, such that extreme draws could stretch the axis. If fewer than 20 draws are shown, the axis is extended to show them completely.
-- `plot_concentration()` no longer shows an extra day after the last forecasted date, unless there is an observation on this date that would otherwise be cut off. Moreover, measurements after the forecast horizon (or after the estimation period if `forecast = FALSE`) are only shown if `date_margin_right` is specified.
+- `plot_concentration()` no longer shows an extra day after the last date. To restore the previous behavior, use `date_margin_right = 1`. Moreover, measurements after the forecast horizon (or after the estimation period if `forecast = FALSE`) are only shown if `date_margin_right` is specified.
+- `plot_doubling_time()` now accounts for `date_margin_left` and `date_margin_right`, which were previously ignored.
 - `plot_concentration()` now supports measurements with dates of type `POSIXct`. Previously, observations were missing from the plot or the plot failed.
 
 # EpiSewer 0.1.0

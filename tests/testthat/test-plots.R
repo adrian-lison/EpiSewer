@@ -107,21 +107,21 @@ last_point <- function(p) {
 
 test_that("plot_concentration() does not show dates after the forecast", {
   T_end <- res$job$metainfo$T_end_date
-  # without observations on the last date
+  # without observations
   expect_equal(last_date_shown(plot_concentration(res)), T_end + 7)
   expect_equal(last_date_shown(plot_concentration(res, forecast_horizon = 3)), T_end + 3)
   expect_equal(last_date_shown(plot_concentration(res, forecast = FALSE)), T_end)
 
-  # one day margin if there is an observation on the last date
+  # with observations on and after the last date
   m <- measurements_future()
   p <- plot_concentration(res, measurements = m)
-  expect_equal(last_date_shown(p), T_end + 8)
+  expect_equal(last_date_shown(p), T_end + 7)
   expect_equal(last_point(p), T_end + 7)
   p <- plot_concentration(res, measurements = m, forecast_horizon = 3)
-  expect_equal(last_date_shown(p), T_end + 4)
+  expect_equal(last_date_shown(p), T_end + 3)
   expect_equal(last_point(p), T_end + 3)
   p <- plot_concentration(res, measurements = m, forecast = FALSE)
-  expect_equal(last_date_shown(p), T_end + 1)
+  expect_equal(last_date_shown(p), T_end)
   expect_equal(last_point(p), T_end)
 })
 
@@ -436,6 +436,71 @@ test_that("models not in model_levels do not affect the plot", {
     }))
     expect_true(all(layer_models == "a"))
   }
+})
+
+# copy of the test result with all dates shifted
+shift_dates <- function(result, days) {
+  result$summary <- lapply(result$summary, function(x) {
+    if (is.data.frame(x) && "date" %in% names(x)) {
+      x <- data.table::copy(x)
+      x$date <- x$date + days
+    }
+    x
+  })
+  for (d in c("measured_dates", "T_start_date", "T_end_date")) {
+    result$job$metainfo[[d]] <- result$job$metainfo[[d]] + days
+  }
+  result
+}
+
+test_that("models not in model_levels do not affect the date range", {
+  models <- list(a = res, b = shift_dates(res, 365))
+  for (plot_fun in list(
+    plot_R, plot_infections, plot_load, plot_growth_rate, plot_doubling_time,
+    plot_concentration
+  )) {
+    for (model in names(models)) {
+      expect_equal(
+        plot_fun(models, model_levels = model)$coordinates$limits$x,
+        plot_fun(models[model])$coordinates$limits$x
+      )
+    }
+  }
+})
+
+test_that("plot_concentration() works if measurements do not cover the selected model", {
+  models <- list(a = res, b = shift_dates(res, 365))
+  m <- data.table::copy(ww_data_influenza_Zurich$measurements)
+  m$date <- m$date + 365
+  p <- plot_concentration(models, measurements = m, model_levels = "a")
+  expect_plot(p)
+  expect_equal(p$coordinates$limits$x, plot_concentration(res)$coordinates$limits$x)
+})
+
+test_that("ndraws is only checked for models in model_levels", {
+  models <- list(a = add_draws(res), b = res) # b has only 2 draws
+  for (plot_fun in plot_funs) {
+    expect_plot(plot_fun(models, draws = TRUE, ndraws = 10, model_levels = "a"))
+    expect_error(plot_fun(models, draws = TRUE, ndraws = 10), "maximum number")
+  }
+})
+
+test_that("select_models() selects and orders models", {
+  models <- list(a = 1, b = 2, c = 3)
+  expect_equal(select_models(models, NULL), models)
+  expect_equal(select_models(models, c("c", "a", "x")), list(c = 3, a = 1))
+  expect_equal(select_models(list(1, 2), "2"), list("2" = 2))
+  expect_error(select_models(models, "x"), "could be found")
+})
+
+test_that("plot_doubling_time() supports date margins", {
+  limits <- plot_doubling_time(res)$coordinates$limits
+  limits_margin <- plot_doubling_time(
+    res,
+    date_margin_left = 2, date_margin_right = -3
+  )$coordinates$limits
+  expect_equal(limits_margin$x, limits$x + c(-2, -3))
+  expect_equal(limits_margin$y, c(-100, 100))
 })
 
 test_that("plotting draws of only a base model does not give a max() warning", {
