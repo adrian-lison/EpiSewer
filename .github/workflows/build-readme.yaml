@@ -1,5 +1,7 @@
 # Push to develop: renders the README and opens a PR into develop if it changed.
-# Manual run: the same, with a PR into the branch that the run was started on.
+# Changes in numbers, checksums or figures alone do not open a PR.
+# Manual run: opens a PR into the branch that the run was started on if anything
+# changed, including numbers and figures.
 # PR into main: only checks that the README renders and is up to date.
 on:
   workflow_dispatch:
@@ -77,8 +79,10 @@ jobs:
 
       # sampled numbers can differ slightly between runners. Numbers and
       # checksums in the code output are therefore masked in the comparison.
+      # Figures are not compared, as they differ for the same reason.
       - name: Check that README is up to date
-        if: github.event_name == 'pull_request'
+        id: check
+        if: github.event_name != 'workflow_dispatch'
         run: |
           mask <- function(lines) {
             output <- startsWith(lines, "#>")
@@ -91,14 +95,26 @@ jobs:
           rendered <- readLines("README.md")
           changed <- system2("git", c("diff", "--name-only"), stdout = TRUE)
           system2("git", c("--no-pager", "diff", "--", "README.md"))
-          if (!identical(mask(committed), mask(rendered))) {
+          is_pr <- Sys.getenv("GITHUB_EVENT_NAME") == "pull_request"
+          outdated <- !identical(mask(committed), mask(rendered))
+          if (!is_pr) {
+            # the notebook also contains code that is hidden in README.md
+            outdated <- outdated || any(c("README.Rmd", "README.ipynb") %in% changed)
+            cat(
+              "outdated=", tolower(outdated), "\n",
+              sep = "", file = Sys.getenv("GITHUB_OUTPUT"), append = TRUE
+            )
+          }
+          if (outdated && is_pr) {
             cat(
               "::error::README.md is outdated. Run this workflow manually on",
               "the source branch of this PR to update it.\n"
             )
             quit(status = 1)
           }
-          if (length(changed) > 0) {
+          if (outdated) {
+            cat("README is outdated and will be updated in a PR\n")
+          } else if (length(changed) > 0) {
             cat(
               "::warning::Only numbers, checksums, figures or the notebook changed:",
               paste(changed, collapse = ", "), "\n"
@@ -113,7 +129,7 @@ jobs:
       # (R-CMD-check, lint, ...).
       - name: Create app token
         id: app-token
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch' || steps.check.outputs.outdated == 'true'
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.BOT_CLIENT_ID }}
@@ -121,10 +137,10 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
-      # does nothing if the README did not change, and updates the PR if there
+      # does nothing if no file changed, and updates the PR if there
       # already is one for this branch
       - name: Create pull request
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch' || steps.check.outputs.outdated == 'true'
         uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77 # v8.1.5
         with:
           token: ${{ steps.app-token.outputs.token }}
