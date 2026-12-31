@@ -304,7 +304,7 @@ plot_R <- function(results, draws = FALSE, ndraws = NULL,
     theme_bw() +
     scale_x_date_adaptive(expand = c(0, 0)) +
     xlab("Date") +
-    ylab(expression(R[t])) +
+    ylab("Rt") +
     theme(legend.title = element_blank()) +
     geom_hline(yintercept = 1, linetype = "dashed") +
     coord_cartesian(xlim = c(xmin, xmax), ylim = c(ymin, ymax))

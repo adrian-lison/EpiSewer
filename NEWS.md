@@ -1,5 +1,9 @@
 # EpiSewer (development version)
 
+## Bug fixes
+
+- `plot_R()` now uses a plain text axis label, such that the plot can be converted with `plotly::ggplotly()` in R versions before 4.5.
+
 # EpiSewer 0.1.0
 
 This version improves the modeling of digital PCR (dPCR) measurements, adds a Docker backend for model fitting, and fixes several bugs, including one that affected growth rate estimates.
