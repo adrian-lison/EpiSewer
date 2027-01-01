@@ -74,4 +74,6 @@ ww_result_SARS_CoV_2_Zurich <- EpiSewer(
   results_opts = set_results_opts(fitted = FALSE)
 )
 
+# the model loader contains local file paths and is only needed for fitting
+ww_result_SARS_CoV_2_Zurich$stan_model$load_model <- NULL
 usethis::use_data(ww_result_SARS_CoV_2_Zurich, overwrite = TRUE)

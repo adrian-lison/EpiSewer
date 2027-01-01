@@ -27,8 +27,9 @@ case all results are plotted together and distinguished by colors.}
 \item{median}{Should the estimated median be shown, or only the credible
 intervals? Default is \code{FALSE} to avoid over-interpretation of the median.}
 
-\item{seeding}{Should infections from the seeding phase be shown as well?
-Default is \code{FALSE}.}
+\item{seeding}{Should estimates from the seeding phase and from dates before
+the first measurement be shown as well? Default is \code{FALSE}, because these
+estimates are strongly influenced by the priors, see \code{\link[=summarize_fit]{summarize_fit()}}.}
 
 \item{forecast}{Should forecasted growth rates be shown? Default is true.
 This requires that the model was fitted with a forecast horizon, see

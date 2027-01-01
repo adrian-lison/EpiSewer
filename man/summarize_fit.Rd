@@ -44,12 +44,18 @@ summary intervals or number of exemplary samples. Note that this is only
 possible if the result contains the full fitted model object (see
 \code{\link[=set_results_opts]{set_results_opts()}}).
 
-The summaries for infections and R include a column \code{seeding}, which
-indicates whether the corresponding date was still in the seeding phase or
-not. The seeding phase is here defined as 2xG days long, where G is the
-maximum generation time. This is in contrast to the model, where it is only
-G days long. The reason for this decision is that after G days, new
-infections are still based on the seeded infections and not strongly
-informed by the data. By using the extended seeding criterion, we ensure
-that only sufficiently data-driven estimates are shown in the result plots.
+The summaries of infections, R, and quantities derived from them
+(e.g. the growth rate) include a column \code{seeding}, which indicates whether
+the corresponding date was still in the seeding phase or not. The seeding
+phase is here defined as all dates that are within the first 2xG days (plus
+the seeding extension, if any), where G is the maximum generation time, or
+before the first day covered by the measurements. This is in contrast to
+the model, where the seeding phase is only G days long (plus extension).
+The reason for this definition is that after G days, new infections are
+still based on the seeded infections and not strongly informed by the data.
+Moreover, estimates before the first measurement are only indirectly
+informed by the data and can be dominated by the priors. For example, when
+using \code{\link[=R_estimate_gp]{R_estimate_gp()}}, Rt reverts to its prior mean of 1 and the growth
+rate to 0. By using the extended seeding criterion, we ensure that only
+sufficiently data-driven estimates are shown in the result plots.
 }

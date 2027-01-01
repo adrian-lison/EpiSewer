@@ -10,8 +10,9 @@
 #'   are shown. If `TRUE`, exemplary posterior samples are shown in a "spaghetti
 #'   plot" style.
 #' @param ndraws Number of different samples to show if `draws=TRUE`.
-#' @param seeding Should infections from the seeding phase be shown as well?
-#'   Default is `FALSE`.
+#' @param seeding Should estimates from the seeding phase and from dates before
+#'   the first measurement be shown as well? Default is `FALSE`, because these
+#'   estimates are strongly influenced by the priors, see [summarize_fit()].
 #' @param median Should the estimated median be shown, or only the credible
 #'   intervals? Default is `FALSE` to avoid over-interpretation of the median.
 #' @param forecast Should forecasted infections be shown? Default is true. This
@@ -221,8 +222,6 @@ plot_infections <- function(results, draws = FALSE, ndraws = NULL,
 #' @description Plots the effective reproduction number over time from one or
 #'   several fitted `EpiSewer` models.
 #'
-#' @param seeding Should Rt from the seeding phase be shown as well? Default is
-#'   `FALSE`.
 #' @param forecast Should forecasted Rt values be shown? Default is true. This
 #'   requires that the model was fitted with a forecast horizon, see
 #'   [model_forecast()].

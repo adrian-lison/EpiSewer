@@ -2,6 +2,7 @@
 
 ## User interface and plotting
 
+- Result plots of infections, Rt, growth rates, and doubling times no longer show dates before the first measurement by default, because estimates on these dates are mostly driven by the priors. For example, the growth rate reverts to 0 when using `R_estimate_gp()`. To show these dates, use `seeding = TRUE`. The `seeding` column in the result summaries has been changed accordingly.
 - All result plots now end half a day after the last date, such that observations on the last date are visible. Previously, `plot_concentration()` showed an additional day, which can be added back using `date_margin_right = 1`, and the other plots had no margin.
 - `plot_concentration()` now only shows measurements in the plotted period. To show earlier or later measurements, use `date_margin_left` and `date_margin_right`.
 - `plot_R()` and `plot_infections()` with `draws = TRUE` now limit the y-axis in a similar way as when showing credible intervals, such that extreme draws do not stretch the axis. If fewer than 20 draws are shown for a model, the axis is extended to show them completely.
