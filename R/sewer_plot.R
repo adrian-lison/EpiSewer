@@ -23,7 +23,8 @@
 #' @param date_margin_left By how many days into the past should the plot be
 #'   expanded? Can also be negative to cut off some of the earliest dates.
 #' @param date_margin_right By how many days into the future should the plot be
-#'   expanded? Can also be negative to cut off some of the latest dates.
+#'   expanded? Can also be negative to cut off some of the latest dates. Note
+#'   that a margin of half a day is always added on the right.
 #' @param facet_models Should the plot be faceted by model? Default is `FALSE`.
 #' @param facet_direction How should the facetting be done? Either in different
 #'   "rows" (default) or in different "columns".
@@ -36,7 +37,7 @@
 #' @param color_by_chain If `TRUE`, and `draws=TRUE`, individual samples are
 #'   colored by chain. This is useful for checking mixing of the chains with
 #'   respect to the estimated trajectories. Only available when plotting a
-#'   single model.
+#'   single model, and cannot be combined with `base_model`.
 #'
 #' @param intervals Credible intervals to display. A numeric vector of
 #'   probabilities, e.g. `c(0.5, 0.95)` (default) shows 50% and 95% intervals.
@@ -58,6 +59,7 @@ plot_infections <- function(results, draws = FALSE, ndraws = NULL,
   if ("summary" %in% names(results)) {
     results <- list(results) # only one result object passed, wrap in list
   }
+  results <- select_models(results, model_levels)
   if (draws) {
     data_to_plot <- combine_samples(
       results, "I", draws, ndraws
@@ -67,13 +69,6 @@ plot_infections <- function(results, draws = FALSE, ndraws = NULL,
       results, "infections"
     )
     data_to_plot <- rename_intervals_plotting(data_to_plot, intervals)
-  }
-
-  if (!is.null(model_levels)) {
-    data_to_plot$model <- factor(
-      data_to_plot$model,
-      levels = model_levels, ordered = TRUE
-    )
   }
 
   if (!seeding) {
@@ -92,8 +87,12 @@ plot_infections <- function(results, draws = FALSE, ndraws = NULL,
     data_to_plot <- data_to_plot[date <= last_forecast, ]
   }
 
-  ymin <- quantile(data_to_plot$lower_outer, probs = 0.01, na.rm = TRUE)
-  ymax <- quantile(data_to_plot$upper_outer, probs = 0.99, na.rm = TRUE)
+  ylimits <- get_ylimits(data_to_plot, "I", draws)
+  if (draws) {
+    data_to_plot <- data_to_plot[.shown == TRUE, ]
+  }
+  ymin <- ylimits[1]
+  ymax <- ylimits[2]
 
   xmin <- as.Date(min(data_to_plot$date, na.rm = TRUE)) - date_margin_left
   xmax <- as.Date(max(data_to_plot$date, na.rm = TRUE)) + date_margin_right
@@ -105,18 +104,13 @@ plot_infections <- function(results, draws = FALSE, ndraws = NULL,
     aes(x = date)
   ) +
     theme_bw() +
-    scale_x_date_adaptive(expand = c(0, 0)) +
+    scale_x_date_adaptive() +
     xlab("Date") +
     ylab("Infections") +
     theme(legend.title = element_blank()) +
     coord_cartesian(xlim = c(xmin, xmax), ylim = c(ymin, ymax))
 
-  if (!base_model %in% c("", as.character(data_to_plot$model))) {
-    cli::cli_abort(paste0(
-      'Base model "', base_model,
-      '" could not be found in the provided `results` list.'
-    ))
-  }
+  check_base_model(base_model, data_to_plot$model, model_levels)
   data_base_model <- data_to_plot[model == base_model, ]
   data_base_model <- data_base_model[
     , setdiff(names(data_base_model), "model"),
@@ -129,6 +123,11 @@ plot_infections <- function(results, draws = FALSE, ndraws = NULL,
         cli::cli_abort(paste0(
           "Coloring samples by chain is only available when plotting a single model."
         ))
+      }
+      if (base_model != "") {
+        cli::cli_abort(
+          "Coloring samples by chain cannot be combined with a `base_model`."
+        )
       }
       data_to_plot[, model := factor(.chain)]
     }
@@ -156,17 +155,17 @@ plot_infections <- function(results, draws = FALSE, ndraws = NULL,
       ) +
       geom_line(
         data = data_to_plot[model != base_model & type == "estimate", ],
-        aes(y = I, group = paste0(.draw, model), color = model),
+        aes(y = I, group = paste(.draw, model), color = model),
         linewidth = 0.1, alpha = 0.9
       ) +
       list(
         if (has_forecast) {
           geom_line(
             data = rbind(
-              data_to_plot[model != base_model & type == "estimate", ][date == max(date)],
+              get_last_estimate(data_to_plot[model != base_model, ]),
               data_to_plot[model != base_model & type == "forecast", ]
             ),
-            aes(y = I, group = paste0(.draw, model), color = model),
+            aes(y = I, group = paste(.draw, model), color = model),
             linewidth = 0.3, alpha = 0.9, linetype = "dashed"
           )
         }
@@ -243,6 +242,7 @@ plot_R <- function(results, draws = FALSE, ndraws = NULL,
   if ("summary" %in% names(results)) {
     results <- list(results) # only one result object passed, wrap in list
   }
+  results <- select_models(results, model_levels)
   if (draws) {
     data_to_plot <- combine_samples(
       results, "R", draws, ndraws
@@ -252,13 +252,6 @@ plot_R <- function(results, draws = FALSE, ndraws = NULL,
       results, "R"
     )
     data_to_plot <- rename_intervals_plotting(data_to_plot, intervals)
-  }
-
-  if (!is.null(model_levels)) {
-    data_to_plot$model <- factor(
-      data_to_plot$model,
-      levels = model_levels, ordered = TRUE
-    )
   }
 
   if (!seeding) {
@@ -277,8 +270,12 @@ plot_R <- function(results, draws = FALSE, ndraws = NULL,
     data_to_plot <- data_to_plot[date <= last_forecast, ]
   }
 
-  ymin <- min(0.6, quantile(data_to_plot$lower_outer, probs = 0.01, na.rm = TRUE))
-  ymax <- max(1.6, quantile(data_to_plot$upper_outer, probs = 0.99, na.rm = TRUE))
+  ylimits <- get_ylimits(data_to_plot, "R", draws)
+  if (draws) {
+    data_to_plot <- data_to_plot[.shown == TRUE, ]
+  }
+  ymin <- min(0.6, ylimits[1])
+  ymax <- max(1.6, ylimits[2])
 
   xmin <- as.Date(min(data_to_plot$date, na.rm = TRUE)) - date_margin_left
   xmax <- as.Date(max(data_to_plot$date, na.rm = TRUE)) + date_margin_right
@@ -302,19 +299,14 @@ plot_R <- function(results, draws = FALSE, ndraws = NULL,
     aes(x = date)
   ) +
     theme_bw() +
-    scale_x_date_adaptive(expand = c(0, 0)) +
+    scale_x_date_adaptive() +
     xlab("Date") +
-    ylab(expression(R[t])) +
+    ylab("Rt") +
     theme(legend.title = element_blank()) +
     geom_hline(yintercept = 1, linetype = "dashed") +
     coord_cartesian(xlim = c(xmin, xmax), ylim = c(ymin, ymax))
 
-  if (!base_model %in% c("", as.character(data_to_plot$model))) {
-    cli::cli_abort(paste0(
-      'Base model "', base_model,
-      '" could not be found in the provided `results` list.'
-    ))
-  }
+  check_base_model(base_model, data_to_plot$model, model_levels)
   data_base_model <- data_to_plot[model == base_model, ]
   data_base_model <- data_base_model[
     , setdiff(names(data_base_model), "model"),
@@ -327,6 +319,11 @@ plot_R <- function(results, draws = FALSE, ndraws = NULL,
         cli::cli_abort(paste0(
           "Coloring samples by chain is only available when plotting a single model."
         ))
+      }
+      if (base_model != "") {
+        cli::cli_abort(
+          "Coloring samples by chain cannot be combined with a `base_model`."
+        )
       }
       data_to_plot[, model := factor(.chain)]
     }
@@ -354,17 +351,17 @@ plot_R <- function(results, draws = FALSE, ndraws = NULL,
       ) +
       geom_line(
         data = data_to_plot[model != base_model & type == "estimate", ],
-        aes(y = R, group = paste0(.draw, model), color = model),
+        aes(y = R, group = paste(.draw, model), color = model),
         linewidth = 0.1, alpha = 0.9
       ) +
       list(
         if (has_forecast) {
           geom_line(
             data = rbind(
-              data_to_plot[model != base_model & type == "estimate", ][date == max(date)],
+              get_last_estimate(data_to_plot[model != base_model, ]),
               data_to_plot[model != base_model & type == "forecast", ]
             ),
-            aes(y = R, group = paste0(.draw, model), color = model),
+            aes(y = R, group = paste(.draw, model), color = model),
             linewidth = 0.3, alpha = 0.9, linetype = "dashed"
           )
         }
@@ -457,8 +454,10 @@ plot_R <- function(results, draws = FALSE, ndraws = NULL,
 #'   which identifies outlier measurements (for example added by
 #'   [mark_outlier_spikes_median()]).
 #' @param date_margin_right By how many days into the future should the plot be
-#'   expanded? Can also be negative to cut off some of the latest dates. By
-#'   default, this is 1 to improve the visibility of the latest date.
+#'   expanded? Can also be negative to cut off some of the latest dates.
+#'   Measurements in the expanded period are also shown (the same applies to
+#'   `date_margin_left`). Note that a margin of half a day is always added on
+#'   the right, such that observations on the last date are fully visible.
 #' @param type If "time" (default), the concentration time series is plotted. If
 #'   "pp_check", the observations are ordered by concentration and plotted
 #'   against the predicted concentration (useful for posterior predictive
@@ -485,7 +484,7 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
                                mark_outliers = FALSE,
                                forecast = TRUE,
                                forecast_horizon = NULL,
-                               date_margin_left = 0, date_margin_right = 1,
+                               date_margin_left = 0, date_margin_right = 0,
                                facet_models = FALSE, facet_direction = "rows",
                                base_model = "", model_levels = NULL,
                                concentration_col = "concentration",
@@ -506,6 +505,40 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
 
   concentration_pred <- NULL
   measurements_modeled <- NULL
+
+  if (normalized && !is.null(flows)) {
+    required_data_cols <- c(date_col, flow_col)
+    if (!all(required_data_cols %in% names(flows))) {
+      cli::cli_abort(
+        c(
+          paste(
+            "The following columns must be present",
+            "in the provided flow `data.frame`:",
+            paste(required_data_cols, collapse = ", ")
+          ),
+          paste(
+            "Please adjust the `data.frame` or specify the right column",
+            "names via the `_col` arguments of this function."
+          )
+        )
+      )
+    }
+
+    flows <- as.data.table(flows)[, .SD, .SDcols = required_data_cols]
+    flows <- setnames(flows, old = c(date_col, flow_col), new = c("date", "flow"))
+    flows <- flows[!is.na(flows$date), ]
+    flows <- check_date_column(flows, date_col)
+
+    if (any(duplicated(flows, by = "date"))) {
+      flows <- unique(flows, by = c("date", "flow"))
+      if (any(duplicated(flows, by = "date"))) { # if still duplicates
+        cli::cli_abort(
+          "Flow data is ambiguous, duplicate dates with different values found."
+        )
+      }
+    }
+    median_flow <- median(flows$flow, na.rm = TRUE)
+  }
 
   if (!is.null(measurements)) {
     required_data_cols <- c(date_col, concentration_col)
@@ -547,6 +580,8 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
     }
     measurements <- as.data.table(measurements)[, .SD, .SDcols = required_data_cols]
     setnames(measurements, old = required_data_cols, new = data_col_names)
+    measurements <- measurements[!is.na(measurements$date), ]
+    measurements <- check_date_column(measurements, date_col)
 
     if (normalized) {
       if (is.null(flows)) {
@@ -556,40 +591,9 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
             "please provide flow data via the `flow` argument."
           )
         )
-      } else {
-        required_data_cols <- c(date_col, flow_col)
-        if (!all(required_data_cols %in% names(flows))) {
-          cli::cli_abort(
-            c(
-              paste(
-                "The following columns must be present",
-                "in the provided flow `data.frame`:",
-                paste(required_data_cols, collapse = ", ")
-              ),
-              paste(
-                "Please adjust the `data.frame` or specify the right column",
-                "names via the `_col` arguments of this function."
-              )
-            )
-          )
-        }
-
-        flows <- as.data.table(flows)[, .SD, .SDcols = required_data_cols]
-        flows <- setnames(flows, old = c(date_col, flow_col), new = c("date", "flow"))
-        flows <- check_date_column(flows, date_col)
-
-        if (any(duplicated(flows, by = "date"))) {
-          flows <- unique(flows, by = c("date", "flow"))
-          if (any(duplicated(flows, by = "date"))) { # if still duplicates
-            cli::cli_abort(
-              "Flow data is ambiguous, duplicate dates with different values found."
-            )
-          }
-        }
-        median_flow <- median(flows$flow, na.rm = TRUE)
-        measurements <- merge(measurements, flows, by = "date")
-        measurements[, concentration := concentration * flow / median_flow]
       }
+      measurements <- merge(measurements, flows, by = "date")
+      measurements[, concentration := concentration * flow / median_flow]
     }
   }
 
@@ -597,6 +601,7 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
     if ("summary" %in% names(results)) {
       results <- list(results) # only one result object passed, wrap in list
     }
+    results <- select_models(results, model_levels)
     lapply(results, assert_valid_summary)
     if (include_noise) {
       if (normalized) {
@@ -628,13 +633,6 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
     }
 
     concentration_pred <- rename_intervals_plotting(concentration_pred, intervals)
-
-    if (!is.null(model_levels)) {
-      concentration_pred$model <- factor(
-        concentration_pred$model,
-        levels = model_levels, ordered = TRUE
-      )
-    }
 
     if (!forecast) {
       concentration_pred <- concentration_pred[type == "estimate", ]
@@ -677,6 +675,9 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
         as.character(measurements_modeled$model),
         ordered = TRUE
       )
+      if (!forecast) {
+        measurements_modeled <- measurements_modeled[type == "observed", ]
+      }
       if (forecast && !is.null(forecast_horizon)) {
         measurements_modeled <- merge(
           measurements_modeled, forecast_dates,
@@ -703,12 +704,14 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
   if (!is.null(measurements)) {
     measurements <- measurements[
       !is.na(measurements$concentration) &
+        measurements$date >= first_date &
         measurements$date <= last_date,
     ]
   }
   if (!is.null(measurements_modeled)) {
     measurements_modeled <- measurements_modeled[
       !is.na(measurements_modeled$concentration) &
+        measurements_modeled$date >= first_date &
         measurements_modeled$date <= last_date,
     ]
     setorderv(measurements_modeled, cols = "concentration")
@@ -745,12 +748,7 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
     concentration_pred <- concentration_pred[!is.na(obs_conc_ord), ]
   }
 
-  if (!base_model %in% c("", as.character(concentration_pred$model))) {
-    cli::cli_abort(paste0(
-      'Base model "', base_model,
-      '" could not be found in the provided `results` list.'
-    ))
-  }
+  check_base_model(base_model, concentration_pred$model, model_levels)
   concentration_pred_base_model <- concentration_pred[concentration_pred$model == base_model, ]
   concentration_pred_base_model <- concentration_pred_base_model[
     , setdiff(names(concentration_pred_base_model), "model"),
@@ -760,6 +758,12 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
   has_forecast <- "forecast" %in% concentration_pred$type
 
   if (type == "time") {
+    # dates with observations in the forecast period of all models
+    date_is_future <- measurements$date %in%
+      measurements_modeled$date[measurements_modeled$type == "future"] &
+      !measurements$date %in%
+        measurements_modeled$date[measurements_modeled$type == "observed"]
+
     plot <- ggplot(data.frame(), aes(x = date))
 
     if (!is.null(concentration_pred)) {
@@ -794,15 +798,6 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
             aes(y = concentration),
             color = ifelse(is.null(results), "black", "#a6a6a6"),
             shape = obs_shape, size = obs_size
-          )
-        }
-      ) +
-      list(
-        if (!is.null(measurements) && mark_outliers) {
-          geom_point(
-            data = measurements[.outlier == TRUE, ],
-            aes(y = concentration),
-            color = "red", shape = obs_shape, size = obs_size
           )
         }
       ) +
@@ -847,8 +842,27 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
           )
         }
       ) +
+      # add outliers last so that they are not covered by the other points
+      list(
+        if (!is.null(measurements) && mark_outliers) {
+          geom_point(
+            data = measurements[.outlier == TRUE & date_is_future, ],
+            aes(y = concentration),
+            color = "red", shape = obs_forecast_shape, size = obs_size
+          )
+        }
+      ) +
+      list(
+        if (!is.null(measurements) && mark_outliers) {
+          geom_point(
+            data = measurements[.outlier == TRUE & !date_is_future, ],
+            aes(y = concentration),
+            color = "red", shape = obs_shape, size = obs_size
+          )
+        }
+      ) +
       theme_bw() +
-      scale_x_date_adaptive(expand = expansion(add = c(0, 0.5))) +
+      scale_x_date_adaptive() +
       xlab("Date") +
       ylab(ifelse(normalized, "Normalized concentration", "Concentration")) +
       coord_cartesian(xlim = as.Date(c(first_date, last_date)))
@@ -936,7 +950,7 @@ plot_concentration <- function(results = NULL, measurements = NULL, flows = NULL
       scale_color_discrete()
   }
 
-  if (facet_models) {
+  if (facet_models && !is.null(concentration_pred)) {
     if (facet_direction %in% c("cols", "col")) {
       plot <- plot + facet_wrap(~model, nrow = 1)
     } else if (facet_direction %in% c("rows", "row")) {
@@ -1077,7 +1091,10 @@ plot_doubling_time <- function(results, median = FALSE, seeding = FALSE,
     model_levels = model_levels,
     intervals = intervals
   )
-  plt <- suppressMessages(plt + coord_cartesian(ylim = c(-100, 100)))
+  # keep the date limits when replacing the coordinate system
+  plt <- suppressMessages(plt + coord_cartesian(
+    xlim = plt$coordinates$limits$x, ylim = c(-100, 100)
+  ))
   return(plt)
 }
 
@@ -1092,6 +1109,7 @@ plot_time_series <- function(results, variable, variable_name = variable,
   if ("summary" %in% names(results)) {
     results <- list(results) # only one result object passed, wrap in list
   }
+  results <- select_models(results, model_levels)
   data_to_plot <- combine_summaries(results, variable)
   data_to_plot <- rename_intervals_plotting(data_to_plot, intervals)
 
@@ -1114,19 +1132,7 @@ plot_time_series <- function(results, variable, variable_name = variable,
   xmin <- min(data_to_plot$date, na.rm = TRUE) - date_margin_left
   xmax <- max(data_to_plot$date, na.rm = TRUE) + date_margin_right
 
-  if (!is.null(model_levels)) {
-    data_to_plot$model <- factor(
-      data_to_plot$model,
-      levels = model_levels, ordered = TRUE
-    )
-  }
-
-  if (!base_model %in% c("", as.character(data_to_plot$model))) {
-    cli::cli_abort(paste0(
-      'Base model "', base_model,
-      '" could not be found in the provided `results` list.'
-    ))
-  }
+  check_base_model(base_model, data_to_plot$model, model_levels)
   data_base_model <- data_to_plot[model == base_model, ]
   data_base_model <- data_base_model[
     , setdiff(names(data_base_model), "model"),
@@ -1144,7 +1150,7 @@ plot_time_series <- function(results, variable, variable_name = variable,
     ) +
     theme_bw() +
     theme(legend.title = element_blank()) +
-    scale_x_date_adaptive(expand = c(0, 0)) +
+    scale_x_date_adaptive() +
     xlab("Date") +
     ylab(variable_name) +
     coord_cartesian(xlim = c(xmin, xmax))
@@ -1214,12 +1220,9 @@ plot_sample_effects <- function(results,
   if ("summary" %in% names(results)) {
     results <- list(results) # only one result object passed, wrap in list
   }
+  results <- select_models(results, model_levels)
   data_to_plot <- combine_summaries(results, "sample_effects")
   data_to_plot <- rename_intervals_plotting(data_to_plot, intervals)
-
-  if (!is.null(model_levels)) {
-    data_to_plot$model <- factor(data_to_plot$model, levels = model_levels, ordered = TRUE)
-  }
 
   plot <- ggplot(data_to_plot[!is.na(data_to_plot$model), ], aes(y = variable)) +
     geom_vline(xintercept = 0, linetype = "dashed") +

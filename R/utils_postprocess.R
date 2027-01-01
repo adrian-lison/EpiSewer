@@ -311,6 +311,8 @@ combine_summary_list <- function(summary_list) {
   combined
 }
 
+# all samples are returned, with a column .shown marking the ndraws draws selected
+# for plotting
 combine_samples <- function(
     result_list, variable_name, draws = FALSE, ndraws = NULL) {
   lapply(result_list, assert_valid_summary)
@@ -319,6 +321,7 @@ combine_samples <- function(
       , .SD,
       .SDcols = c("date", "type", "seeding", ".draw", ".chain", variable_name)
     ]
+    res$.shown <- TRUE
     if (!is.null(ndraws)) {
       draw_ids <- unique(res$.draw)
       if (ndraws > length(draw_ids)) {
@@ -326,8 +329,8 @@ combine_samples <- function(
           "The maximum number of available draws is ", length(draw_ids), "."
         ))
       }
-      selected_ids <- sample(draw_ids, ndraws)
-      res <- res[res$.draw %in% selected_ids, ]
+      selected_ids <- draw_ids[sample.int(length(draw_ids), ndraws)]
+      res$.shown <- res$.draw %in% selected_ids
     }
     res
   })

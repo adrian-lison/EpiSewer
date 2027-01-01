@@ -51,7 +51,8 @@ during model fitting, see \code{\link[=horizon_assume]{horizon_assume()}}.}
 expanded? Can also be negative to cut off some of the earliest dates.}
 
 \item{date_margin_right}{By how many days into the future should the plot be
-expanded? Can also be negative to cut off some of the latest dates.}
+expanded? Can also be negative to cut off some of the latest dates. Note
+that a margin of half a day is always added on the right.}
 
 \item{facet_models}{Should the plot be faceted by model? Default is \code{FALSE}.}
 
@@ -73,7 +74,7 @@ Ignored if \code{draws=TRUE}.}
 \item{color_by_chain}{If \code{TRUE}, and \code{draws=TRUE}, individual samples are
 colored by chain. This is useful for checking mixing of the chains with
 respect to the estimated trajectories. Only available when plotting a
-single model.}
+single model, and cannot be combined with \code{base_model}.}
 }
 \value{
 A \code{ggplot} object showing the time series of estimated infections,

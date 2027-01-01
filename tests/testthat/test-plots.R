@@ -83,6 +83,93 @@ test_that("plot_concentration() works", {
   expect_plot(plot_concentration(results, facet_models = TRUE))
 })
 
+# measurements continuing after the end of the estimation period of the test fit
+measurements_future <- function() {
+  T_end <- res$job$metainfo$T_end_date
+  rbind(
+    data.table::as.data.table(
+      ww_data_influenza_Zurich$measurements
+    )[, c("date", "concentration")],
+    data.table::data.table(date = T_end + 1:12, concentration = 100)
+  )
+}
+last_date_shown <- function(p) {
+  x_range <- suppressWarnings(ggplot2::ggplot_build(p))$layout$panel_params[[1]]$x.range
+  # plots have a margin of half a day on the right
+  as.Date(x_range[2] - 0.5, origin = "1970-01-01")
+}
+last_point <- function(p) {
+  max(do.call(c, lapply(p$layers, function(l) {
+    if (inherits(l$geom, "GeomPoint") && nrow(l$data) > 0) max(l$data$date)
+  })))
+}
+
+test_that("plot_concentration() does not show measurements after the forecast", {
+  T_end <- res$job$metainfo$T_end_date
+  m <- measurements_future()
+  p <- plot_concentration(res, measurements = m, forecast_horizon = 3)
+  expect_equal(last_date_shown(p), T_end + 3)
+  expect_equal(last_point(p), T_end + 3)
+  p <- plot_concentration(res, measurements = m, forecast = FALSE)
+  expect_equal(last_date_shown(p), T_end)
+  expect_equal(last_point(p), T_end)
+  # unless the plot is explicitly expanded
+  p <- plot_concentration(res, measurements = m, date_margin_right = 2)
+  expect_equal(last_date_shown(p), T_end + 9)
+  expect_equal(last_point(p), T_end + 9)
+})
+
+test_that("all result plots end half a day after the last date", {
+  T_end <- res$job$metainfo$T_end_date
+  m <- measurements_future()
+  for (p in list(
+    plot_R(res), plot_R(res, draws = TRUE), plot_infections(res), plot_load(res),
+    plot_growth_rate(res), plot_time_series(res, "R"), plot_concentration(res),
+    plot_concentration(res, measurements = m),
+    plot_concentration(measurements = m[date <= T_end + 7, ])
+  )) {
+    expect_equal(last_date_shown(p), T_end + 7)
+  }
+  p <- plot_doubling_time(res)
+  expect_equal(last_date_shown(p), p$coordinates$limits$x[2])
+})
+
+test_that("plot_concentration() supports POSIXct dates", {
+  to_posix <- function(df) {
+    df <- data.table::copy(df)
+    df$date <- as.POSIXct(format(df$date), tz = "Europe/Zurich")
+    df
+  }
+  m <- ww_data_influenza_Zurich$measurements
+  flows <- ww_data_influenza_Zurich$flows
+  p <- plot_concentration(res, measurements = m, flows = flows, normalized = TRUE)
+  p_posix <- suppressMessages(plot_concentration(
+    res,
+    measurements = to_posix(m), flows = to_posix(flows), normalized = TRUE
+  ))
+  expect_plot(p_posix)
+  expect_equal(last_point(p_posix), last_point(p))
+  expect_equal(p_posix$coordinates$limits, p$coordinates$limits)
+})
+
+test_that("plot_concentration() ignores missing dates in measurements and flows", {
+  add_missing_date <- function(df) {
+    df_missing <- df[1, ]
+    df_missing$date <- as.Date(NA)
+    rbind(df, df_missing)
+  }
+  m <- ww_data_influenza_Zurich$measurements
+  flows <- ww_data_influenza_Zurich$flows
+  p <- plot_concentration(res, measurements = m, flows = flows, normalized = TRUE)
+  p_missing <- plot_concentration(
+    res,
+    measurements = add_missing_date(m), flows = add_missing_date(flows), normalized = TRUE
+  )
+  expect_plot(p_missing)
+  expect_equal(last_point(p_missing), last_point(p))
+  expect_equal(p_missing$coordinates$limits, p$coordinates$limits)
+})
+
 test_that("plot_concentration() works on measurements only", {
   expect_plot(plot_concentration(
     measurements = ww_data_influenza_Zurich$measurements,
@@ -246,7 +333,173 @@ test_that("plot_R() and plot_infections() support horizons and chain colors", {
   ))
 })
 
+test_that("plot_R() and plot_infections() connect forecast draws for each model", {
+  # second model ends 5 days earlier
+  res_early <- res
+  res_early$summary$samples <- data.table::copy(res$summary$samples)
+  res_early$summary$samples[, date := date - 5]
+  models <- list(model_a = res, model_b = res_early)
+  for (plot_fun in list(plot_R, plot_infections)) {
+    p <- plot_fun(models, draws = TRUE, ndraws = 2)
+    expect_plot(p)
+    data_forecast <- p$layers[[length(p$layers)]]$data
+    connecting <- data_forecast[type == "estimate", ]
+    expect_setequal(as.character(connecting$model), names(models))
+    expect_equal(nrow(connecting), 4) # 2 models x 2 draws
+  }
+})
+
+# copy of the test result with the default number of draws (scaled first draw)
+add_draws <- function(result, n_draws = 50, scale = 1) {
+  samples <- result$summary$samples
+  samples <- samples[.draw == min(.draw), ]
+  result$summary$samples <- data.table::rbindlist(lapply(
+    seq_len(n_draws), function(i) {
+      s <- data.table::copy(samples)
+      s[, .draw := i]
+      s[, c("R", "I") := lapply(.SD, `*`, scale * (1 + i / 100)), .SDcols = c("R", "I")]
+      s
+    }
+  ))
+  result
+}
+get_ylim <- function(plot) plot$coordinates$limits$y
+plot_funs <- list(R = plot_R, I = plot_infections)
+
+test_that("plot_R() and plot_infections() limit the y-axis when showing draws", {
+  ylim_R <- get_ylim(plot_R(res, draws = TRUE))
+  expect_lte(ylim_R[1], 0.6)
+  expect_gte(ylim_R[2], 1.6)
+
+  # an extreme draw on a single date should not stretch the axis
+  res_draws <- add_draws(res)
+  res_extreme <- add_draws(res)
+  res_extreme$summary$samples[.N, c("R", "I") := 1e12]
+  for (plot_fun in plot_funs) {
+    ylim <- get_ylim(plot_fun(res_draws, draws = TRUE))
+    ylim_extreme <- get_ylim(plot_fun(res_extreme, draws = TRUE))
+    expect_true(all(is.finite(ylim)))
+    expect_lt(ylim_extreme[2], 2 * ylim[2])
+  }
+})
+
+test_that("plot_R() and plot_infections() fully show a small number of draws", {
+  for (variable in names(plot_funs)) {
+    p <- plot_funs[[variable]](add_draws(res), draws = TRUE, ndraws = 2)
+    expect_length(unique(p$data$.draw), 2)
+    expect_lte(get_ylim(p)[1], min(p$data[[variable]]))
+    expect_gte(get_ylim(p)[2], max(p$data[[variable]]))
+  }
+})
+
+# copy of the test result with all dates shifted
+shift_dates <- function(result, days) {
+  result$summary <- lapply(result$summary, function(x) {
+    if (is.data.frame(x) && "date" %in% names(x)) {
+      x <- data.table::copy(x)
+      x$date <- x$date + days
+    }
+    x
+  })
+  for (d in c("measured_dates", "T_start_date", "T_end_date")) {
+    result$job$metainfo[[d]] <- result$job$metainfo[[d]] + days
+  }
+  result
+}
+
+test_that("models not in model_levels do not affect the plot", {
+  # second model has a different time period and much larger estimates
+  models <- list(a = add_draws(res), b = shift_dates(add_draws(res, scale = 100), 365))
+  for (plot_fun in plot_funs) {
+    p <- plot_fun(models, draws = TRUE, model_levels = "a")
+    expect_plot(p)
+    expect_equal(p$coordinates$limits, plot_fun(models["a"], draws = TRUE)$coordinates$limits)
+  }
+  for (plot_fun in list(plot_R, plot_infections, plot_load, plot_concentration)) {
+    p <- plot_fun(models, model_levels = "a")
+    expect_plot(p)
+    expect_equal(p$coordinates$limits, plot_fun(models["a"])$coordinates$limits)
+    expect_equal(p$theme$legend.position, "none")
+  }
+  expect_plot(plot_sample_effects(models, model_levels = "a"))
+})
+
+test_that("select_models() selects and orders models", {
+  models <- list(a = 1, b = 2, c = 3)
+  expect_equal(select_models(models, NULL), models)
+  expect_equal(select_models(models, c("c", "a")), list(c = 3, a = 1))
+  expect_equal(select_models(list(1, 2), "2"), list("2" = 2)) # unnamed list
+  expect_warning(select_models(models, c("a", "x")), "could not be found .* ignored: x")
+  expect_error(select_models(models, "x"), "could be found")
+})
+
+test_that("base_model must be included in model_levels", {
+  expect_error(
+    plot_R(results, base_model = "model_b", model_levels = "model_a"),
+    "must also be included in `model_levels`"
+  )
+})
+
+test_that("color_by_chain cannot be combined with a base_model", {
+  for (plot_fun in plot_funs) {
+    expect_error(
+      plot_fun(list(a = res), draws = TRUE, base_model = "a", color_by_chain = TRUE),
+      "cannot be combined"
+    )
+  }
+})
+
+test_that("plot_concentration() normalizes by flow without measurements", {
+  expect_plot(plot_concentration(
+    res,
+    flows = ww_data_influenza_Zurich$flows, normalized = TRUE
+  ))
+})
+
+test_that("plot_concentration() shows outliers on top of other points", {
+  T_end <- res$job$metainfo$T_end_date
+  m <- measurements_future()
+  # one outlier in the estimation period and one in the forecast period
+  m$is_outlier <- m$date %in% (T_end + c(0, 2))
+  p <- plot_concentration(res, measurements = m, mark_outliers = TRUE)
+  top_layers <- utils::tail(p$layers, 2)
+  expect_equal(unique(top_layers[[1]]$data$date), T_end + 2)
+  expect_equal(unique(top_layers[[2]]$data$date), T_end)
+  for (layer in top_layers) expect_equal(layer$aes_params$colour, "red")
+})
+
+test_that("plot_concentration() only uses measurements in the plotted period", {
+  first_date <- min(res$summary$concentration$date)
+  m <- rbind(
+    data.table::data.table(date = first_date - 10, concentration = 1e6),
+    data.table::as.data.table(
+      ww_data_influenza_Zurich$measurements
+    )[, c("date", "concentration")]
+  )
+  max_y <- function(...) {
+    p <- plot_concentration(res, measurements = m, ...)
+    suppressWarnings(ggplot2::ggplot_build(p))$layout$panel_params[[1]]$y.range[2]
+  }
+  expect_lt(max_y(), 1e5)
+  expect_gt(max_y(date_margin_left = 10), 1e6)
+})
+
+test_that("plot_doubling_time() supports date margins", {
+  limits <- plot_doubling_time(res)$coordinates$limits
+  limits_margin <- plot_doubling_time(
+    res,
+    date_margin_left = 2, date_margin_right = -3
+  )$coordinates$limits
+  expect_equal(limits_margin$x, limits$x + c(-2, -3))
+  expect_equal(limits_margin$y, c(-100, 100))
+})
+
+test_that("draws of only a base model can be plotted", {
+  expect_plot(plot_R(list(a = res), draws = TRUE, base_model = "a"))
+})
+
 test_that("time series plots validate their input", {
+  expect_error(plot_R(res, draws = TRUE, ndraws = 1000), "maximum number of available draws")
   expect_error(
     plot_R(results, draws = TRUE, ndraws = 2, color_by_chain = TRUE),
     "only available when plotting a single model"
