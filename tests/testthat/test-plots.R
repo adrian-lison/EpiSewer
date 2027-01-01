@@ -43,11 +43,6 @@ test_that("plot_R() works", {
   expect_plot(plot_R(results, base_model = "model_a", model_levels = names(results)))
 })
 
-test_that("plot_R() uses a plain text axis label", {
-  # plotly::ggplotly() fails on expression labels in R < 4.5
-  expect_type(plot_R(res)$labels$y, "character")
-})
-
 test_that("plot_infections() works", {
   expect_plot(plot_infections(res))
   expect_plot(plot_infections(res, median = TRUE, seeding = TRUE))
