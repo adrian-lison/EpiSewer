@@ -29,11 +29,12 @@ mock_fit <- function(values, ndraws = 4) {
 }
 
 # summarize a mock fit with an oscillating growth rate, optionally with
-# estimated outliers `epsilon` for each day
-summarize_mock_fit <- function(epsilon = NULL) {
+# estimated outliers `epsilon` for each day and a seeding extension `se`
+summarize_mock_fit <- function(epsilon = NULL, se = 0) {
   job <- build_example_job()
   data <- job$data
   data$K <- 0 # no sample effects
+  data$se <- se
   data$outliers <- !is.null(epsilon)
   n_infections <- data$L + data$S + data$D + data$T
   n_measured <- data$T
@@ -58,7 +59,7 @@ summarize_mock_fit <- function(epsilon = NULL) {
   values$epsilon <- epsilon
   list(
     summary = summarize_fit(mock_fit(values), data, job$metainfo),
-    truth = truth, metainfo = job$metainfo
+    truth = truth, metainfo = job$metainfo, data = data
   )
 }
 
@@ -84,6 +85,23 @@ test_that("the summarized growth rate follows the infections without delay", {
 test_that("the summarized doubling time is consistent with the growth rate", {
   summary <- summarize_mock_fit()$summary
   expect_equal(summary$doubling_time$median, log(2) / summary$growth_rate$median)
+})
+
+test_that("dates before the first measurement are flagged as seeding", {
+  res <- summarize_mock_fit()
+  # the first measurement is later than the first two generation times
+  expect_gt(res$metainfo$T_start_date, min(res$truth$date) + 2 * res$data$G)
+  for (variable in c("R", "infections", "growth_rate", "doubling_time", "samples")) {
+    summary <- res$summary[[variable]]
+    expect_equal(summary$seeding, summary$date < res$metainfo$T_start_date, info = variable)
+  }
+})
+
+test_that("a seeding phase that ends after the first measurement is fully flagged", {
+  res <- summarize_mock_fit(se = 30)
+  seeding_end <- min(res$truth$date) + 2 * res$data$G + 30
+  expect_gt(seeding_end, res$metainfo$T_start_date)
+  expect_equal(res$summary$R$seeding, res$summary$R$date < seeding_end)
 })
 
 test_that("days_growing counts the days since Rt was last below one", {

@@ -1,5 +1,9 @@
 # EpiSewer (development version)
 
+## User interface and plotting
+
+- Result plots of infections, Rt, growth rates, and doubling times no longer show dates before the first measurement by default, because estimates on these dates are mostly driven by the priors. For example, the growth rate reverts to 0 when using `R_estimate_gp()`. To show these dates, use `seeding = TRUE`. The `seeding` column in the result summaries has been changed accordingly.
+
 # EpiSewer 0.1.0
 
 This version improves the modeling of digital PCR (dPCR) measurements, adds a Docker backend for model fitting, and fixes several bugs, including one that affected growth rate estimates.

@@ -293,13 +293,15 @@ the critical threshold of 1.
 plot_R(ww_result)
 ```
 
-Note that the estimates for R go back further into the past than our
-observations. This is due to the delay from infection to shedding, i.e.
-concentration measurements observed today are mostly a signal of infections in
-the past. This is also why the R estimates close to the present are strongly
-uncertain. The measurements observed until the present provide only a delayed
-signal about transmission dynamics, so the most recent R estimates are informed
-by only little data.
+Note that concentration measurements observed today are mostly a signal of
+infections in the past, due to the delay from infection to shedding. This is why
+the R estimates close to the present are strongly uncertain. The measurements
+observed until the present provide only a delayed signal about transmission
+dynamics, so the most recent R estimates are informed by only little data. For
+the same reason, `EpiSewer` also estimates R for some time before the first
+measurement. However, these early estimates are strongly influenced by the
+priors and are therefore not shown by default. You can display them using
+`plot_R(ww_result, seeding = TRUE)`.
 
 #### Growth report
 
