@@ -152,6 +152,24 @@ test_that("plot_concentration() supports POSIXct dates", {
   expect_equal(p_posix$coordinates$limits, p$coordinates$limits)
 })
 
+test_that("plot_concentration() ignores missing dates in measurements and flows", {
+  add_missing_date <- function(df) {
+    df_missing <- df[1, ]
+    df_missing$date <- as.Date(NA)
+    rbind(df, df_missing)
+  }
+  m <- ww_data_influenza_Zurich$measurements
+  flows <- ww_data_influenza_Zurich$flows
+  p <- plot_concentration(res, measurements = m, flows = flows, normalized = TRUE)
+  p_missing <- plot_concentration(
+    res,
+    measurements = add_missing_date(m), flows = add_missing_date(flows), normalized = TRUE
+  )
+  expect_plot(p_missing)
+  expect_equal(last_point(p_missing), last_point(p))
+  expect_equal(p_missing$coordinates$limits, p$coordinates$limits)
+})
+
 test_that("plot_concentration() works on measurements only", {
   expect_plot(plot_concentration(
     measurements = ww_data_influenza_Zurich$measurements,
