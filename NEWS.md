@@ -3,6 +3,20 @@
 ## User interface and plotting
 
 - Result plots of infections, Rt, growth rates, and doubling times no longer show dates before the first measurement by default, because estimates on these dates are mostly driven by the priors. For example, the growth rate reverts to 0 when using `R_estimate_gp()`. To show these dates, use `seeding = TRUE`. The `seeding` column in the result summaries has been changed accordingly.
+- All result plots now end half a day after the last date, such that observations on the last date are visible. Previously, `plot_concentration()` showed an additional day, which can be added back using `date_margin_right = 1`, and the other plots had no margin.
+- `plot_concentration()` now only shows measurements in the plotted period. To show earlier or later measurements, use `date_margin_left` and `date_margin_right`.
+- `plot_R()` and `plot_infections()` with `draws = TRUE` now limit the y-axis in a similar way as when showing credible intervals, such that extreme draws do not stretch the axis. If fewer than 20 draws are shown for a model, the axis is extended to show them completely.
+- `plot_R()` now uses a plain text axis label ("Rt" without a subscript), because the previous label caused an error in `plotly::ggplotly()` in R versions before 4.5. To restore the subscript, add `ylab(expression(R[t]))` to the plot.
+- Result plots now show a warning if some of the models in `model_levels` cannot be found, and an error if none can be found. `plot_R()` and `plot_infections()` also return an error if `color_by_chain = TRUE` is combined with a `base_model`, as all draws were plotted twice in this case.
+
+## Bug fixes
+
+- Models that are not listed in `model_levels` no longer affect the axis limits, colors, legend and input checks of result plots, and `plot_concentration()` no longer shows their measurements.
+- `plot_R()` and `plot_infections()` with `draws = TRUE` now connect the forecast to the estimate of each model when comparing models with different estimation end dates. Moreover, they no longer join draws of different models if the model names start with digits, and no longer show an empty plot if only a single draw is available.
+- `plot_concentration()` now supports measurements with dates of type `POSIXct`. Previously, observations were missing from the plot or the plot failed.
+- `plot_concentration()` now shows marked outliers on top of the other observations. Previously, outliers were covered if results were provided.
+- `plot_concentration()` no longer fails if `normalized = TRUE` is used without measurements, if flow dates are missing, or if `facet_models = TRUE` is used without results.
+- `plot_doubling_time()` now accounts for `date_margin_left` and `date_margin_right`, which were previously ignored.
 
 # EpiSewer 0.1.0
 

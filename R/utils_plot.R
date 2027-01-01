@@ -135,6 +135,81 @@ add_ribbons_base <- function(plot, data, median, has_forecast) {
   plot
 }
 
+# restrict the list of results to the models in model_levels, in the given order
+select_models <- function(results, model_levels) {
+  if (is.null(model_levels)) {
+    return(results)
+  }
+  if (is.null(names(results))) {
+    names(results) <- seq_along(results)
+  }
+  selected <- intersect(model_levels, names(results))
+  if (length(selected) == 0) {
+    cli::cli_abort(paste(
+      "None of the models in `model_levels` could be found",
+      "in the provided `results` list."
+    ))
+  }
+  not_found <- setdiff(model_levels, names(results))
+  if (length(not_found) > 0) {
+    cli::cli_warn(paste0(
+      "The following models in `model_levels` could not be found ",
+      "in the provided `results` list and are ignored: {not_found}"
+    ))
+  }
+  results[selected]
+}
+
+check_base_model <- function(base_model, models, model_levels) {
+  if (base_model %in% c("", as.character(models))) {
+    return(invisible(NULL))
+  }
+  if (!is.null(model_levels) && !base_model %in% model_levels) {
+    cli::cli_abort(paste0(
+      'Base model "{base_model}" must also be included in `model_levels`.'
+    ))
+  }
+  cli::cli_abort(paste0(
+    'Base model "{base_model}" could not be found ',
+    "in the provided `results` list."
+  ))
+}
+
+# rows of the last estimated date, by model (all draws if data contains samples)
+get_last_estimate <- function(data) {
+  data_estimate <- data[type == "estimate", ]
+  if (nrow(data_estimate) == 0) {
+    return(data_estimate)
+  }
+  data_estimate[data_estimate[, .I[date == max(date)], by = "model"]$V1]
+}
+
+# y-axis limits that are not affected by extreme values on single dates
+get_ylimits <- function(data, variable, draws) {
+  if (draws) {
+    # use 95% intervals of all draws, as in the default plot without draws
+    bounds <- data[, .(
+      lower_outer = quantile(get(variable), probs = 0.025, na.rm = TRUE),
+      upper_outer = quantile(get(variable), probs = 0.975, na.rm = TRUE)
+    ), by = c("model", "date")]
+  } else {
+    bounds <- data
+  }
+  limits <- c(
+    quantile(bounds$lower_outer, probs = 0.01, na.rm = TRUE),
+    quantile(bounds$upper_outer, probs = 0.99, na.rm = TRUE)
+  )
+  if (draws) {
+    # individual trajectories can be told apart if a model has only few
+    # draws, so they should be fully visible
+    data_shown <- data[.shown == TRUE, ]
+    n_draws <- tapply(data_shown$.draw, as.character(data_shown$model), uniqueN)
+    few_draws <- data_shown$model %in% names(n_draws)[n_draws < 20]
+    limits <- range(limits, data_shown[[variable]][few_draws], finite = TRUE)
+  }
+  unname(limits)
+}
+
 rename_intervals_plotting <- function(data_to_plot, intervals) {
   if (length(intervals) != 2) {
     cli::cli_abort(
@@ -246,12 +321,15 @@ date_labels_adaptive <- function(breaks) {
 
 #' Adaptive date scale for result plots
 #'
+#' @param expand Expansion of the date axis. By default, half a day is added on
+#'   the right, such that observations on the last date are fully visible.
 #' @param ... Further arguments passed to [ggplot2::scale_x_date()].
 #' @keywords internal
-scale_x_date_adaptive <- function(...) {
+scale_x_date_adaptive <- function(expand = ggplot2::expansion(add = c(0, 0.5)), ...) {
   ggplot2::scale_x_date(
     breaks = date_breaks_adaptive(),
     labels = date_labels_adaptive,
+    expand = expand,
     ...
   )
 }
