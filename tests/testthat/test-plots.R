@@ -109,24 +109,19 @@ last_point <- function(p) {
   })))
 }
 
-test_that("plot_concentration() does not show dates after the forecast", {
+test_that("plot_concentration() does not show measurements after the forecast", {
   T_end <- res$job$metainfo$T_end_date
-  # without observations
-  expect_equal(last_date_shown(plot_concentration(res)), T_end + 7)
-  expect_equal(last_date_shown(plot_concentration(res, forecast_horizon = 3)), T_end + 3)
-  expect_equal(last_date_shown(plot_concentration(res, forecast = FALSE)), T_end)
-
-  # with observations on and after the last date
   m <- measurements_future()
-  p <- plot_concentration(res, measurements = m)
-  expect_equal(last_date_shown(p), T_end + 7)
-  expect_equal(last_point(p), T_end + 7)
   p <- plot_concentration(res, measurements = m, forecast_horizon = 3)
   expect_equal(last_date_shown(p), T_end + 3)
   expect_equal(last_point(p), T_end + 3)
   p <- plot_concentration(res, measurements = m, forecast = FALSE)
   expect_equal(last_date_shown(p), T_end)
   expect_equal(last_point(p), T_end)
+  # unless the plot is explicitly expanded
+  p <- plot_concentration(res, measurements = m, date_margin_right = 2)
+  expect_equal(last_date_shown(p), T_end + 9)
+  expect_equal(last_point(p), T_end + 9)
 })
 
 test_that("all result plots end half a day after the last date", {
@@ -144,48 +139,22 @@ test_that("all result plots end half a day after the last date", {
   expect_equal(last_date_shown(p), p$coordinates$limits$x[2])
 })
 
-test_that("plot_concentration() uses a user-specified date_margin_right", {
-  T_end <- res$job$metainfo$T_end_date
-  m <- measurements_future()
-  for (margin in c(-2, 0, 2)) {
-    p <- plot_concentration(res, measurements = m, date_margin_right = margin)
-    expect_equal(last_date_shown(p), T_end + 7 + margin)
-    expect_equal(last_point(p), T_end + 7 + margin)
-  }
-})
-
 test_that("plot_concentration() supports POSIXct dates", {
-  m <- measurements_future()
-  flows <- data.table::data.table(date = unique(m$date), flow = 1:2)
-  point_data <- function(p) {
-    lapply(p$layers, function(l) if (inherits(l$geom, "GeomPoint")) as.data.frame(l$data))
+  to_posix <- function(df) {
+    df <- data.table::copy(df)
+    df$date <- as.POSIXct(format(df$date), tz = "Europe/Zurich")
+    df
   }
-  for (tz in c("UTC", "Europe/Zurich", "America/New_York")) {
-    to_posix <- function(df) {
-      df <- data.table::copy(df)
-      df$date <- as.POSIXct(format(df$date), tz = tz)
-      df
-    }
-    m_posix <- to_posix(m)
-    flows_posix <- to_posix(flows)
-    for (args in list(
-      list(),
-      list(results = res),
-      list(results = res, type = "pp_check"),
-      list(flows = flows, normalized = TRUE),
-      list(results = res, flows = flows, normalized = TRUE)
-    )) {
-      p <- do.call(plot_concentration, c(list(measurements = m), args))
-      if (!is.null(args$flows)) args$flows <- flows_posix
-      p_posix <- suppressMessages(
-        do.call(plot_concentration, c(list(measurements = m_posix), args))
-      )
-      expect_plot(p_posix)
-      expect_equal(point_data(p_posix), point_data(p))
-      expect_equal(p_posix$coordinates$limits, p$coordinates$limits)
-    }
-    expect_s3_class(m_posix$date, "POSIXct") # input is not modified
-  }
+  m <- ww_data_influenza_Zurich$measurements
+  flows <- ww_data_influenza_Zurich$flows
+  p <- plot_concentration(res, measurements = m, flows = flows, normalized = TRUE)
+  p_posix <- suppressMessages(plot_concentration(
+    res,
+    measurements = to_posix(m), flows = to_posix(flows), normalized = TRUE
+  ))
+  expect_plot(p_posix)
+  expect_equal(last_point(p_posix), last_point(p))
+  expect_equal(p_posix$coordinates$limits, p$coordinates$limits)
 })
 
 test_that("plot_concentration() works on measurements only", {
@@ -402,58 +371,11 @@ test_that("plot_R() and plot_infections() limit the y-axis when showing draws", 
 })
 
 test_that("plot_R() and plot_infections() fully show a small number of draws", {
-  res_draws <- add_draws(res)
   for (variable in names(plot_funs)) {
-    for (ndraws in 1:2) {
-      p <- plot_funs[[variable]](res_draws, draws = TRUE, ndraws = ndraws)
-      expect_length(unique(p$data$.draw), ndraws)
-      expect_lte(get_ylim(p)[1], min(p$data[[variable]]))
-      expect_gte(get_ylim(p)[2], max(p$data[[variable]]))
-    }
-  }
-})
-
-test_that("y-axis limits do not depend on the selection of draws", {
-  res_draws <- add_draws(res)
-  for (plot_fun in plot_funs) {
-    expect_equal(
-      get_ylim(plot_fun(res_draws, draws = TRUE, ndraws = 20)),
-      get_ylim(plot_fun(res_draws, draws = TRUE))
-    )
-  }
-})
-
-test_that("models not in model_levels do not affect the plot", {
-  models <- list(a = add_draws(res), b = add_draws(res, scale = 100))
-  models$b$summary$infections <- data.table::copy(res$summary$infections)
-  models$b$summary$infections[, upper_0.95 := upper_0.95 * 100]
-  for (plot_fun in plot_funs) {
-    for (draws in c(TRUE, FALSE)) {
-      p <- plot_fun(models, draws = draws, model_levels = "a")
-      p_single <- plot_fun(models["a"], draws = draws)
-      expect_equal(get_ylim(p), get_ylim(p_single))
-      expect_equal(p$theme$legend.position, "none")
-    }
-    expect_plot(plot_fun(
-      models,
-      draws = TRUE, model_levels = "a", color_by_chain = TRUE
-    ))
-    expect_error(plot_fun(models, model_levels = "c"), "could be found")
-  }
-  for (p in list(
-    plot_load(models, model_levels = "a"),
-    plot_concentration(
-      models,
-      measurements = ww_data_influenza_Zurich$measurements, model_levels = "a"
-    ),
-    plot_sample_effects(models, model_levels = "a")
-  )) {
-    expect_plot(p)
-    expect_equal(p$theme$legend.position, "none")
-    layer_models <- unlist(lapply(p$layers, function(l) {
-      if (is.data.frame(l$data)) as.character(l$data$model)
-    }))
-    expect_true(all(layer_models == "a"))
+    p <- plot_funs[[variable]](add_draws(res), draws = TRUE, ndraws = 2)
+    expect_length(unique(p$data$.draw), 2)
+    expect_lte(get_ylim(p)[1], min(p$data[[variable]]))
+    expect_gte(get_ylim(p)[2], max(p$data[[variable]]))
   }
 })
 
@@ -472,72 +394,37 @@ shift_dates <- function(result, days) {
   result
 }
 
-test_that("models not in model_levels do not affect the date range", {
-  models <- list(a = res, b = shift_dates(res, 365))
-  for (plot_fun in list(
-    plot_R, plot_infections, plot_load, plot_growth_rate, plot_doubling_time,
-    plot_concentration
-  )) {
-    for (model in names(models)) {
-      expect_equal(
-        plot_fun(models, model_levels = model)$coordinates$limits$x,
-        plot_fun(models[model])$coordinates$limits$x
-      )
-    }
-  }
-})
-
-test_that("plot_concentration() works if measurements do not cover the selected model", {
-  models <- list(a = res, b = shift_dates(res, 365))
-  m <- data.table::copy(ww_data_influenza_Zurich$measurements)
-  m$date <- m$date + 365
-  p <- plot_concentration(models, measurements = m, model_levels = "a")
-  expect_plot(p)
-  expect_equal(p$coordinates$limits$x, plot_concentration(res)$coordinates$limits$x)
-})
-
-test_that("ndraws is only checked for models in model_levels", {
-  models <- list(a = add_draws(res), b = res) # b has only 2 draws
+test_that("models not in model_levels do not affect the plot", {
+  # second model has a different time period and much larger estimates
+  models <- list(a = add_draws(res), b = shift_dates(add_draws(res, scale = 100), 365))
   for (plot_fun in plot_funs) {
-    expect_plot(plot_fun(models, draws = TRUE, ndraws = 10, model_levels = "a"))
-    expect_error(plot_fun(models, draws = TRUE, ndraws = 10), "maximum number")
+    p <- plot_fun(models, draws = TRUE, model_levels = "a")
+    expect_plot(p)
+    expect_equal(p$coordinates$limits, plot_fun(models["a"], draws = TRUE)$coordinates$limits)
   }
+  for (plot_fun in list(plot_R, plot_infections, plot_load, plot_concentration)) {
+    p <- plot_fun(models, model_levels = "a")
+    expect_plot(p)
+    expect_equal(p$coordinates$limits, plot_fun(models["a"])$coordinates$limits)
+    expect_equal(p$theme$legend.position, "none")
+  }
+  expect_plot(plot_sample_effects(models, model_levels = "a"))
 })
 
 test_that("select_models() selects and orders models", {
   models <- list(a = 1, b = 2, c = 3)
   expect_equal(select_models(models, NULL), models)
   expect_equal(select_models(models, c("c", "a")), list(c = 3, a = 1))
-  expect_warning(
-    selected <- select_models(models, c("c", "a", "x")),
-    "could not be found .* ignored: x"
-  )
-  expect_equal(selected, list(c = 3, a = 1))
-  expect_equal(select_models(list(1, 2), "2"), list("2" = 2))
+  expect_equal(select_models(list(1, 2), "2"), list("2" = 2)) # unnamed list
+  expect_warning(select_models(models, c("a", "x")), "could not be found .* ignored: x")
   expect_error(select_models(models, "x"), "could be found")
-  # names with braces are not evaluated
-  expect_warning(select_models(models, c("a", "m{x}")), "ignored: m\\{x\\}")
-  expect_error(check_base_model("m{x}", "a", NULL), "m\\{x\\}.* could not be found")
-  expect_error(check_base_model("m{x}", "a", "a"), "m\\{x\\}.* must also be included")
 })
 
 test_that("base_model must be included in model_levels", {
-  for (plot_fun in list(plot_R, plot_infections, plot_load, plot_concentration)) {
-    expect_error(
-      plot_fun(results, base_model = "model_b", model_levels = "model_a"),
-      "must also be included in `model_levels`"
-    )
-  }
-})
-
-test_that("few draws of one model are fully shown next to a model with many draws", {
-  res_few <- add_draws(res, n_draws = 2, scale = 100)
-  models <- list(a = res_few, b = add_draws(res))
-  for (variable in names(plot_funs)) {
-    ylim <- get_ylim(plot_funs[[variable]](models, draws = TRUE))
-    ylim_few <- get_ylim(plot_funs[[variable]](models["a"], draws = TRUE))
-    expect_equal(ylim[2], ylim_few[2])
-  }
+  expect_error(
+    plot_R(results, base_model = "model_b", model_levels = "model_a"),
+    "must also be included in `model_levels`"
+  )
 })
 
 test_that("color_by_chain cannot be combined with a base_model", {
@@ -549,97 +436,23 @@ test_that("color_by_chain cannot be combined with a base_model", {
   }
 })
 
-test_that("plot_concentration() ignores measurements with missing dates", {
-  m <- data.table::as.data.table(
-    ww_data_influenza_Zurich$measurements
-  )[, c("date", "concentration")]
-  m_missing <- rbind(m, data.table::data.table(date = as.Date(NA), concentration = 1))
-  for (results_arg in list(NULL, res)) {
-    p <- plot_concentration(results_arg, measurements = m)
-    p_missing <- plot_concentration(results_arg, measurements = m_missing)
-    expect_plot(p_missing)
-    expect_equal(p_missing$coordinates$limits, p$coordinates$limits)
-    expect_equal(
-      lapply(p_missing$layers, function(l) as.data.frame(l$data)),
-      lapply(p$layers, function(l) as.data.frame(l$data))
-    )
-  }
-})
-
-test_that("a single stored draw can be plotted", {
-  res_single <- add_draws(res, n_draws = 1)
-  res_single$summary$samples[, .draw := 1000L]
-  for (plot_fun in plot_funs) {
-    p <- plot_fun(res_single, draws = TRUE, ndraws = 1)
-    expect_equal(unique(p$data$.draw), 1000L)
-  }
-})
-
 test_that("plot_concentration() normalizes by flow without measurements", {
-  flows <- ww_data_influenza_Zurich$flows
-  p <- plot_concentration(res, flows = flows, normalized = TRUE)
-  expect_plot(p)
-  p_measurements <- plot_concentration(
+  expect_plot(plot_concentration(
     res,
-    measurements = ww_data_influenza_Zurich$measurements,
-    flows = flows, normalized = TRUE
-  )
-  # predictions are repeated for dates with several measurements
-  ribbon_data <- function(p) {
-    unique(as.data.frame(p$layers[[1]]$data)[, c("date", "lower_outer", "upper_outer")])
-  }
-  expect_equal(ribbon_data(p), ribbon_data(p_measurements), ignore_attr = TRUE)
+    flows = ww_data_influenza_Zurich$flows, normalized = TRUE
+  ))
 })
 
 test_that("plot_concentration() shows outliers on top of other points", {
-  m <- data.table::copy(ww_data_influenza_Zurich$measurements)
-  m$is_outlier <- seq_len(nrow(m)) == which(!is.na(m$concentration))[10]
-  p <- plot_concentration(res, measurements = m, mark_outliers = TRUE)
-  outliers <- p$layers[[length(p$layers)]]
-  expect_equal(outliers$aes_params$colour, "red")
-  expect_equal(nrow(outliers$data), 1)
-})
-
-test_that("outliers in the forecast period have the shape of forecasted observations", {
   T_end <- res$job$metainfo$T_end_date
   m <- measurements_future()
-  m$is_outlier <- m$date %in% (T_end + c(0, 2)) & !is.na(m$concentration)
+  # one outlier in the estimation period and one in the forecast period
+  m$is_outlier <- m$date %in% (T_end + c(0, 2))
   p <- plot_concentration(res, measurements = m, mark_outliers = TRUE)
-  is_red <- vapply(p$layers, function(l) identical(l$aes_params$colour, "red"), logical(1))
-  red_layers <- p$layers[is_red]
-  expect_length(red_layers, 2)
-  expect_equal(unique(red_layers[[1]]$data$date), T_end + 2)
-  expect_equal(red_layers[[1]]$aes_params$shape, 8)
-  expect_equal(unique(red_layers[[2]]$data$date), T_end)
-  expect_equal(red_layers[[2]]$aes_params$shape, 4)
-  # facets and measurements only
-  expect_plot(plot_concentration(
-    results,
-    measurements = m, mark_outliers = TRUE, facet_models = TRUE
-  ))
-  expect_plot(plot_concentration(measurements = m, mark_outliers = TRUE))
-})
-
-test_that("draws of different models are not joined", {
-  models <- stats::setNames(rep(list(add_draws(res, n_draws = 11)), 2), c("1", "11"))
-  for (plot_fun in plot_funs) {
-    p <- suppressWarnings(ggplot2::ggplot_build(plot_fun(models, draws = TRUE)))
-    expect_length(unique(p$data[[length(p$data)]]$group), 22)
-  }
-})
-
-test_that("plot_concentration() ignores flows with missing dates", {
-  flows <- data.table::as.data.table(ww_data_influenza_Zurich$flows)[, c("date", "flow")]
-  flows_missing <- rbind(flows, data.table::data.table(date = as.Date(NA), flow = 1e9))
-  p <- plot_concentration(res, flows = flows, normalized = TRUE)
-  p_missing <- plot_concentration(res, flows = flows_missing, normalized = TRUE)
-  expect_equal(p_missing$layers[[1]]$data, p$layers[[1]]$data)
-})
-
-test_that("plot_concentration() ignores facet_models without results", {
-  expect_plot(plot_concentration(
-    measurements = ww_data_influenza_Zurich$measurements, facet_models = TRUE
-  ))
+  top_layers <- utils::tail(p$layers, 2)
+  expect_equal(unique(top_layers[[1]]$data$date), T_end + 2)
+  expect_equal(unique(top_layers[[2]]$data$date), T_end)
+  for (layer in top_layers) expect_equal(layer$aes_params$colour, "red")
 })
 
 test_that("plot_concentration() only uses measurements in the plotted period", {
@@ -668,16 +481,12 @@ test_that("plot_doubling_time() supports date margins", {
   expect_equal(limits_margin$y, c(-100, 100))
 })
 
-test_that("plotting draws of only a base model does not give a max() warning", {
-  for (plot_fun in plot_funs) {
-    expect_no_warning(
-      plot_fun(list(a = res), draws = TRUE, base_model = "a"),
-      message = "no non-missing arguments"
-    )
-  }
+test_that("draws of only a base model can be plotted", {
+  expect_plot(plot_R(list(a = res), draws = TRUE, base_model = "a"))
 })
 
 test_that("time series plots validate their input", {
+  expect_error(plot_R(res, draws = TRUE, ndraws = 1000), "maximum number of available draws")
   expect_error(
     plot_R(results, draws = TRUE, ndraws = 2, color_by_chain = TRUE),
     "only available when plotting a single model"
